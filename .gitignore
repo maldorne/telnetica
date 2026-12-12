@@ -1,0 +1,54 @@
+# macOS
+.DS_Store
+
+# Build output
+build/
+.xmake/
+compile_commands.json
+.cache/
+*.o
+*.obj
+*.a
+*.lib
+*.dylib
+*.so
+*.dll
+*.exe
+*.app
+
+# Generated docs site (built by CI, deployed to GitHub Pages)
+docs/dist/
+
+# Tests and coverage
+coverage/
+*.profraw
+
+# Throwaway artefacts (screenshots, probe dumps)
+/.scratch/
+tmp-*.png
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# AI tooling and project-creation material: never versioned
+.claude/
+CLAUDE.md
+claude.md
+AGENTS.md
+agents.md
+GEMINI.md
+gemini.md
+.mcp.json
+.superpowers/
+docs/superpowers/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.aider*
+.codex/
+.gemini/
+.continue/
+.github/copilot-instructions.md
