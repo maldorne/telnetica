@@ -21,6 +21,13 @@ namespace telnetica::app {
       IdNewConnection = wxID_HIGHEST + 1,
       IdReconnect,
       IdDisconnect,
+      // Own ids for the Edit menu: on macOS wx maps the stock ids to the
+      // native copy:/cut:/paste:/selectAll: actions, which go to the focused
+      // input field and never reach the output view's selection.
+      IdCut,
+      IdCopy,
+      IdPaste,
+      IdSelectAll,
     };
 
     wxString reconnectHint() {
@@ -83,11 +90,11 @@ namespace telnetica::app {
     connection->Append(wxID_EXIT);  // macOS moves it to the application menu
 
     auto *edit = new wxMenu;
-    edit->Append(wxID_CUT);
-    edit->Append(wxID_COPY);
-    edit->Append(wxID_PASTE);
+    edit->Append(IdCut, tr("Cut\tCtrl+X"));
+    edit->Append(IdCopy, tr("Copy\tCtrl+C"));
+    edit->Append(IdPaste, tr("Paste\tCtrl+V"));
     edit->AppendSeparator();
-    edit->Append(wxID_SELECTALL);
+    edit->Append(IdSelectAll, tr("Select All\tCtrl+A"));
 
     auto *help = new wxMenu;
     help->Append(wxID_ABOUT, tr("About Telnetica"));  // macOS moves it to the application menu
@@ -109,14 +116,14 @@ namespace telnetica::app {
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
       e.Enable(last_.has_value());
     }, IdReconnect);
-    Bind(wxEVT_MENU, [this](wxCommandEvent &) { copy(); }, wxID_COPY);
-    Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, wxID_CUT);
-    Bind(wxEVT_MENU, [this](wxCommandEvent &) { selectAll(); }, wxID_SELECTALL);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { copy(); }, IdCopy);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, IdCut);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { selectAll(); }, IdSelectAll);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { about(); }, wxID_ABOUT);
     Bind(wxEVT_MENU, [](wxCommandEvent &) {
       if (auto *text = focusedText())
         text->Paste();
-    }, wxID_PASTE);
+    }, IdPaste);
   }
 
   void MainFrame::showForm() {
