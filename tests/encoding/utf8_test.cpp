@@ -59,3 +59,28 @@ TEST_CASE("utf8::next reads code points and survives garbage") {
   CHECK(telnetica::utf8::next(s, pos) == U'\uFFFD');
   CHECK(pos == s.size());
 }
+
+TEST_CASE("utf8::next rejects overlongs, surrogates and out of range values") {
+  using telnetica::utf8::next;
+  const char *bad[] = {"\xC0\x80", "\xC1\xBF", "\xE0\x80\xAF",
+                       "\xED\xA0\x80", "\xF4\x90\x80\x80",
+                       "\xF5\x80\x80\x80", "\xF7\xBF\xBF\xBF",
+                       "\xF0\x80\x80\x80"};
+  for (const char *b : bad) {
+    const std::string s = b;
+    std::size_t       pos = 0;
+    CAPTURE(s);
+    CHECK(next(s, pos) == U'\uFFFD');
+    CHECK(pos >= 1);
+    CHECK(pos < s.size());
+  }
+  const std::string ok = "\xC2\x80\xE0\xA0\x80\xED\x9F\xBF\xF0\x90\x80\x80"
+                         "\xF4\x8F\xBF\xBF";
+  std::size_t pos = 0;
+  CHECK(next(ok, pos) == 0x80);
+  CHECK(next(ok, pos) == 0x800);
+  CHECK(next(ok, pos) == 0xD7FF);
+  CHECK(next(ok, pos) == 0x10000);
+  CHECK(next(ok, pos) == 0x10FFFF);
+  CHECK(pos == ok.size());
+}

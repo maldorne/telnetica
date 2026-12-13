@@ -51,6 +51,9 @@ target("gen-encodings")
     set_kind("binary")
     set_default(false)
     add_files("tools/gen-encodings/main.cpp")
+    -- Dependents run this binary in before_build, so it must be linked
+    -- before any of them starts (the policy is read from the dependency).
+    set_policy("build.fence", true)
 
 -- Everything that is not user interface: no wxWidgets here, ever.
 target("telnetica-core")
@@ -58,8 +61,6 @@ target("telnetica-core")
     add_deps("telnet", "gen-encodings")
     add_files("src/core/**.cpp")
     add_includedirs("src", {public = true})
-    -- The generator must be linked before this target's sources compile.
-    set_policy("build.across_targets_in_parallel", false)
     on_load(function (target)
         target:add("includedirs", path.join(target:autogendir(), "generated"))
     end)

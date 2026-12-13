@@ -30,33 +30,44 @@ namespace telnetica::utf8 {
     }
     std::size_t length;
     char32_t    cp;
-    if ((b0 & 0xE0) == 0xC0) {
+    unsigned char lower = 0x80, upper = 0xBF;
+    if (b0 >= 0xC2 && b0 <= 0xDF) {
       length = 2;
       cp     = b0 & 0x1F;
-    } else if ((b0 & 0xF0) == 0xE0) {
+    } else if (b0 >= 0xE0 && b0 <= 0xEF) {
       length = 3;
       cp     = b0 & 0x0F;
-    } else if ((b0 & 0xF8) == 0xF0) {
+      if (b0 == 0xE0)
+        lower = 0xA0;
+      else if (b0 == 0xED)
+        upper = 0x9F;
+    } else if (b0 >= 0xF0 && b0 <= 0xF4) {
       length = 4;
       cp     = b0 & 0x07;
+      if (b0 == 0xF0)
+        lower = 0x90;
+      else if (b0 == 0xF4)
+        upper = 0x8F;
     } else {
       ++pos;
       return U'\uFFFD';
     }
-    if (pos + length > text.size()) {
-      ++pos;
-      return U'\uFFFD';
-    }
+    std::size_t used = 1;
     for (std::size_t i = 1; i < length; ++i) {
+      if (pos + i >= text.size())
+        break;
       const auto b = static_cast<unsigned char>(text[pos + i]);
-      if ((b & 0xC0) != 0x80) {
-        ++pos;
+      if (b < lower || b > upper) {
+        pos += used;
         return U'\uFFFD';
       }
-      cp = (cp << 6) | (b & 0x3F);
+      lower = 0x80;
+      upper = 0xBF;
+      cp    = (cp << 6) | (b & 0x3F);
+      ++used;
     }
-    pos += length;
-    return cp;
+    pos += used;
+    return used == length ? cp : U'\uFFFD';
   }
 
 }  // namespace telnetica::utf8

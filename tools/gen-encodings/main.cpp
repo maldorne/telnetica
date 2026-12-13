@@ -74,15 +74,48 @@ namespace {
     return static_cast<std::uint32_t>(std::stoul(s, nullptr, 16));
   }
 
+  // Parse failures must say where they are.
+  std::runtime_error
+  failAt(const fs::path &file, std::size_t line, const std::string &what) {
+    return std::runtime_error(
+        std::format("{}:{}: {}", file.string(), line, what));
+  }
+
+  std::string cEscape(const std::string &s) {
+    std::string out;
+    for (const char c : s) {
+      if (c == '"' || c == '\\')
+        out.push_back('\\');
+      out.push_back(c);
+    }
+    return out;
+  }
+
+  // Aliases are a comma separated list; spaces around each one are noise.
+  std::string normalizeAliases(const std::string &aliases) {
+    std::string out;
+    for (const auto &a : split(aliases, ',')) {
+      if (a.empty())
+        continue;
+      if (!out.empty())
+        out += ',';
+      out += a;
+    }
+    return out;
+  }
+
   std::vector<Entry> readManifest(const fs::path &dir) {
     std::vector<Entry> out;
-    for (const auto &line : lines(dir / "manifest.txt")) {
+    const auto file = dir / "manifest.txt";
+    std::size_t number = 0;
+    for (const auto &line : lines(file)) {
+      ++number;
       if (trim(line).empty() || line[0] == '#')
         continue;
       const auto f = split(line, '|');
       if (f.size() != 4)
-        throw std::runtime_error("manifest.txt: bad line: " + line);
-      out.push_back({f[0], f[1], f[2], f[3]});
+        throw failAt(file, number, "bad line: " + line);
+      out.push_back({f[0], f[1], normalizeAliases(f[2]), f[3]});
     }
     return out;
   }
@@ -92,22 +125,33 @@ namespace {
   std::array<std::uint32_t, 128> readTable(const fs::path &file) {
     std::array<std::uint32_t, 128> table;
     table.fill(0xFFFD);
+    std::array<bool, 128> seen{};
+    std::size_t           number = 0;
     for (const auto &raw : lines(file)) {
+      ++number;
       const auto w = words(raw.substr(0, raw.find('#')));
       if (w.size() < 2 || !w[1].starts_with("0x"))
         continue;  // comment, or a byte the file leaves undefined
-      const std::uint32_t byte = w[0].starts_with("0x")
-                                     ? hex(w[0])
-                                     : 0x80 + static_cast<std::uint32_t>(
-                                                  std::stoul(w[0]));
-      const std::uint32_t cp = hex(w[1]);
+      std::uint32_t byte, cp;
+      try {
+        byte = w[0].starts_with("0x")
+                   ? hex(w[0])
+                   : 0x80 + static_cast<std::uint32_t>(std::stoul(w[0]));
+        cp   = hex(w[1]);
+      } catch (const std::exception &) {
+        throw failAt(file, number, "bad number: " + trim(raw));
+      }
       if (byte < 0x80) {
         if (cp != byte)
-          throw std::runtime_error(file.string() + ": lower half is not ASCII");
+          throw failAt(file, number, "lower half is not ASCII");
         continue;
       }
       if (byte > 0xFF)
-        throw std::runtime_error(file.string() + ": byte out of range");
+        throw failAt(file, number, "byte out of range");
+      if (seen[byte - 0x80])
+        throw failAt(file, number,
+                     std::format("byte 0x{:02X} defined twice", byte));
+      seen[byte - 0x80]  = true;
       table[byte - 0x80] = cp;
     }
     return table;
@@ -125,22 +169,60 @@ namespace {
     return out;
   }
 
-  // East Asian Wide (W) and Fullwidth (F) take two columns.
-  Ranges readWide(const fs::path &file) {
+  Ranges subtract(const Ranges &from, const Ranges &listed) {
     Ranges out;
+    for (auto [first, last] : from) {
+      for (const auto &[lo, hi] : listed) {
+        if (hi < first || lo > last)
+          continue;
+        if (lo > first)
+          out.push_back({first, lo - 1});
+        if (hi >= last) {
+          first = last + 1;
+          break;
+        }
+        first = hi + 1;
+      }
+      if (first <= last)
+        out.push_back({first, last});
+    }
+    return out;
+  }
+
+  // East Asian Wide (W) and Fullwidth (F) take two columns. Code points the
+  // file does not list at all, inside the blocks reserved for ideographs,
+  // default to wide.
+  Ranges readWide(const fs::path &file) {
+    Ranges      out;
+    Ranges      listed;
+    std::size_t number = 0;
     for (const auto &raw : lines(file)) {
+      ++number;
       const auto content = trim(raw.substr(0, raw.find('#')));
       if (content.empty())
         continue;
       const auto f = split(content, ';');
-      if (f.size() < 2 || (f[1] != "W" && f[1] != "F"))
-        continue;
-      const auto dots = f[0].find("..");
-      if (dots == std::string::npos)
-        out.push_back({hex(f[0]), hex(f[0])});
-      else
-        out.push_back({hex(f[0].substr(0, dots)), hex(f[0].substr(dots + 2))});
+      if (f.size() < 2)
+        throw failAt(file, number, "bad line: " + content);
+      std::pair<std::uint32_t, std::uint32_t> range;
+      try {
+        const auto dots = f[0].find("..");
+        range = dots == std::string::npos
+                    ? std::pair{hex(f[0]), hex(f[0])}
+                    : std::pair{hex(f[0].substr(0, dots)),
+                                hex(f[0].substr(dots + 2))};
+      } catch (const std::exception &) {
+        throw failAt(file, number, "bad code point: " + f[0]);
+      }
+      listed.push_back(range);
+      if (f[1] == "W" || f[1] == "F")
+        out.push_back(range);
     }
+    const Ranges defaults{{0x3400, 0x4DBF},   {0x4E00, 0x9FFF},
+                          {0xF900, 0xFAFF},   {0x20000, 0x2FFFD},
+                          {0x30000, 0x3FFFD}};
+    for (const auto &r : subtract(defaults, merge(std::move(listed))))
+      out.push_back(r);
     return merge(std::move(out));
   }
 
@@ -148,7 +230,7 @@ namespace {
   // hyphen, which terminals show. Hangul medial vowels and final consonants
   // join the syllable before them.
   Ranges readZeroWidth(const fs::path &file) {
-    Ranges out{{0x1160, 0x11FF}};
+    Ranges out{{0x1160, 0x11FF}, {0xD7B0, 0xD7FF}};
     for (const auto &raw : lines(file)) {
       const auto f = split(raw, ';');
       if (f.size() < 3)
@@ -200,8 +282,8 @@ namespace {
     }
     o += "inline constexpr EncodingInfo kEncodings[] = {\n";
     for (const auto &e : entries)
-      o += std::format("  {{\"{}\", \"{}\", \"{}\", Kind::{}, {}}},\n", e.id,
-                       e.display, e.aliases, kindOf(e),
+      o += std::format("  {{\"{}\", \"{}\", \"{}\", Kind::{}, {}}},\n", cEscape(e.id),
+                       cEscape(e.display), cEscape(e.aliases), kindOf(e),
                        e.file == "-" ? "nullptr" : tableName(e.id));
     o += "};\n\n";
     writeRanges(o, "kZeroWidthRanges",
