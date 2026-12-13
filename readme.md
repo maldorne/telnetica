@@ -3,7 +3,21 @@
 A cross-platform desktop MUD client for macOS, Windows and Linux, with native
 user interfaces and a small CPU and memory footprint.
 
-Status: planning. Nothing to build yet.
+Status: early development. macOS (Apple Silicon, macOS 15 or later) only for
+now.
+
+## Build and run
+
+Requires [xmake](https://xmake.io) 3 and the Xcode command line tools.
+
+    xmake                                   # first build fetches and builds wxWidgets and Boost
+    open build/macosx/arm64/debug/Telnetica.app
+
+Tests and the local test MUD:
+
+    xmake build telnetica-tests && xmake run telnetica-tests
+    xmake run telnetica-testmud             # then connect to 127.0.0.1:4000
+    xmake run telnetica-testmud 4111        # or pick another port if 4000 is taken
 
 Goals:
 
