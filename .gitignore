@@ -52,3 +52,7 @@ docs/superpowers/
 .gemini/
 .continue/
 .github/copilot-instructions.md
+/product.md
+/design.md
+/PRODUCT.md
+/DESIGN.md
