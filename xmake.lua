@@ -39,6 +39,9 @@ add_requires("doctest 2.5.3")
 includes("xmake/wxwidgets.lua")
 add_requires("telnetica-wxwidgets 3.4.0")
 
+-- Asio only; header-only, nothing of Boost is linked.
+add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
+
 -- The telnet library: no dependency on anything else in the project, so it
 -- can move to its own repository once its API settles.
 target("telnet")
@@ -61,6 +64,7 @@ target("telnetica-core")
     add_deps("telnet", "gen-encodings")
     add_files("src/core/**.cpp")
     add_includedirs("src", {public = true})
+    add_packages("boost", {public = true})
     on_load(function (target)
         target:add("includedirs", path.join(target:autogendir(), "generated"))
     end)

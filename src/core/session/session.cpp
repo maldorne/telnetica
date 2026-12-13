@@ -1,0 +1,241 @@
+#include "core/session/session.hpp"
+
+#include <utility>
+
+#include <boost/asio/connect.hpp>
+#include <boost/asio/post.hpp>
+#include <boost/asio/write.hpp>
+
+#include "core/session/commands.hpp"
+
+namespace telnetica {
+
+  namespace asio = boost::asio;
+  using tcp      = asio::ip::tcp;
+  using boost::system::error_code;
+
+  namespace {
+
+    Failure failureFor(const error_code &ec) {
+      namespace e = asio::error;
+      if (ec == e::connection_refused)
+        return Failure::Refused;
+      if (ec == e::host_unreachable || ec == e::network_unreachable)
+        return Failure::Unreachable;
+      if (ec == e::timed_out)
+        return Failure::TimedOut;
+      if (ec == e::eof || ec == e::connection_reset)
+        return Failure::ClosedByServer;
+      return Failure::Other;
+    }
+
+  }  // namespace
+
+  telnet::Policy clientPolicy() {
+    telnet::Policy p;
+    p.allow(telnet::Side::Remote, telnet::opt::Echo)
+        .allow(telnet::Side::Remote, telnet::opt::SuppressGoAhead)
+        .allow(telnet::Side::Local, telnet::opt::SuppressGoAhead);
+    return p;
+  }
+
+  Session::Session(asio::io_context &io,
+                   std::shared_ptr<SessionListener> listener)
+      : io_(io), listener_(std::move(listener)), resolver_(io), socket_(io),
+        timer_(io), telnet_(clientPolicy()) {}
+
+  void Session::connect(ConnectOptions options) {
+    asio::post(io_, [self = shared_from_this(),
+                     options = std::move(options)]() mutable {
+      self->doConnect(std::move(options));
+    });
+  }
+
+  void Session::sendInput(std::string line) {
+    asio::post(io_, [self = shared_from_this(), line = std::move(line)] {
+      self->doSend(line);
+    });
+  }
+
+  void Session::disconnect() {
+    asio::post(io_, [self = shared_from_this()] {
+      self->fail(Failure::None, {});
+    });
+  }
+
+  void Session::doConnect(ConnectOptions options) {
+    if (state_ != SessionState::Disconnected)
+      fail(Failure::None, {});
+    close();
+
+    const auto *info = encoding::findEncoding(options.encoding);
+    if (!info)
+      info = encoding::findEncoding("utf-8");
+    decoder_   = encoding::makeDecoder(*info);
+    encoder_   = encoding::makeEncoder(*info);
+    telnet_    = telnet::Parser(clientPolicy());
+    ansi_.reset();
+    lines_     = LineBuilder();
+    localEcho_ = options.localEcho;
+
+    state_ = SessionState::Connecting;
+    listener_->stateChanged(state_, Failure::None, {});
+
+    const auto gen  = generation_;
+    auto       self = shared_from_this();
+    timer_.expires_after(options.timeout);
+    timer_.async_wait([self, gen](const error_code &ec) {
+      if (!ec && gen == self->generation_ &&
+          self->state_ == SessionState::Connecting)
+        self->fail(Failure::TimedOut, {});
+    });
+    resolver_.async_resolve(
+        options.host, std::to_string(options.port),
+        [self, gen](const error_code &ec, tcp::resolver::results_type results) {
+          if (gen != self->generation_)
+            return;
+          if (ec) {
+            self->fail(Failure::HostNotFound, ec.message());
+            return;
+          }
+          asio::async_connect(
+              self->socket_, results,
+              [self, gen](const error_code &ec, const tcp::endpoint &) {
+                if (gen != self->generation_)
+                  return;
+                if (ec) {
+                  self->fail(failureFor(ec), ec.message());
+                  return;
+                }
+                self->timer_.cancel();
+                self->state_ = SessionState::Connected;
+                self->listener_->stateChanged(self->state_, Failure::None, {});
+                self->startRead();
+              });
+        });
+  }
+
+  void Session::startRead() {
+    const auto gen = generation_;
+    socket_.async_read_some(
+        asio::buffer(readBuffer_),
+        [self = shared_from_this(), gen](const error_code &ec, std::size_t n) {
+          if (gen != self->generation_)
+            return;
+          if (ec) {
+            self->fail(failureFor(ec), ec.message());
+            return;
+          }
+          self->receive({self->readBuffer_.data(), n});
+          if (gen == self->generation_)
+            self->startRead();
+        });
+  }
+
+  void Session::receive(std::string_view bytes) {
+    std::string reply;
+    events_.clear();
+    telnet_.feed(bytes, events_, reply);
+    for (const auto &event : events_) {
+      if (const auto *data = std::get_if<telnet::DataEvent>(&event)) {
+        decoded_.clear();
+        decoder_->decode(data->bytes, decoded_);
+        ansi_.feed(decoded_, lines_);
+      } else if (const auto *c = std::get_if<telnet::CommandEvent>(&event)) {
+        if (c->command == telnet::cmd::Ga || c->command == telnet::cmd::Eor)
+          lines_.endPrompt();
+      } else if (const auto *o = std::get_if<telnet::OptionEvent>(&event)) {
+        if (o->option == telnet::opt::Echo && o->side == telnet::Side::Remote) {
+          publish();  // text before the change is shown before it
+          setPasswordMode(o->enabled);
+        }
+      }
+    }
+    if (!reply.empty())
+      write(std::move(reply));
+    publish();
+  }
+
+  void Session::doSend(const std::string &line) {
+    if (state_ != SessionState::Connected)
+      return;
+    // A password is sent whole: it may contain ';'.
+    const std::vector<std::string> commands =
+        passwordMode_ ? std::vector<std::string>{line} : splitCommands(line);
+    std::string bytes;
+    std::string encoded;
+    for (const auto &command : commands) {
+      if (localEcho_ && !passwordMode_)
+        lines_.echo(command);
+      encoded.clear();
+      encoder_->encode(command, encoded);
+      encoded += "\r\n";
+      telnet::Parser::escape(encoded, bytes);
+    }
+    write(std::move(bytes));
+    publish();
+  }
+
+  void Session::write(std::string bytes) {
+    if (bytes.empty())
+      return;
+    writeQueue_.push_back(std::move(bytes));
+    if (writeQueue_.size() == 1)
+      startWrite();
+  }
+
+  void Session::startWrite() {
+    const auto gen = generation_;
+    asio::async_write(
+        socket_, asio::buffer(writeQueue_.front()),
+        [self = shared_from_this(), gen](const error_code &ec, std::size_t) {
+          if (gen != self->generation_)
+            return;
+          if (ec) {
+            self->fail(failureFor(ec), ec.message());
+            return;
+          }
+          self->writeQueue_.pop_front();
+          if (!self->writeQueue_.empty())
+            self->startWrite();
+        });
+  }
+
+  void Session::fail(Failure failure, std::string detail) {
+    if (state_ == SessionState::Disconnected)
+      return;
+    close();
+    state_ = SessionState::Disconnected;
+    std::string tail;
+    decoder_->flush(tail);
+    ansi_.feed(tail, lines_);
+    publish();
+    setPasswordMode(false);
+    listener_->stateChanged(state_, failure, std::move(detail));
+  }
+
+  void Session::close() {
+    ++generation_;  // every pending handler is now stale
+    error_code ec;
+    resolver_.cancel();
+    timer_.cancel();
+    socket_.close(ec);
+    writeQueue_.clear();
+  }
+
+  void Session::publish() {
+    auto lines = lines_.takeLines();
+    if (!lines.empty())
+      listener_->linesAppended(std::move(lines));
+    if (lines_.takePartialChanged())
+      listener_->partialLineChanged(lines_.partial());
+  }
+
+  void Session::setPasswordMode(bool on) {
+    if (on == passwordMode_)
+      return;
+    passwordMode_ = on;
+    listener_->echoModeChanged(on);
+  }
+
+}  // namespace telnetica
