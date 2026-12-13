@@ -1,0 +1,286 @@
+#include "app/main_frame.hpp"
+
+#include <wx/aboutdlg.h>
+#include <wx/menu.h>
+#include <wx/sizer.h>
+#include <wx/textctrl.h>
+
+#include "app/connect_panel.hpp"
+#include "app/input_line.hpp"
+#include "app/output_view.hpp"
+#include "app/platform.hpp"
+#include "app/text.hpp"
+#include "core/encoding/encoding.hpp"
+
+namespace telnetica::app {
+
+  namespace {
+
+    enum MenuId : int {
+      IdNewConnection = wxID_HIGHEST + 1,
+      IdReconnect,
+      IdDisconnect,
+    };
+
+    wxString reconnectHint() {
+#ifdef __WXOSX__
+      return tr("Press ⌘R to reconnect.");
+#else
+      return tr("Press Ctrl+R to reconnect.");
+#endif
+    }
+
+    wxTextCtrl *focusedText() {
+      return dynamic_cast<wxTextCtrl *>(wxWindow::FindFocus());
+    }
+
+    // A secret never reaches the clipboard.
+    bool isPassword(const wxTextCtrl *text) {
+      return text->HasFlag(wxTE_PASSWORD);
+    }
+
+  }  // namespace
+
+  MainFrame::MainFrame(Engine &engine)
+      : wxFrame(nullptr, wxID_ANY, "Telnetica", wxDefaultPosition,
+                wxSize(920, 640)),
+        engine_(engine), theme_(nightTheme()) {
+    SetMinClientSize(wxSize(480, 320));
+    bridge_ = std::make_shared<SessionBridge<MainFrame>>(this, alive_);
+
+    form_      = new ConnectPanel(this);
+    output_    = new OutputView(this, theme_);
+    separator_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
+    separator_->SetBackgroundColour(theme_.separator);
+    input_ = new InputLine(this, theme_, output_->font());
+
+    auto *sizer = new wxBoxSizer(wxVERTICAL);
+    sizer->Add(form_, wxSizerFlags(1).Expand());
+    sizer->Add(output_, wxSizerFlags(1).Expand());
+    sizer->Add(separator_, wxSizerFlags().Expand());
+    sizer->Add(input_, wxSizerFlags().Expand());
+    SetSizer(sizer);
+
+    form_->onConnect = [this](const ConnectOptions &o) { connect(o); };
+    input_->onSubmit = [this](const std::string &line) { submit(line); };
+    input_->onPage   = [this](int pages) { output_->scrollByPages(pages); };
+
+    buildMenus();
+    Bind(wxEVT_CLOSE_WINDOW, &MainFrame::onClose, this);
+    showForm();
+    updateTitle();
+    Centre();
+  }
+
+  void MainFrame::buildMenus() {
+    auto *connection = new wxMenu;
+    connection->Append(IdNewConnection, tr("New Connection…\tCtrl+N"));
+    connection->Append(IdReconnect, tr("Reconnect\tCtrl+R"));
+    connection->Append(IdDisconnect, tr("Disconnect\tCtrl+Shift+D"));
+    connection->AppendSeparator();
+    connection->Append(wxID_EXIT);  // macOS moves it to the application menu
+
+    auto *edit = new wxMenu;
+    edit->Append(wxID_CUT);
+    edit->Append(wxID_COPY);
+    edit->Append(wxID_PASTE);
+    edit->AppendSeparator();
+    edit->Append(wxID_SELECTALL);
+
+    auto *help = new wxMenu;
+    help->Append(wxID_ABOUT);  // macOS moves it to the application menu
+
+    auto *bar = new wxMenuBar;
+    bar->Append(connection, tr("&Connection"));
+    bar->Append(edit, tr("&Edit"));
+    bar->Append(help, tr("&Help"));
+    SetMenuBar(bar);
+
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { showForm(); }, IdNewConnection);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { reconnect(); }, IdReconnect);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { disconnect(); }, IdDisconnect);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(); }, wxID_EXIT);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { copy(); }, wxID_COPY);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, wxID_CUT);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { selectAll(); }, wxID_SELECTALL);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { about(); }, wxID_ABOUT);
+    Bind(wxEVT_MENU, [](wxCommandEvent &) {
+      if (auto *text = focusedText())
+        text->Paste();
+    }, wxID_PASTE);
+  }
+
+  void MainFrame::showForm() {
+    form_->Show();
+    output_->Hide();
+    separator_->Hide();
+    input_->Hide();
+    Layout();
+    form_->focus();
+  }
+
+  void MainFrame::showOutput() {
+    form_->Hide();
+    output_->Show();
+    separator_->Show();
+    input_->Show();
+    Layout();
+    input_->focus();
+  }
+
+  void MainFrame::connect(const ConnectOptions &options) {
+    last_ = options;
+    showOutput();
+    if (!session_)
+      session_ = engine_.createSession(bridge_);
+    session_->connect(options);
+  }
+
+  void MainFrame::reconnect() {
+    if (last_)
+      connect(*last_);
+    else
+      showForm();
+  }
+
+  void MainFrame::disconnect() {
+    if (session_ && state_ != SessionState::Disconnected)
+      session_->disconnect();
+  }
+
+  void MainFrame::submit(const std::string &line) {
+    if (session_ && state_ == SessionState::Connected)
+      session_->sendInput(line);
+    else
+      output_->appendSystem(tr("Not connected.") + " " + reconnectHint());
+  }
+
+  void MainFrame::copy() {
+    auto *text = focusedText();
+    if (text && isPassword(text))
+      return;
+    if (text && !text->GetStringSelection().empty())
+      text->Copy();
+    else if (output_->hasSelection())
+      output_->copySelection();
+  }
+
+  void MainFrame::cut() {
+    if (auto *text = focusedText(); text && !isPassword(text))
+      text->Cut();
+  }
+
+  void MainFrame::selectAll() {
+    if (auto *text = focusedText(); text && !text->IsEmpty())
+      text->SelectAll();
+    else
+      output_->selectAll();
+  }
+
+  void MainFrame::about() {
+    wxAboutDialogInfo info;
+    info.SetName("Telnetica");
+    info.SetVersion("0.1.0");
+    info.SetDescription(tr("A MUD client."));
+    info.SetCopyright(wxString::FromUTF8("© 2026 Ivan Alonso (neverbot)"));
+    wxAboutBox(info, this);
+  }
+
+  void MainFrame::onLines(std::vector<StyledLine> lines) {
+    output_->appendLines(std::move(lines));
+  }
+
+  void MainFrame::onPartial(StyledLine line) {
+    output_->setPartial(std::move(line));
+  }
+
+  void MainFrame::onEcho(bool hidden) {
+    input_->setPasswordMode(hidden);
+  }
+
+  void MainFrame::onState(SessionState state, Failure failure,
+                          const std::string &detail) {
+    state_ = state;
+    switch (state) {
+    case SessionState::Connecting:
+      output_->appendSystem(wxString::Format(tr("Connecting to %s:%u…"),
+                                             fromUtf8(last_->host),
+                                             static_cast<unsigned>(last_->port)));
+      break;
+    case SessionState::Connected:
+      output_->appendSystem(tr("Connected."));
+      break;
+    case SessionState::Disconnected:
+      output_->appendSystem(failureText(failure, detail) + " " +
+                            reconnectHint());
+      input_->setPasswordMode(false);
+      break;
+    }
+    updateTitle();
+  }
+
+  wxString MainFrame::failureText(Failure failure,
+                                  const std::string &detail) const {
+    const wxString host = last_ ? fromUtf8(last_->host) : wxString();
+    const wxString where =
+        last_ ? wxString::Format("%s:%u", host, static_cast<unsigned>(last_->port))
+              : wxString();
+    switch (failure) {
+    case Failure::None:
+      return tr("Disconnected.");
+    case Failure::HostNotFound:
+      return wxString::Format(tr("Host not found: %s."), host);
+    case Failure::Refused:
+      return wxString::Format(tr("Connection refused by %s."), where);
+    case Failure::TimedOut:
+      return wxString::Format(tr("No answer from %s."), where);
+    case Failure::Unreachable:
+      return wxString::Format(tr("%s is unreachable."), where);
+    case Failure::ClosedByServer:
+      return tr("The server closed the connection.");
+    case Failure::Other:
+      return wxString::Format(tr("Connection lost: %s."), fromUtf8(detail));
+    }
+    return {};
+  }
+
+  void MainFrame::updateTitle() {
+    if (!last_) {
+      SetTitle("Telnetica");
+      setWindowSubtitle(this, "");
+      return;
+    }
+    wxString status;
+    switch (state_) {
+    case SessionState::Connecting:
+      status = tr("connecting");
+      break;
+    case SessionState::Connected:
+      status = tr("connected");
+      break;
+    case SessionState::Disconnected:
+      status = tr("disconnected");
+      break;
+    }
+    const wxString host = fromUtf8(last_->host);
+    const wxString dot  = wxString::FromUTF8(" · ");
+#ifdef __WXOSX__
+    const auto *info = encoding::findEncoding(last_->encoding);
+    SetTitle(host);
+    setWindowSubtitle(this, status + dot +
+                                (info ? fromUtf8(info->id).Upper() : wxString()));
+#else
+    SetTitle(host + dot + status);
+#endif
+  }
+
+  void MainFrame::onClose(wxCloseEvent &event) {
+    if (session_) {
+      session_->disconnect();
+      session_.reset();
+    }
+    alive_.reset();  // late session events are dropped from here on
+    event.Skip();
+  }
+
+}  // namespace telnetica::app

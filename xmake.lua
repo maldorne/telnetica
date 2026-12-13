@@ -42,6 +42,37 @@ add_requires("telnetica-wxwidgets 3.4.0")
 -- Asio only; header-only, nothing of Boost is linked.
 add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
 
+-- macOS application bundle: wraps the binary after each build and signs it
+-- ad hoc, enough to run on this Mac. Release signing and notarization come
+-- in a later phase.
+function mac_bundle(app, exe, bundleId, version)
+    after_build(function (target)
+        local bundle = path.join(path.directory(target:targetfile()), app .. ".app")
+        os.mkdir(path.join(bundle, "Contents", "MacOS"))
+        os.mkdir(path.join(bundle, "Contents", "Resources"))
+        os.cp(target:targetfile(), path.join(bundle, "Contents", "MacOS", exe))
+        io.writefile(path.join(bundle, "Contents", "Info.plist"), format([[
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>%s</string>
+  <key>CFBundleDisplayName</key><string>%s</string>
+  <key>CFBundleIdentifier</key><string>%s</string>
+  <key>CFBundleExecutable</key><string>%s</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>%s</string>
+  <key>CFBundleVersion</key><string>%s</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+]], app, app, bundleId, exe, version, version))
+        os.vrunv("codesign", {"--force", "--sign", "-", bundle})
+    end)
+end
+
 -- The telnet library: no dependency on anything else in the project, so it
 -- can move to its own repository once its API settles.
 target("telnet")
@@ -110,4 +141,20 @@ target("a11y-spike")
         add_frameworks("Cocoa")
     else
         add_files("src/app/platform_other.cpp")
+    end
+
+-- The application.
+target("telnetica")
+    set_kind("binary")
+    add_files("src/app/*.cpp")
+    add_includedirs("src")
+    add_deps("telnetica-core")
+    add_packages("telnetica-wxwidgets")
+    set_rundir("$(projectdir)")
+    if is_plat("macosx") then
+        remove_files("src/app/platform_other.cpp")
+        add_files("src/app/mac/*.mm")
+        add_mxflags("-fobjc-arc")
+        add_frameworks("Cocoa")
+        mac_bundle("Telnetica", "telnetica", "org.maldorne.telnetica", "0.1.0")
     end
