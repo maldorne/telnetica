@@ -1,0 +1,27 @@
+#pragma once
+
+class wxString;
+class wxTopLevelWindow;
+class wxWindow;
+
+// What the app needs from the operating system beyond wxWidgets. One
+// implementation per platform; platforms without one get no-ops.
+namespace telnetica::app {
+
+  // Exposes a custom-drawn window to screen readers as read-only text.
+  void makeAccessibleText(wxWindow *window, const wxString &label);
+
+  // Replaces the text a screen reader reads for the window.
+  void setAccessibleText(wxWindow *window, const wxString &text);
+
+  // Asks the screen reader to speak text now, without moving focus.
+  void announce(wxWindow *window, const wxString &text);
+
+  // True while a screen reader is running; accessibility work is skipped
+  // otherwise, so it costs nothing to everyone else.
+  bool screenReaderActive();
+
+  // Secondary line under the window title (macOS); no-op elsewhere.
+  void setWindowSubtitle(wxTopLevelWindow *window, const wxString &subtitle);
+
+}  // namespace telnetica::app

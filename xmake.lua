@@ -36,6 +36,9 @@ end
 
 add_requires("doctest 2.5.3")
 
+includes("xmake/wxwidgets.lua")
+add_requires("telnetica-wxwidgets 3.4.0")
+
 target("telnetica-tests")
     set_kind("binary")
     set_default(false)
@@ -44,3 +47,18 @@ target("telnetica-tests")
     add_packages("doctest")
     add_defines('TELNETICA_SOURCE_DIR="$(projectdir)"')
     set_rundir("$(projectdir)")
+
+-- VoiceOver spike, kept for checking accessibility changes by hand.
+target("a11y-spike")
+    set_kind("binary")
+    set_default(false)
+    add_files("tools/a11y-spike/main.cpp")
+    add_includedirs("src")
+    add_packages("telnetica-wxwidgets")
+    if is_plat("macosx") then
+        add_files("src/app/mac/platform.mm")
+        add_mxflags("-fobjc-arc")
+        add_frameworks("Cocoa")
+    else
+        add_files("src/app/platform_other.cpp")
+    end
