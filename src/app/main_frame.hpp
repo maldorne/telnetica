@@ -52,6 +52,7 @@ namespace telnetica::app {
     std::shared_ptr<Session>                   session_;
     std::optional<ConnectOptions>              last_;
     SessionState   state_     = SessionState::Disconnected;
+    bool           reconnecting_ = false;
     ConnectPanel  *form_      = nullptr;
     OutputView    *output_    = nullptr;
     wxWindow      *separator_ = nullptr;

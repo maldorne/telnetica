@@ -30,15 +30,18 @@ namespace telnetica::app {
     host_ = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition,
                            wxSize(260, -1), wxTE_PROCESS_ENTER);
     host_->SetName(tr("Host"));
+    setAccessibleLabel(host_, tr("Host"));
     host_->SetHint("mud.example.org");
     auto *portLabel = label("Port");
     port_ = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition,
                            wxSize(90, -1), wxTE_PROCESS_ENTER);
     port_->SetName(tr("Port"));
+    setAccessibleLabel(port_, tr("Port"));
     port_->SetHint(std::to_string(kDefaultPort));  // empty means this port
     auto *encodingLabel = label("Encoding");
     encoding_ = new wxChoice(this, wxID_ANY);
     encoding_->SetName(tr("Encoding"));
+    setAccessibleLabel(encoding_, tr("Encoding"));
     for (const auto &info : encoding::encodings())
       encoding_->Append(fromUtf8(info.displayName));
     encoding_->SetSelection(0);  // UTF-8, first in the manifest

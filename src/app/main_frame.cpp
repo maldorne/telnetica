@@ -2,6 +2,7 @@
 
 #include <wx/aboutdlg.h>
 #include <wx/menu.h>
+#include <wx/event.h>
 #include <wx/sizer.h>
 #include <wx/textctrl.h>
 
@@ -78,6 +79,7 @@ namespace telnetica::app {
     connection->Append(IdReconnect, tr("Reconnect\tCtrl+R"));
     connection->Append(IdDisconnect, tr("Disconnect\tCtrl+Shift+D"));
     connection->AppendSeparator();
+    connection->Append(wxID_CLOSE, tr("Close Window\tCtrl+W"));
     connection->Append(wxID_EXIT);  // macOS moves it to the application menu
 
     auto *edit = new wxMenu;
@@ -88,7 +90,7 @@ namespace telnetica::app {
     edit->Append(wxID_SELECTALL);
 
     auto *help = new wxMenu;
-    help->Append(wxID_ABOUT);  // macOS moves it to the application menu
+    help->Append(wxID_ABOUT, tr("About Telnetica"));  // macOS moves it to the application menu
 
     auto *bar = new wxMenuBar;
     bar->Append(connection, tr("&Connection"));
@@ -100,6 +102,13 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { reconnect(); }, IdReconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { disconnect(); }, IdDisconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(); }, wxID_EXIT);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(); }, wxID_CLOSE);
+    Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
+      e.Enable(state_ != SessionState::Disconnected);
+    }, IdDisconnect);
+    Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
+      e.Enable(last_.has_value());
+    }, IdReconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { copy(); }, wxID_COPY);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, wxID_CUT);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { selectAll(); }, wxID_SELECTALL);
@@ -137,9 +146,11 @@ namespace telnetica::app {
   }
 
   void MainFrame::reconnect() {
-    if (last_)
+    if (last_) {
+      // Connecting over a live session ends it first; that is not news.
+      reconnecting_ = state_ != SessionState::Disconnected;
       connect(*last_);
-    else
+    } else
       showForm();
   }
 
@@ -180,7 +191,7 @@ namespace telnetica::app {
   void MainFrame::about() {
     wxAboutDialogInfo info;
     info.SetName("Telnetica");
-    info.SetVersion("0.1.0");
+    info.SetVersion(TELNETICA_VERSION);
     info.SetDescription(tr("A MUD client."));
     info.SetCopyright(wxString::FromUTF8("© 2026 Ivan Alonso (neverbot)"));
     wxAboutBox(info, this);
@@ -203,6 +214,7 @@ namespace telnetica::app {
     state_ = state;
     switch (state) {
     case SessionState::Connecting:
+      reconnecting_ = false;
       output_->appendSystem(wxString::Format(tr("Connecting to %s:%u…"),
                                              fromUtf8(last_->host),
                                              static_cast<unsigned>(last_->port)));
@@ -211,6 +223,8 @@ namespace telnetica::app {
       output_->appendSystem(tr("Connected."));
       break;
     case SessionState::Disconnected:
+      if (reconnecting_ && failure == Failure::None)
+        break;
       output_->appendSystem(failureText(failure, detail) + " " +
                             reconnectHint());
       input_->setPasswordMode(false);

@@ -45,8 +45,9 @@ add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
 -- macOS application bundle: wraps the binary after each build and signs it
 -- ad hoc, enough to run on this Mac. Release signing and notarization come
 -- in a later phase.
-function mac_bundle(app, exe, bundleId, version)
+function mac_bundle(app, exe, bundleId)
     after_build(function (target)
+        local version = target:version()
         local bundle = path.join(path.directory(target:targetfile()), app .. ".app")
         os.mkdir(path.join(bundle, "Contents", "MacOS"))
         os.mkdir(path.join(bundle, "Contents", "Resources"))
@@ -65,6 +66,7 @@ function mac_bundle(app, exe, bundleId, version)
   <key>CFBundleVersion</key><string>%s</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
@@ -150,11 +152,14 @@ target("telnetica")
     add_includedirs("src")
     add_deps("telnetica-core")
     add_packages("telnetica-wxwidgets")
+    on_load(function (target)
+        target:add("defines", 'TELNETICA_VERSION="' .. target:version() .. '"')
+    end)
     set_rundir("$(projectdir)")
     if is_plat("macosx") then
         remove_files("src/app/platform_other.cpp")
         add_files("src/app/mac/*.mm")
         add_mxflags("-fobjc-arc")
         add_frameworks("Cocoa")
-        mac_bundle("Telnetica", "telnetica", "org.maldorne.telnetica", "0.1.0")
+        mac_bundle("Telnetica", "telnetica", "org.maldorne.telnetica")
     end

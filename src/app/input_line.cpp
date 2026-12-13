@@ -4,6 +4,7 @@
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 
+#include "app/platform.hpp"
 #include "app/text.hpp"
 
 namespace telnetica::app {
@@ -20,6 +21,8 @@ namespace telnetica::app {
     lock_   = new wxStaticText(this, wxID_ANY, tr("Password"));
     text_->SetName(tr("Command"));
     secret_->SetName(tr("Password"));
+    setAccessibleLabel(text_, tr("Command"));
+    setAccessibleLabel(secret_, tr("Password"));
     lock_->SetForegroundColour(theme.echo);
     lock_->SetBackgroundColour(theme.background);
 

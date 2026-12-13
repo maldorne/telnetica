@@ -10,6 +10,7 @@ namespace telnetica::app {
   bool screenReaderActive() {
     return false;
   }
+  void setAccessibleLabel(wxWindow *, const wxString &) {}
   void setWindowSubtitle(wxTopLevelWindow *, const wxString &) {}
 
 }  // namespace telnetica::app

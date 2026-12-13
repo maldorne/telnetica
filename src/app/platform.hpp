@@ -21,6 +21,10 @@ namespace telnetica::app {
   // otherwise, so it costs nothing to everyone else.
   bool screenReaderActive();
 
+  // Names a control for screen readers (wx names do not reach the native
+  // accessibility label on macOS); no-op elsewhere.
+  void setAccessibleLabel(wxWindow *window, const wxString &label);
+
   // Secondary line under the window title (macOS); no-op elsewhere.
   void setWindowSubtitle(wxTopLevelWindow *window, const wxString &subtitle);
 

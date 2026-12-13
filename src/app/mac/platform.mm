@@ -40,6 +40,11 @@ namespace telnetica::app {
     return NSWorkspace.sharedWorkspace.isVoiceOverEnabled;
   }
 
+  void setAccessibleLabel(wxWindow *window, const wxString &label) {
+    NSView *view = window->GetHandle();
+    view.accessibilityLabel = ns(label);
+  }
+
   void setWindowSubtitle(wxTopLevelWindow *window, const wxString &subtitle) {
     NSWindow *nsWindow = window->GetWXWindow();
     nsWindow.subtitle = ns(subtitle);
