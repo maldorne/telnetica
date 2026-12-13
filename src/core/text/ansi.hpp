@@ -34,8 +34,8 @@ namespace telnetica {
       Escape,
       EscapeIntermediate,
       Csi,
-      Osc,
-      OscEscape
+      String,
+      StringEscape
     };
 
     void applySgr();
@@ -43,7 +43,7 @@ namespace telnetica {
     State       state_ = State::Ground;
     std::string params_;
     bool        csiIntermediate_ = false;
-    std::size_t oscLength_       = 0;
+    bool        paramsOverflow_  = false;
     Style       style_;
   };
 

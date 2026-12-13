@@ -154,3 +154,128 @@ TEST_CASE("any split of the input gives the same result") {
       CHECK(r.pieces[i].style == expected.pieces[i].style);
   }
 }
+
+TEST_CASE("a high byte after ESC aborts the escape and prints intact") {
+  CHECK(parse("a\x1b\xc3\xa9"
+              "b")
+            .text() == "a\xc3\xa9"
+                       "b");
+  CHECK(parse("a\x1b(\xc3\xa9"
+              "b")
+            .text() == "a\xc3\xa9"
+                       "b");
+  CHECK(parse("\x1b\xe6\x97\xa5").text() == "\xe6\x97\xa5");
+}
+
+TEST_CASE("UTF-8 text stays whole around and inside sequences") {
+  auto r = parse("\xc3\xa9\x1b[31m\xc3\xb1\x1b[0m\xe6\x97\xa5\xf0\x9f\x98\x80");
+  CHECK(r.text() == "\xc3\xa9\xc3\xb1\xe6\x97\xa5\xf0\x9f\x98\x80");
+  REQUIRE(r.pieces.size() == 3);
+  CHECK(r.pieces[1].text == "\xc3\xb1");
+  CHECK(parse("\x1b[3\xc3\xa9").text() == "\xc3\xa9");
+  CHECK(parse("\x1b[3\xe6\x97\xa5x").text() == "\xe6\x97\xa5x");
+}
+
+TEST_CASE("a C0 control after ESC is executed and the escape goes on") {
+  auto r = parse("a\x1b\n[31mb");
+  CHECK(r.controls == "\n");
+  CHECK(r.text() == "ab");
+  CHECK(r.pieces.back().style.fg == Color::palette(1));
+  auto r2 = parse("a\x1b\r"
+                  "7z");
+  CHECK(r2.controls == "\r");
+  CHECK(r2.text() == "az");
+  auto r3 = parse("a\x1b(\n"
+                  "Bz");
+  CHECK(r3.controls == "\n");
+  CHECK(r3.text() == "az");
+}
+
+TEST_CASE("CAN and SUB cancel any sequence without executing it") {
+  for (const char *cancel : {"\x18", "\x1a"}) {
+    const std::string c = cancel;
+    for (const std::string &start :
+         {std::string("\x1b"), std::string("\x1b("), std::string("\x1b[3"),
+          std::string("\x1b]0;ti"), std::string("\x1bPdat"),
+          std::string("\x1b]0;t\x1b")}) {
+      CAPTURE(start);
+      auto r = parse("a" + start + c + "b");
+      CHECK(r.text() == "ab");
+      CHECK(r.controls.empty());
+      CHECK(r.pieces.back().style == Style{});
+    }
+  }
+  CHECK(parse("\x18").controls == "\x18");
+}
+
+TEST_CASE("DCS, SOS, PM and APC are dropped like OSC") {
+  CHECK(parse("a\x1bPdata\x1b\\"
+              "b\x1bXs\x07"
+              "c\x1b^p\x1b\\"
+              "d\x1b_q\x1b\\"
+              "e")
+            .text() == "abcde");
+  const auto r = parse("a\x1bP" + std::string(10000, 'x') + "\x07tail");
+  CHECK(r.text() == "atail");
+  CHECK(parse("\x1bP\xc3\xa9\x1b\\z").text() == "z");
+}
+
+TEST_CASE("truncated or invalid extended colours are ignored and consumed") {
+  CHECK(parse("\x1b[38;5mx").pieces[0].style == Style{});
+  CHECK(parse("\x1b[38;2;1;2mx").pieces[0].style == Style{});
+  CHECK(parse("\x1b[38;2mx").pieces[0].style == Style{});
+  CHECK(parse("\x1b[48;5mx").pieces[0].style == Style{});
+  CHECK(parse("\x1b[48;2;1;2mx").pieces[0].style == Style{});
+  CHECK(parse("\x1b[38;5;300mx").pieces[0].style == Style{});
+  CHECK(parse("\x1b[38;2;1;2;300mx").pieces[0].style == Style{});
+  CHECK(parse("\x1b[38:5:300mx").pieces[0].style == Style{});
+  CHECK(parse("\x1b[38;5;300;1mx").pieces[0].style.attrs == attr::Bold);
+  CHECK(parse("\x1b[38;5;300;1mx").pieces[0].style.fg == Color{});
+}
+
+TEST_CASE("underline colour is skipped and 59 is a no-op") {
+  CHECK(parse("\x1b[58;5;1;3mx").pieces[0].style.attrs == attr::Italic);
+  CHECK(parse("\x1b[58;5;1;3mx").pieces[0].style.fg == Color{});
+  CHECK(parse("\x1b[58;2;1;2;3;1mx").pieces[0].style.attrs == attr::Bold);
+  CHECK(parse("\x1b[58:2::1:2:3;1mx").pieces[0].style.attrs == attr::Bold);
+  CHECK(parse("\x1b[59;1mx").pieces[0].style.attrs == attr::Bold);
+  CHECK(parse("\x1b[58;5mx").pieces[0].style == Style{});
+}
+
+TEST_CASE("CSI parameter overflow discards the whole sequence") {
+  std::string seq = "\x1b[";
+  for (int i = 0; i < 30; ++i)
+    seq += "11;";
+  seq += "31mx";
+  auto r = parse(seq);
+  CHECK(r.text() == "x");
+  CHECK(r.pieces[0].style == Style{});
+}
+
+TEST_CASE("an over-long string is dropped up to its terminator") {
+  auto r = parse("a\x1b]0;" + std::string(10000, 'x') + "\x07tail");
+  CHECK(r.text() == "atail");
+  auto r2 = parse("a\x1b]0;" + std::string(10000, 'x') + "\x1b\\tail");
+  CHECK(r2.text() == "atail");
+  auto r3 = parse("a\x1b]0;" + std::string(10000, 'x') + "tail");
+  CHECK(r3.text() == "a");
+}
+
+TEST_CASE("OSC unterminated across chunks keeps swallowing") {
+  telnetica::AnsiParser parser;
+  Recorder              r;
+  parser.feed("a\x1b]0;ti", r);
+  parser.feed("tle and more", r);
+  parser.feed("\x07z", r);
+  CHECK(r.text() == "az");
+}
+
+TEST_CASE("ESC ESC starts a fresh sequence") {
+  auto r = parse("\x1b\x1b[31mx");
+  CHECK(r.pieces[0].text == "x");
+  CHECK(r.pieces[0].style.fg == Color::palette(1));
+}
+
+TEST_CASE("SGR 21 turns underline on") {
+  CHECK(parse("\x1b[21mx").pieces[0].style.attrs == attr::Underline);
+}
