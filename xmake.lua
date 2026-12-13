@@ -75,10 +75,22 @@ target("telnetica-core")
         os.vrunv(generator, {path.join(os.projectdir(), "data", "encodings"), output})
     end)
 
+-- The test MUD as a library, so the integration tests can run it in-process.
+target("telnetica-testmud-lib")
+    set_kind("static")
+    set_default(false)
+    add_files("src/testmud/server.cpp", "src/testmud/connection.cpp")
+    add_deps("telnetica-core")
+
+target("telnetica-testmud")
+    set_kind("binary")
+    add_files("src/testmud/main.cpp")
+    add_deps("telnetica-testmud-lib")
+
 target("telnetica-tests")
     set_kind("binary")
     set_default(false)
-    add_deps("telnetica-core")
+    add_deps("telnetica-core", "telnetica-testmud-lib")
     add_files("tests/**.cpp")
     add_includedirs("src", "tests")
     add_packages("doctest")

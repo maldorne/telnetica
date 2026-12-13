@@ -1,0 +1,371 @@
+#include "testmud/connection.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <chrono>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include <boost/asio/redirect_error.hpp>
+#include <boost/asio/steady_timer.hpp>
+#include <boost/asio/this_coro.hpp>
+#include <boost/asio/use_awaitable.hpp>
+#include <boost/asio/write.hpp>
+
+#include "core/encoding/encoding.hpp"
+#include "telnet/parser.hpp"
+
+namespace testmud {
+
+  namespace asio = boost::asio;
+  using asio::ip::tcp;
+  using asio::use_awaitable;
+  using namespace std::chrono_literals;
+  namespace cmd = telnet::cmd;
+  namespace opt = telnet::opt;
+
+  namespace {
+
+    constexpr std::string_view menu =
+        "Telnetica test MUD\n"
+        "Scenarios: ansi, echo, prompt, flood [lines], disconnect, telnet,\n"
+        "           encodings [id], help, quit\n";
+
+    // One line per script the single-byte encodings cover; each encoding
+    // shows its own lines and '?' for the rest.
+    constexpr std::string_view samples[] = {
+        "English: The quick brown fox jumps over the lazy dog.",
+        "Español: ¿Dónde está el pingüino? Ñandú, acción, corazón.",
+        "Français: Où est l'hôtel ? Ça coûte très cher.",
+        "Deutsch: Größe, übermäßig, Fußgänger.",
+        "Polski: Zażółć gęślą jaźń.",
+        "Русский: Съешь же ещё этих мягких французских булок.",
+        "Ελληνικά: Ξεσκεπάζω την ψυχοφθόρα βδελυγμία.",
+        "Türkçe: Pijamalı hasta yağız şoföre çabucak güvendi.",
+        "Box drawing: ┌──┐ │░▒▓│ └──┘",
+    };
+
+    telnet::Policy serverPolicy() {
+      telnet::Policy p;
+      p.allow(telnet::Side::Local, opt::Echo)
+          .allow(telnet::Side::Local, opt::SuppressGoAhead);
+      return p;
+    }
+
+    // Text as a telnet server must send it: "\n" as CR LF, IAC doubled.
+    std::string wire(std::string_view text) {
+      std::string out;
+      for (const char c : text) {
+        if (c == '\n') {
+          out += "\r\n";
+        } else {
+          out.push_back(c);
+          if (static_cast<unsigned char>(c) == cmd::Iac)
+            out.push_back(c);
+        }
+      }
+      return out;
+    }
+
+    std::size_t characters(std::string_view utf8) {
+      std::size_t n = 0;
+      for (const char c : utf8)
+        if ((static_cast<unsigned char>(c) & 0xC0) != 0x80)
+          ++n;
+      return n;
+    }
+
+    class Connection {
+    public:
+      explicit Connection(tcp::socket socket)
+          : socket_(std::move(socket)), telnet_(serverPolicy()) {}
+
+      asio::awaitable<void> run();
+
+    private:
+      asio::awaitable<void> send(std::string_view text);
+      asio::awaitable<void> sendRaw(std::string bytes);
+      asio::awaitable<void> prompt();
+      asio::awaitable<void> pause(std::chrono::milliseconds duration);
+      asio::awaitable<std::optional<std::string>> readLine();
+      asio::awaitable<void> absorb(std::string_view bytes);
+      asio::awaitable<void> drain();
+
+      asio::awaitable<void> ansi();
+      asio::awaitable<void> echo();
+      asio::awaitable<void> prompts();
+      asio::awaitable<void> flood(std::size_t lines);
+      asio::awaitable<void> cut();
+      asio::awaitable<void> negotiation();
+      asio::awaitable<void> encodings(std::string_view id);
+
+      tcp::socket    socket_;
+      telnet::Parser telnet_;
+      std::string    input_;
+    };
+
+    asio::awaitable<void> Connection::run() {
+      co_await send(menu);
+      co_await prompt();
+      while (auto line = co_await readLine()) {
+        const std::string_view text     = *line;
+        const auto             space    = text.find(' ');
+        const std::string_view command  = text.substr(0, space);
+        const std::string_view argument =
+            space == std::string_view::npos ? std::string_view{}
+                                            : text.substr(space + 1);
+        if (command == "quit") {
+          co_await send("Bye.\n");
+          co_return;
+        }
+        if (command == "disconnect") {
+          co_await cut();
+          co_return;
+        }
+        if (command.empty()) {
+          // a blank line just gets a new prompt
+        } else if (command == "help") {
+          co_await send(menu);
+        } else if (command == "ansi") {
+          co_await ansi();
+        } else if (command == "echo") {
+          co_await echo();
+        } else if (command == "prompt") {
+          co_await prompts();
+        } else if (command == "flood") {
+          std::size_t lines = 20000;
+          if (!argument.empty())
+            std::from_chars(argument.data(), argument.data() + argument.size(),
+                            lines);
+          co_await flood(std::min<std::size_t>(lines, 1000000));
+        } else if (command == "telnet") {
+          co_await negotiation();
+        } else if (command == "encodings") {
+          co_await encodings(argument);
+        } else {
+          co_await send("Unknown command. Type help for the list of "
+                        "scenarios.\n");
+        }
+        co_await prompt();
+      }
+    }
+
+    asio::awaitable<void> Connection::send(std::string_view text) {
+      co_await sendRaw(wire(text));
+    }
+
+    asio::awaitable<void> Connection::sendRaw(std::string bytes) {
+      co_await asio::async_write(socket_, asio::buffer(bytes), use_awaitable);
+    }
+
+    asio::awaitable<void> Connection::prompt() {
+      std::string bytes = wire("> ");
+      telnet::Parser::commandBytes(cmd::Ga, bytes);
+      co_await sendRaw(std::move(bytes));
+    }
+
+    asio::awaitable<void>
+    Connection::pause(std::chrono::milliseconds duration) {
+      asio::steady_timer timer(co_await asio::this_coro::executor, duration);
+      co_await timer.async_wait(use_awaitable);
+    }
+
+    asio::awaitable<std::optional<std::string>> Connection::readLine() {
+      std::array<char, 4096> buffer;
+      for (;;) {
+        if (const auto nl = input_.find('\n'); nl != std::string::npos) {
+          std::string line = input_.substr(0, nl);
+          input_.erase(0, nl + 1);
+          if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+          co_return line;
+        }
+        boost::system::error_code ec;
+        const std::size_t         n = co_await socket_.async_read_some(
+            asio::buffer(buffer), asio::redirect_error(use_awaitable, ec));
+        if (ec)
+          co_return std::nullopt;
+        co_await absorb({buffer.data(), n});
+      }
+    }
+
+    asio::awaitable<void> Connection::absorb(std::string_view bytes) {
+      std::vector<telnet::Event> events;
+      std::string                reply;
+      telnet_.feed(bytes, events, reply);
+      for (const auto &e : events)
+        if (const auto *data = std::get_if<telnet::DataEvent>(&e))
+          input_ += data->bytes;
+      if (!reply.empty())
+        co_await sendRaw(std::move(reply));
+    }
+
+    // Reads whatever the client has already sent, without waiting for more.
+    asio::awaitable<void> Connection::drain() {
+      std::array<char, 4096>    buffer;
+      boost::system::error_code ec;
+      while (socket_.available(ec) > 0 && !ec) {
+        const std::size_t n = co_await socket_.async_read_some(
+            asio::buffer(buffer), asio::redirect_error(use_awaitable, ec));
+        if (ec)
+          co_return;
+        co_await absorb({buffer.data(), n});
+      }
+    }
+
+    asio::awaitable<void> Connection::ansi() {
+      static constexpr std::string_view names[] = {
+          "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"};
+      std::string s = "16 colours\n";
+      for (int i = 0; i < 8; ++i)
+        s += std::format("\x1b[{}m{:<9}\x1b[0m", 30 + i, names[i]);
+      s += "\n";
+      for (int i = 0; i < 8; ++i)
+        s += std::format("\x1b[{}m{:<9}\x1b[0m", 90 + i, names[i]);
+      s += "\n";
+      for (int i = 0; i < 8; ++i)
+        s += std::format("\x1b[{}m  \x1b[{}m  \x1b[0m ", 40 + i, 100 + i);
+      s += "\n\n256 colours\n";
+      for (int row = 0; row < 16; ++row) {
+        for (int col = 0; col < 16; ++col)
+          s += std::format("\x1b[48;5;{}m  ", row * 16 + col);
+        s += "\x1b[0m\n";
+      }
+      s += "\nTruecolour\n";
+      for (int i = 0; i < 64; ++i)
+        s += std::format("\x1b[48;2;{};{};{}m ", i * 4, 64 + i * 2, 255 - i * 4);
+      s += "\x1b[0m\n\x1b[38:2::255:128:0mcolon form, orange\x1b[0m\n";
+      s += "\nAttributes\n"
+           "\x1b[1mbold\x1b[0m \x1b[2mdim\x1b[0m \x1b[3mitalic\x1b[0m "
+           "\x1b[4munderline\x1b[0m \x1b[5mblink\x1b[0m "
+           "\x1b[7mreverse\x1b[0m \x1b[8mconceal\x1b[0m "
+           "\x1b[9mstrike\x1b[0m\n";
+      s += "\nInvisible sequences follow:\x1b[2J\x1b[?25l\x1b]0;title\x07"
+           " done\n";
+      co_await send(s);
+    }
+
+    asio::awaitable<void> Connection::echo() {
+      co_await send("Password: ");
+      std::string will;
+      telnet_.enable(telnet::Side::Local, opt::Echo, will);
+      co_await sendRaw(std::move(will));
+      const auto  line = co_await readLine();
+      std::string wont;
+      telnet_.disable(telnet::Side::Local, opt::Echo, wont);
+      if (!line)
+        co_return;
+      co_await sendRaw(std::move(wont));
+      co_await send(std::format("\nPassword accepted ({} characters).\n",
+                                characters(*line)));
+    }
+
+    asio::awaitable<void> Connection::prompts() {
+      std::string ga = wire("HP 100> ");
+      telnet::Parser::commandBytes(cmd::Ga, ga);
+      co_await sendRaw(std::move(ga));
+      co_await pause(300ms);
+      std::string eor = wire("Mana 50> ");
+      telnet::Parser::commandBytes(cmd::Eor, eor);
+      co_await sendRaw(std::move(eor));
+      co_await pause(300ms);
+    }
+
+    asio::awaitable<void> Connection::flood(std::size_t lines) {
+      std::string chunk;
+      for (std::size_t i = 1; i <= lines; ++i) {
+        chunk += std::format("Line {:06} The quick brown fox jumps over the "
+                             "lazy dog. \x1b[3{}mcolour\x1b[0m\n",
+                             i, 1 + i % 7);
+        if (i % 1000 == 0 || i == lines) {
+          co_await send(chunk);
+          chunk.clear();
+        }
+      }
+    }
+
+    asio::awaitable<void> Connection::cut() {
+      std::string s;
+      for (int i = 1; i <= 5; ++i)
+        s += std::format("Line {} before the cut.\n", i);
+      s += "This sentence is cut in the mid";
+      co_await send(s);
+      boost::system::error_code ec;
+      socket_.shutdown(tcp::socket::shutdown_both, ec);
+      socket_.close(ec);
+    }
+
+    asio::awaitable<void> Connection::negotiation() {
+      using telnet::Side;
+      std::string b = wire("Telnet scenario: unusual negotiation follows.\n");
+      telnet_.enable(Side::Remote, opt::TerminalType, b);
+      telnet_.enable(Side::Local, opt::Gmcp, b);
+      telnet_.enable(Side::Remote, opt::WindowSize, b);
+      telnet::Parser::commandBytes(cmd::Nop, b);
+      telnet::Parser::subnegotiationBytes(opt::Gmcp, "Core.Hello {}", b);
+      // A subnegotiation the server never finishes: a command cuts it.
+      b.push_back(static_cast<char>(cmd::Iac));
+      b.push_back(static_cast<char>(cmd::Sb));
+      b.push_back(static_cast<char>(opt::TerminalType));
+      b += "unterminated";
+      telnet::Parser::commandBytes(cmd::Nop, b);
+      b += wire("Text after the malformed subnegotiation.\n");
+      // IAC followed by a byte that is no command.
+      b.push_back(static_cast<char>(cmd::Iac));
+      b.push_back(static_cast<char>(100));
+      b += wire("Text after an unknown command.\n");
+      co_await sendRaw(std::move(b));
+
+      co_await pause(500ms);
+      co_await drain();
+      auto state = [this](Side side, std::uint8_t option) {
+        return telnet_.enabled(side, option) ? "accepted" : "refused";
+      };
+      co_await send(std::format(
+          "Client answers: TTYPE {}, GMCP {}, NAWS {}.\n",
+          state(Side::Remote, opt::TerminalType), state(Side::Local, opt::Gmcp),
+          state(Side::Remote, opt::WindowSize)));
+    }
+
+    asio::awaitable<void> Connection::encodings(std::string_view id) {
+      namespace enc = telnetica::encoding;
+      if (id.empty()) {
+        std::string s = "Encodings:";
+        for (const auto &info : enc::encodings()) {
+          s += ' ';
+          s += info.id;
+        }
+        s += "\nSet the client to one of them, then type: encodings <id>\n";
+        co_await send(s);
+        co_return;
+      }
+      const auto *info = enc::findEncoding(id);
+      if (!info) {
+        co_await send("Unknown encoding. Type encodings for the list.\n");
+        co_return;
+      }
+      std::string text = std::format("Sample in {}:\n", info->id);
+      for (const auto sample : samples) {
+        text += sample;
+        text += '\n';
+      }
+      std::string bytes;
+      enc::makeEncoder(*info)->encode(text, bytes);
+      co_await send(bytes);
+    }
+
+  }  // namespace
+
+  asio::awaitable<void> runConnection(tcp::socket socket) {
+    Connection connection(std::move(socket));
+    co_await connection.run();
+  }
+
+}  // namespace testmud
