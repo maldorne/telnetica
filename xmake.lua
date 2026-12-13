@@ -39,9 +39,17 @@ add_requires("doctest 2.5.3")
 includes("xmake/wxwidgets.lua")
 add_requires("telnetica-wxwidgets 3.4.0")
 
+-- The telnet library: no dependency on anything else in the project, so it
+-- can move to its own repository once its API settles.
+target("telnet")
+    set_kind("static")
+    add_files("src/telnet/*.cpp")
+    add_includedirs("src", {public = true})
+
 target("telnetica-tests")
     set_kind("binary")
     set_default(false)
+    add_deps("telnet")
     add_files("tests/**.cpp")
     add_includedirs("src", "tests")
     add_packages("doctest")
