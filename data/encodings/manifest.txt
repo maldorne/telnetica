@@ -1,0 +1,38 @@
+# Encodings Telnetica supports, in menu order.
+# id | display name | aliases (comma-separated) | data file ("-": built in)
+utf-8 | Unicode (UTF-8) | utf8,unicode-1-1-utf-8 | -
+ascii | ASCII | us-ascii,ansi_x3.4-1968 | -
+iso-8859-1 | Western (ISO-8859-1) | latin1,iso8859-1,l1 | 8859-1.txt
+iso-8859-15 | Western (ISO-8859-15) | latin9,iso8859-15 | index-iso-8859-15.txt
+windows-1252 | Western (Windows-1252) | cp1252 | index-windows-1252.txt
+ibm850 | Western (DOS 850) | cp850,850 | cp850.txt
+ibm437 | DOS Latin US (437) | cp437,437 | cp437.txt
+macintosh | Western (Mac OS Roman) | mac,macroman,x-mac-roman | index-macintosh.txt
+iso-8859-2 | Central European (ISO-8859-2) | latin2,iso8859-2,l2 | index-iso-8859-2.txt
+windows-1250 | Central European (Windows-1250) | cp1250 | index-windows-1250.txt
+iso-8859-3 | South European (ISO-8859-3) | latin3,iso8859-3 | index-iso-8859-3.txt
+iso-8859-16 | South-Eastern European (ISO-8859-16) | latin10,iso8859-16 | index-iso-8859-16.txt
+iso-8859-4 | Baltic (ISO-8859-4) | latin4,iso8859-4 | index-iso-8859-4.txt
+iso-8859-13 | Baltic (ISO-8859-13) | latin7,iso8859-13 | index-iso-8859-13.txt
+windows-1257 | Baltic (Windows-1257) | cp1257 | index-windows-1257.txt
+iso-8859-10 | Nordic (ISO-8859-10) | latin6,iso8859-10 | index-iso-8859-10.txt
+iso-8859-14 | Celtic (ISO-8859-14) | latin8,iso8859-14 | index-iso-8859-14.txt
+iso-8859-5 | Cyrillic (ISO-8859-5) | iso8859-5,cyrillic | index-iso-8859-5.txt
+windows-1251 | Cyrillic (Windows-1251) | cp1251 | index-windows-1251.txt
+koi8-r | Cyrillic (KOI8-R) | koi8r,koi8 | index-koi8-r.txt
+koi8-u | Cyrillic (KOI8-U) | koi8u | index-koi8-u.txt
+ibm866 | Cyrillic (DOS 866) | cp866,866 | index-ibm866.txt
+x-mac-cyrillic | Cyrillic (Mac OS) | mac-cyrillic,x-mac-ukrainian | index-x-mac-cyrillic.txt
+iso-8859-7 | Greek (ISO-8859-7) | iso8859-7,greek | index-iso-8859-7.txt
+windows-1253 | Greek (Windows-1253) | cp1253 | index-windows-1253.txt
+ibm737 | Greek (DOS 737) | cp737,737 | cp737.txt
+ibm869 | Greek (DOS 869) | cp869,869 | cp869.txt
+iso-8859-9 | Turkish (ISO-8859-9) | latin5,iso8859-9 | 8859-9.txt
+windows-1254 | Turkish (Windows-1254) | cp1254 | index-windows-1254.txt
+iso-8859-8 | Hebrew (ISO-8859-8) | iso8859-8,hebrew | index-iso-8859-8.txt
+windows-1255 | Hebrew (Windows-1255) | cp1255 | index-windows-1255.txt
+iso-8859-6 | Arabic (ISO-8859-6) | iso8859-6,arabic | index-iso-8859-6.txt
+windows-1256 | Arabic (Windows-1256) | cp1256 | index-windows-1256.txt
+iso-8859-11 | Thai (ISO-8859-11) | iso8859-11 | 8859-11.txt
+windows-874 | Thai (Windows-874) | cp874 | index-windows-874.txt
+windows-1258 | Vietnamese (Windows-1258) | cp1258 | index-windows-1258.txt
