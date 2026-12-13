@@ -36,6 +36,9 @@ end
 
 add_requires("doctest 2.5.3")
 
+-- Configuration files. Header-only; MIT.
+add_requires("toml++ v3.4.0")
+
 includes("xmake/wxwidgets.lua")
 add_requires("telnetica-wxwidgets 3.4.0")
 
@@ -98,6 +101,7 @@ target("telnetica-core")
     add_files("src/core/**.cpp")
     add_includedirs("src", {public = true})
     add_packages("boost", {public = true})
+    add_packages("toml++")
     on_load(function (target)
         target:add("includedirs", path.join(target:autogendir(), "generated"))
     end)

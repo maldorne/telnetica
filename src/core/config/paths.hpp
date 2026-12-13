@@ -1,0 +1,49 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace telnetica::config {
+
+  enum class Platform : std::uint8_t {
+    MacOS,
+    Windows,
+    Linux
+  };
+
+  // Where Telnetica keeps its files. Configuration: settings and saved MUDs.
+  // Data: command history and the debug log. The same directory except on
+  // Linux.
+  struct Paths {
+    std::filesystem::path config;
+    std::filesystem::path data;
+
+    std::filesystem::path settingsFile() const {
+      return config / "settings.toml";
+    }
+    std::filesystem::path mudsDir() const {
+      return config / "muds";
+    }
+    std::filesystem::path historyDir() const {
+      return data / "history";
+    }
+    std::filesystem::path logFile() const {
+      return data / "telnetica.log";
+    }
+  };
+
+  // Reads one environment variable; nothing when it is not set.
+  using EnvLookup =
+      std::function<std::optional<std::string>(std::string_view name)>;
+
+  // Nothing when the variables that locate the home directory are missing.
+  std::optional<Paths> pathsFor(Platform platform, const EnvLookup &env);
+
+  // The paths on this machine, from the real environment.
+  std::optional<Paths> defaultPaths();
+
+}  // namespace telnetica::config
