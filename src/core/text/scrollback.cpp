@@ -1,6 +1,7 @@
 #include "core/text/scrollback.hpp"
 
 #include <algorithm>
+#include <cassert>
 #include <utility>
 
 #include "core/encoding/encoding.hpp"
@@ -22,6 +23,7 @@ namespace telnetica {
     std::size_t                rowStart  = 0;
     std::size_t                lastBreak = std::string_view::npos;
     int                        column    = 0;
+    bool                       inkSeen   = false;
     std::size_t                pos       = 0;
     while (pos < text.size()) {
       const std::size_t at = pos;
@@ -34,26 +36,39 @@ namespace telnetica {
           rowStart  = pos;
           lastBreak = std::string_view::npos;
           column    = 0;
+          inkSeen   = false;
           continue;
         }
-        const std::size_t start =
-            lastBreak != std::string_view::npos && lastBreak > rowStart
-                ? lastBreak
-                : at;
+        std::size_t start = at;
+        int         tail  = 0;
+        if (lastBreak != std::string_view::npos && lastBreak > rowStart) {
+          tail = displayWidth(text.substr(lastBreak, at - lastBreak));
+          if (tail + w <= columns) {
+            start = lastBreak;
+          } else {
+            tail = 0;
+          }
+        }
         rows.push_back(static_cast<std::uint32_t>(start));
         rowStart  = start;
         lastBreak = std::string_view::npos;
-        column    = displayWidth(text.substr(start, at - start));
+        column    = start == at ? 0 : tail;
+        inkSeen   = start != at && tail > 0;
       }
       column += w;
-      if (cp == U' ')
-        lastBreak = pos;
+      if (cp == U' ') {
+        // A break right after leading spaces would leave a blank row.
+        if (inkSeen)
+          lastBreak = pos;
+      } else if (w > 0) {
+        inkSeen = true;
+      }
     }
     return rows;
   }
 
   Scrollback::Scrollback(std::size_t capacity, int columns)
-      : capacity_(capacity), columns_(columns) {}
+      : capacity_(capacity), columns_(std::max(columns, 1)) {}
 
   Scrollback::Entry Scrollback::wrap(StyledLine line,
                                      std::uint64_t firstRow) const {
@@ -92,7 +107,10 @@ namespace telnetica {
   }
 
   void Scrollback::setColumns(int columns) {
-    columns_          = std::max(columns, 1);
+    columns = std::max(columns, 1);
+    if (columns == columns_)
+      return;
+    columns_          = columns;
     std::uint64_t row = firstRow();
     for (auto &e : lines_) {
       e.starts   = wrapRows(e.line.text, columns_);
@@ -110,7 +128,16 @@ namespace telnetica {
     return firstSeq_ + lines_.size() + (partial_ ? 1 : 0);
   }
 
+  bool Scrollback::containsSeq(std::uint64_t seq) const {
+    return seq >= firstSeq_ && seq < endSeq();
+  }
+
+  bool Scrollback::containsRow(std::uint64_t absoluteRow) const {
+    return absoluteRow >= firstRow() && absoluteRow < endRow();
+  }
+
   const Scrollback::Entry &Scrollback::entry(std::uint64_t seq) const {
+    assert(containsSeq(seq));
     const std::uint64_t index = seq - firstSeq_;
     if (index == lines_.size())
       return *partial_;
@@ -130,6 +157,7 @@ namespace telnetica {
   }
 
   Scrollback::Row Scrollback::row(std::uint64_t absoluteRow) const {
+    assert(containsRow(absoluteRow));
     const Entry  *e;
     std::uint64_t seq;
     if (absoluteRow >= committedEndRow_) {

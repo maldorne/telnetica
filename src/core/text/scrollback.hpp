@@ -64,6 +64,13 @@ namespace telnetica {
       return partial_.has_value();
     }
 
+    // The accessors below require their argument to be inside the stored
+    // range: check with containsSeq / containsRow first, since eviction
+    // makes older numbers invalid. Out-of-range use is a precondition
+    // violation (asserted in debug builds).
+    bool containsSeq(std::uint64_t seq) const;
+    bool containsRow(std::uint64_t absoluteRow) const;
+
     const StyledLine &line(std::uint64_t seq) const;
     std::uint64_t     firstRow() const;
     std::uint64_t     endRow() const;
