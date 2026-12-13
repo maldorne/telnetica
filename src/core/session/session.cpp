@@ -24,7 +24,9 @@ namespace telnetica {
         return Failure::Unreachable;
       if (ec == e::timed_out)
         return Failure::TimedOut;
-      if (ec == e::eof || ec == e::connection_reset)
+      if (ec == e::eof || ec == e::connection_reset ||
+          ec == e::broken_pipe || ec == e::connection_aborted ||
+          ec == e::not_connected)
         return Failure::ClosedByServer;
       return Failure::Other;
     }
@@ -76,6 +78,7 @@ namespace telnetica {
     telnet_    = telnet::Parser(clientPolicy());
     ansi_.reset();
     lines_     = LineBuilder();
+    listener_->partialLineChanged(lines_.partial());
     localEcho_ = options.localEcho;
 
     state_ = SessionState::Connecting;
