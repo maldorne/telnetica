@@ -24,6 +24,7 @@ namespace telnetica::app {
   class OutputView : public wxWindow {
   public:
     OutputView(wxWindow *parent, const Theme &theme);
+    ~OutputView() override;
 
     void appendLines(std::vector<StyledLine> lines);
     void setPartial(StyledLine line);
@@ -64,9 +65,17 @@ namespace telnetica::app {
     void onCaptureLost(wxMouseCaptureLostEvent &event);
     void onScroll(wxScrollWinEvent &event);
     void onAccessibilityTimer(wxTimerEvent &event);
+    void onDragTimer(wxTimerEvent &event);
+    void onFocusGained(wxFocusEvent &event);
+    void onActivate(wxActivateEvent &event);
 
     void                    contentChanged(std::size_t newLines);
     void                    relayout();
+    void                    followIfAtEnd();
+    void                    dragTo(wxPoint point);
+    void                    stopDrag();
+    void                    dropPartialSelection();
+    void                    scheduleAccessibility();
     void                    scrollRows(std::int64_t delta);
     void                    updateScrollbar();
     std::uint64_t           maxTop() const;
@@ -94,6 +103,8 @@ namespace telnetica::app {
     std::optional<Position> caret_;
     bool                    selecting_ = false;
     wxTimer                 accessibilityTimer_;
+    wxTimer                 dragTimer_;
+    wxWindow               *topLevel_ = nullptr;
     std::deque<std::string> pendingSpeech_;
 
     static constexpr int marginX = 14;
