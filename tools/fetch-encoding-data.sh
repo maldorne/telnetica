@@ -27,3 +27,4 @@ done
 
 get "$unicode/17.0.0/ucd/EastAsianWidth.txt" "$dir/east-asian-width.txt"
 get "$unicode/17.0.0/ucd/UnicodeData.txt" "$dir/unicode-data.txt"
+get "https://www.unicode.org/license.txt" "$dir/license-unicode.txt"
