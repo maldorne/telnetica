@@ -1,0 +1,42 @@
+#pragma once
+
+#include <functional>
+#include <string>
+
+#include <wx/panel.h>
+
+#include "app/theme.hpp"
+#include "core/session/history.hpp"
+
+class wxStaticText;
+class wxTextCtrl;
+
+namespace telnetica::app {
+
+  // The command line under the output: Enter sends, Up and Down walk the
+  // history, Page Up and Page Down scroll the output. In password mode the
+  // text is masked and kept out of history.
+  class InputLine : public wxPanel {
+  public:
+    InputLine(wxWindow *parent, const Theme &theme, const wxFont &font);
+
+    void        setPasswordMode(bool on);
+    void        focus();
+    wxTextCtrl *activeControl() const;
+
+    std::function<void(const std::string &)> onSubmit;  // UTF-8
+    std::function<void(int pages)>           onPage;
+
+  private:
+    void submit();
+    void onKey(wxKeyEvent &event);
+    void show(const std::string &text);
+
+    wxStaticText *lock_;
+    wxTextCtrl   *text_;
+    wxTextCtrl   *secret_;
+    History       history_;
+    bool          password_ = false;
+  };
+
+}  // namespace telnetica::app
