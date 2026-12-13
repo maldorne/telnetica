@@ -18,6 +18,8 @@ namespace telnetica::app {
     secret_ = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition,
                              wxDefaultSize, style | wxTE_PASSWORD);
     lock_   = new wxStaticText(this, wxID_ANY, tr("Password"));
+    text_->SetName(tr("Command"));
+    secret_->SetName(tr("Password"));
     lock_->SetForegroundColour(theme.echo);
     lock_->SetBackgroundColour(theme.background);
 
@@ -47,7 +49,8 @@ namespace telnetica::app {
   }
 
   void InputLine::focus() {
-    activeControl()->SetFocus();
+    if (IsShownOnScreen())
+      activeControl()->SetFocus();
   }
 
   void InputLine::setPasswordMode(bool on) {
@@ -55,6 +58,10 @@ namespace telnetica::app {
       return;
     password_ = on;
     secret_->Clear();
+    if (on) {
+      text_->Clear();
+      history_.add("");  // empty entry only rewinds the cursor
+    }
     text_->Show(!on);
     secret_->Show(on);
     lock_->Show(on);
@@ -78,6 +85,10 @@ namespace telnetica::app {
   }
 
   void InputLine::onKey(wxKeyEvent &event) {
+    if (event.GetModifiers() != wxMOD_NONE) {
+      event.Skip();
+      return;
+    }
     switch (event.GetKeyCode()) {
     case WXK_UP:
       if (!password_) {

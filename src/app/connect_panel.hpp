@@ -14,7 +14,7 @@ class wxTextCtrl;
 namespace telnetica::app {
 
   // Shown in place of the output while disconnected: host, port, encoding.
-  // Native controls in the system's own colours. Saved MUDs join it in 1B.
+  // An empty port field means 4000, the hinted port. Native controls in the system's own colours. Saved MUDs join it in 1B.
   class ConnectPanel : public wxPanel {
   public:
     explicit ConnectPanel(wxWindow *parent);
