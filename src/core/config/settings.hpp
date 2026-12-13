@@ -1,0 +1,89 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "core/config/problem.hpp"
+
+namespace telnetica::config {
+
+  inline constexpr int         kMinFontSize       = 9;
+  inline constexpr int         kMaxFontSize       = 32;
+  inline constexpr int         kDefaultFontSize   = 13;
+  inline constexpr std::size_t kMinScrollback     = 1000;
+  inline constexpr std::size_t kMaxScrollback     = 200000;
+  inline constexpr std::size_t kDefaultScrollback = 20000;
+
+  // The connection made last, to prefill the form. `mudId` is empty when it
+  // was not a saved MUD.
+  struct LastConnection {
+    std::string   mudId;
+    std::string   host;
+    std::uint16_t port = 0;
+    std::string   encoding;
+    bool operator==(const LastConnection &) const = default;
+  };
+
+  struct Settings {
+    std::string                   preset;      // empty: chosen at first launch
+    std::string                   fontFamily;  // empty: the platform's monospace
+    int                           fontSize        = kDefaultFontSize;
+    std::string                   language;    // empty: follow the system; "en", "es"
+    bool                          localEcho       = true;
+    bool                          announceLines   = true;
+    std::size_t                   scrollbackLines = kDefaultScrollback;
+    std::string                   defaultEncoding = "utf-8";
+    std::optional<LastConnection> last;
+    bool operator==(const Settings &) const = default;
+  };
+
+  struct SettingsLoad {
+    Settings                     settings;
+    std::optional<ConfigProblem> problem;  // set when the file could not be used
+  };
+
+  // A missing file gives the defaults. A file that fails to parse gives the
+  // defaults and a problem. Unknown keys are ignored; values of the wrong
+  // type fall back to their defaults and numbers are clamped to their range.
+  SettingsLoad loadSettings(const std::filesystem::path &file);
+
+  std::string formatSettings(const Settings &settings);
+
+  // The settings in memory and on disk. Every change is written at once and
+  // then announced to the listeners, on the calling thread. A file that
+  // failed to load is never written: changes stay in memory until quit.
+  class SettingsStore {
+  public:
+    using Listener = std::function<void(const Settings &)>;
+
+    explicit SettingsStore(std::filesystem::path file);
+
+    // Reads the file; the problem, if any, for the caller to report.
+    std::optional<ConfigProblem> load();
+
+    const Settings &get() const {
+      return settings_;
+    }
+
+    // Applies `change`. False only when writing the file failed (the change
+    // is kept in memory either way).
+    bool update(const std::function<void(Settings &)> &change);
+
+    int  subscribe(Listener listener);
+    void unsubscribe(int token);
+
+  private:
+    std::filesystem::path                 file_;
+    Settings                              settings_;
+    bool                                  broken_ = false;
+    int                                   nextToken_ = 1;
+    std::vector<std::pair<int, Listener>> listeners_;
+  };
+
+}  // namespace telnetica::config
