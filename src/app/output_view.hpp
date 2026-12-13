@@ -1,0 +1,103 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <wx/font.h>
+#include <wx/timer.h>
+#include <wx/window.h>
+
+#include "app/theme.hpp"
+#include "core/text/scrollback.hpp"
+
+namespace telnetica::app {
+
+  // The game text. Draws only the visible rows of the scrollback, wrapped
+  // to the width; keeps its place while scrolled up and offers a notice to
+  // jump back to the end. Never takes keyboard focus: typing always goes to
+  // the input line.
+  class OutputView : public wxWindow {
+  public:
+    OutputView(wxWindow *parent, const Theme &theme);
+
+    void appendLines(std::vector<StyledLine> lines);
+    void setPartial(StyledLine line);
+    // A client message. Ends the partial line first.
+    void appendSystem(const wxString &text);
+    void scrollByPages(int pages);
+    void scrollToEnd();
+    bool hasSelection() const;
+    void copySelection() const;
+    void selectAll();
+
+    const wxFont &font() const {
+      return font_;
+    }
+
+    bool AcceptsFocus() const override {
+      return false;
+    }
+
+    bool AcceptsFocusFromKeyboard() const override {
+      return false;
+    }
+
+  private:
+    struct Position {
+      std::uint64_t seq    = 0;
+      std::uint32_t offset = 0;
+      auto          operator<=>(const Position &) const = default;
+    };
+    using Range = std::pair<Position, Position>;
+
+    void onPaint(wxPaintEvent &event);
+    void onSize(wxSizeEvent &event);
+    void onWheel(wxMouseEvent &event);
+    void onLeftDown(wxMouseEvent &event);
+    void onMotion(wxMouseEvent &event);
+    void onLeftUp(wxMouseEvent &event);
+    void onCaptureLost(wxMouseCaptureLostEvent &event);
+    void onScroll(wxScrollWinEvent &event);
+    void onAccessibilityTimer(wxTimerEvent &event);
+
+    void                    contentChanged(std::size_t newLines);
+    void                    relayout();
+    void                    scrollRows(std::int64_t delta);
+    void                    updateScrollbar();
+    std::uint64_t           maxTop() const;
+    int                     visibleRows() const;
+    std::optional<Range>    selection() const;
+    std::optional<Position> positionAt(wxPoint point) const;
+    wxString                noticeText() const;
+    wxRect                  noticeRect() const;
+    std::pair<wxColour, wxColour> colours(const StyleRun &run) const;
+    const wxFont           &fontFor(std::uint16_t attrs);
+    void drawRow(wxDC &dc, const Scrollback::Row &row, int y);
+    void queueSpeech(const std::vector<StyledLine> &lines);
+
+    Theme                   theme_;
+    wxFont                  font_;
+    std::array<wxFont, 16>  fonts_;
+    double                  cellWidth_ = 8.0;
+    int                     rowHeight_ = 16;
+    Scrollback              scrollback_;
+    std::uint64_t           top_            = 0;  // absolute row at the top
+    bool                    follow_         = true;
+    std::size_t             unseen_         = 0;
+    int                     wheelRemainder_ = 0;
+    std::optional<Position> anchor_;
+    std::optional<Position> caret_;
+    bool                    selecting_ = false;
+    wxTimer                 accessibilityTimer_;
+    std::deque<std::string> pendingSpeech_;
+
+    static constexpr int marginX = 14;
+    static constexpr int marginY = 10;
+  };
+
+}  // namespace telnetica::app

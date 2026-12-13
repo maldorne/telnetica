@@ -1,0 +1,490 @@
+#include "app/output_view.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+#include <wx/clipbrd.h>
+#include <wx/dcbuffer.h>
+#include <wx/dcclient.h>
+#include <wx/settings.h>
+
+#include "app/platform.hpp"
+#include "app/text.hpp"
+#include "core/encoding/encoding.hpp"
+#include "core/encoding/utf8.hpp"
+
+namespace telnetica::app {
+
+  namespace {
+
+    constexpr std::size_t   scrollbackLines  = 20000;
+    constexpr std::uint64_t accessibleLines  = 200;
+    constexpr std::size_t   maxPendingSpeech = 20;
+    constexpr std::uint32_t endOfLine = std::numeric_limits<std::uint32_t>::max();
+
+    wxColour blend(const wxColour &a, const wxColour &b, double t) {
+      const auto mix = [t](unsigned char x, unsigned char y) {
+        return static_cast<unsigned char>(std::lround(x + (y - x) * t));
+      };
+      return wxColour(mix(a.Red(), b.Red()), mix(a.Green(), b.Green()),
+                      mix(a.Blue(), b.Blue()));
+    }
+
+  }  // namespace
+
+  OutputView::OutputView(wxWindow *parent, const Theme &theme)
+      : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                 wxVSCROLL | wxBORDER_NONE),
+        theme_(theme), scrollback_(scrollbackLines, 80) {
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
+    SetBackgroundColour(theme_.background);
+    SetFont(wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT));
+
+    font_ = wxFont(wxFontInfo(13).FaceName("SF Mono"));
+    if (!font_.IsOk() || !font_.IsFixedWidth())
+      font_ = wxFont(wxFontInfo(13).Family(wxFONTFAMILY_TELETYPE));
+    {
+      wxClientDC dc(this);
+      dc.SetFont(font_);
+      cellWidth_ = dc.GetTextExtent(wxString(100, 'M')).GetWidth() / 100.0;
+      rowHeight_ = dc.GetCharHeight() + 3;
+    }
+
+    Bind(wxEVT_PAINT, &OutputView::onPaint, this);
+    Bind(wxEVT_SIZE, &OutputView::onSize, this);
+    Bind(wxEVT_MOUSEWHEEL, &OutputView::onWheel, this);
+    Bind(wxEVT_LEFT_DOWN, &OutputView::onLeftDown, this);
+    Bind(wxEVT_MOTION, &OutputView::onMotion, this);
+    Bind(wxEVT_LEFT_UP, &OutputView::onLeftUp, this);
+    Bind(wxEVT_MOUSE_CAPTURE_LOST, &OutputView::onCaptureLost, this);
+    for (const auto &type :
+         {wxEVT_SCROLLWIN_TOP, wxEVT_SCROLLWIN_BOTTOM, wxEVT_SCROLLWIN_LINEUP,
+          wxEVT_SCROLLWIN_LINEDOWN, wxEVT_SCROLLWIN_PAGEUP,
+          wxEVT_SCROLLWIN_PAGEDOWN, wxEVT_SCROLLWIN_THUMBTRACK,
+          wxEVT_SCROLLWIN_THUMBRELEASE})
+      Bind(type, &OutputView::onScroll, this);
+    accessibilityTimer_.SetOwner(this);
+    Bind(wxEVT_TIMER, &OutputView::onAccessibilityTimer, this,
+         accessibilityTimer_.GetId());
+
+    makeAccessibleText(this, tr("Game output"));
+  }
+
+  void OutputView::appendLines(std::vector<StyledLine> lines) {
+    queueSpeech(lines);
+    const std::size_t count = lines.size();
+    for (auto &line : lines)
+      scrollback_.append(std::move(line));
+    contentChanged(count);
+  }
+
+  void OutputView::setPartial(StyledLine line) {
+    scrollback_.setPartial(std::move(line));
+    contentChanged(0);
+  }
+
+  void OutputView::appendSystem(const wxString &text) {
+    scrollback_.commitPartial();
+    StyledLine line;
+    line.text = text.utf8_string();
+    line.runs.push_back({0, static_cast<std::uint32_t>(line.text.size()),
+                         Style{}, RunSource::System});
+    line.flags = StyledLine::System;
+    std::vector<StyledLine> lines;
+    lines.push_back(std::move(line));
+    appendLines(std::move(lines));
+  }
+
+  void OutputView::contentChanged(std::size_t newLines) {
+    if (follow_)
+      top_ = maxTop();
+    else
+      unseen_ += newLines;
+    top_ = std::clamp(top_, scrollback_.firstRow(), maxTop());
+    updateScrollbar();
+    Refresh();
+  }
+
+  int OutputView::visibleRows() const {
+    return std::max(1, (GetClientSize().GetHeight() - 2 * marginY) / rowHeight_);
+  }
+
+  std::uint64_t OutputView::maxTop() const {
+    const auto first = scrollback_.firstRow();
+    const auto end   = scrollback_.endRow();
+    const auto rows  = static_cast<std::uint64_t>(visibleRows());
+    return end > first + rows ? end - rows : first;
+  }
+
+  void OutputView::onSize(wxSizeEvent &event) {
+    relayout();
+    event.Skip();
+  }
+
+  void OutputView::relayout() {
+    const int width   = GetClientSize().GetWidth() - 2 * marginX;
+    const int columns = std::max(20, static_cast<int>(width / cellWidth_));
+    if (columns != scrollback_.columns()) {
+      // Keep the first visible text in place across the rewrap.
+      std::optional<std::pair<std::uint64_t, std::uint32_t>> anchor;
+      if (!follow_ && top_ >= scrollback_.firstRow() &&
+          top_ < scrollback_.endRow()) {
+        const auto row = scrollback_.row(top_);
+        anchor         = {row.seq, row.begin};
+      }
+      scrollback_.setColumns(columns);
+      if (anchor)
+        top_ = scrollback_.rowAt(anchor->first, anchor->second);
+    }
+    if (follow_)
+      top_ = maxTop();
+    top_ = std::clamp(top_, scrollback_.firstRow(), maxTop());
+    updateScrollbar();
+    Refresh();
+  }
+
+  void OutputView::scrollRows(std::int64_t delta) {
+    const auto first  = static_cast<std::int64_t>(scrollback_.firstRow());
+    const auto last   = static_cast<std::int64_t>(maxTop());
+    const auto target = std::clamp(static_cast<std::int64_t>(top_) + delta,
+                                   first, last);
+    top_    = static_cast<std::uint64_t>(target);
+    follow_ = target >= last;
+    if (follow_)
+      unseen_ = 0;
+    updateScrollbar();
+    Refresh();
+  }
+
+  void OutputView::scrollByPages(int pages) {
+    scrollRows(static_cast<std::int64_t>(pages) *
+               std::max(1, visibleRows() - 1));
+  }
+
+  void OutputView::scrollToEnd() {
+    follow_ = true;
+    unseen_ = 0;
+    top_    = maxTop();
+    updateScrollbar();
+    Refresh();
+  }
+
+  void OutputView::updateScrollbar() {
+    const auto first = scrollback_.firstRow();
+    SetScrollbar(wxVERTICAL, static_cast<int>(top_ - first), visibleRows(),
+                 static_cast<int>(scrollback_.endRow() - first));
+  }
+
+  void OutputView::onScroll(wxScrollWinEvent &event) {
+    const auto type = event.GetEventType();
+    const int  page = std::max(1, visibleRows() - 1);
+    if (type == wxEVT_SCROLLWIN_LINEUP)
+      scrollRows(-1);
+    else if (type == wxEVT_SCROLLWIN_LINEDOWN)
+      scrollRows(1);
+    else if (type == wxEVT_SCROLLWIN_PAGEUP)
+      scrollRows(-page);
+    else if (type == wxEVT_SCROLLWIN_PAGEDOWN)
+      scrollRows(page);
+    else if (type == wxEVT_SCROLLWIN_TOP)
+      scrollRows(-static_cast<std::int64_t>(top_));
+    else if (type == wxEVT_SCROLLWIN_BOTTOM)
+      scrollToEnd();
+    else
+      scrollRows(static_cast<std::int64_t>(scrollback_.firstRow()) +
+                 event.GetPosition() - static_cast<std::int64_t>(top_));
+  }
+
+  void OutputView::onWheel(wxMouseEvent &event) {
+    if (event.GetWheelAxis() != wxMOUSE_WHEEL_VERTICAL ||
+        event.GetWheelDelta() <= 0)
+      return;
+    wheelRemainder_ += event.GetWheelRotation() * event.GetLinesPerAction();
+    const int rows = wheelRemainder_ / event.GetWheelDelta();
+    wheelRemainder_ -= rows * event.GetWheelDelta();
+    if (rows != 0)
+      scrollRows(-rows);
+  }
+
+  std::optional<OutputView::Position>
+  OutputView::positionAt(wxPoint point) const {
+    if (scrollback_.endRow() == scrollback_.firstRow())
+      return std::nullopt;
+    const int     index = std::max(0, (point.y - marginY) / rowHeight_);
+    const auto    r     = std::min<std::uint64_t>(
+        std::max(top_, scrollback_.firstRow()) +
+            static_cast<std::uint64_t>(index),
+        scrollback_.endRow() - 1);
+    const auto    row    = scrollback_.row(r);
+    const auto   &text   = scrollback_.line(row.seq).text;
+    const double  target = std::max(0.0, (point.x - marginX) / cellWidth_);
+    std::size_t   pos    = row.begin;
+    int           column = 0;
+    while (pos < row.end) {
+      std::size_t    next = pos;
+      const char32_t cp   = utf8::next(text, next);
+      const int      w    = encoding::charWidth(cp);
+      if (column + w / 2.0 > target)
+        break;
+      column += w;
+      pos = next;
+    }
+    return Position{row.seq, static_cast<std::uint32_t>(pos)};
+  }
+
+  void OutputView::onLeftDown(wxMouseEvent &event) {
+    if (!follow_ && unseen_ > 0 && noticeRect().Contains(event.GetPosition())) {
+      scrollToEnd();
+      return;
+    }
+    anchor_    = positionAt(event.GetPosition());
+    caret_     = anchor_;
+    selecting_ = anchor_.has_value();
+    if (selecting_ && !HasCapture())
+      CaptureMouse();
+    Refresh();
+  }
+
+  void OutputView::onMotion(wxMouseEvent &event) {
+    if (!selecting_ || !event.LeftIsDown())
+      return;
+    const int y = event.GetPosition().y;
+    if (y < marginY)
+      scrollRows(-1);
+    else if (y > GetClientSize().GetHeight() - marginY)
+      scrollRows(1);
+    if (const auto p = positionAt(event.GetPosition()))
+      caret_ = p;
+    Refresh();
+  }
+
+  void OutputView::onLeftUp(wxMouseEvent &) {
+    if (HasCapture())
+      ReleaseMouse();
+    selecting_ = false;
+    if (anchor_ && caret_ && *anchor_ == *caret_) {
+      anchor_.reset();
+      caret_.reset();
+    }
+    Refresh();
+  }
+
+  void OutputView::onCaptureLost(wxMouseCaptureLostEvent &) {
+    selecting_ = false;
+  }
+
+  std::optional<OutputView::Range> OutputView::selection() const {
+    if (!anchor_ || !caret_ || *anchor_ == *caret_)
+      return std::nullopt;
+    Position a = std::min(*anchor_, *caret_);
+    Position b = std::max(*anchor_, *caret_);
+    if (scrollback_.endSeq() == scrollback_.firstSeq() ||
+        b.seq < scrollback_.firstSeq() || a.seq >= scrollback_.endSeq())
+      return std::nullopt;
+    if (a.seq < scrollback_.firstSeq())
+      a = {scrollback_.firstSeq(), 0};
+    if (b.seq >= scrollback_.endSeq())
+      b = {scrollback_.endSeq() - 1, endOfLine};
+    return Range{a, b};
+  }
+
+  bool OutputView::hasSelection() const {
+    return selection().has_value();
+  }
+
+  void OutputView::copySelection() const {
+    const auto sel = selection();
+    if (!sel)
+      return;
+    const auto [a, b] = *sel;
+    std::string out;
+    for (std::uint64_t seq = a.seq; seq <= b.seq; ++seq) {
+      const std::string &text = scrollback_.line(seq).text;
+      const std::size_t  from =
+          seq == a.seq ? std::min<std::size_t>(a.offset, text.size()) : 0;
+      const std::size_t to = seq == b.seq
+                                 ? std::min<std::size_t>(b.offset, text.size())
+                                 : text.size();
+      if (to > from)
+        out.append(text, from, to - from);
+      if (seq != b.seq)
+        out.push_back('\n');
+    }
+    if (wxTheClipboard->Open()) {
+      wxTheClipboard->SetData(new wxTextDataObject(fromUtf8(out)));
+      wxTheClipboard->Close();
+    }
+  }
+
+  void OutputView::selectAll() {
+    if (scrollback_.endSeq() == scrollback_.firstSeq())
+      return;
+    anchor_ = Position{scrollback_.firstSeq(), 0};
+    caret_  = Position{scrollback_.endSeq() - 1, endOfLine};
+    Refresh();
+  }
+
+  wxString OutputView::noticeText() const {
+    return wxString::Format(
+        trn("%u new line", "%u new lines", static_cast<unsigned>(unseen_)),
+        static_cast<unsigned>(unseen_));
+  }
+
+  wxRect OutputView::noticeRect() const {
+    const wxSize text   = GetTextExtent(noticeText());
+    const wxSize client = GetClientSize();
+    const int    w      = text.GetWidth() + 20;
+    const int    h      = text.GetHeight() + 10;
+    return wxRect(client.GetWidth() - w - 16, client.GetHeight() - h - 12, w,
+                  h);
+  }
+
+  std::pair<wxColour, wxColour> OutputView::colours(const StyleRun &run) const {
+    if (run.source == RunSource::Echo)
+      return {theme_.echo, theme_.background};
+    if (run.source == RunSource::System)
+      return {theme_.system, theme_.background};
+    const Style &s  = run.style;
+    wxColour     fg = theme_.resolve(s.fg, true, (s.attrs & attr::Bold) != 0);
+    wxColour     bg = theme_.resolve(s.bg, false, false);
+    if (s.attrs & attr::Reverse)
+      std::swap(fg, bg);
+    if (s.attrs & attr::Dim)
+      fg = blend(fg, bg, 0.4);
+    if (s.attrs & attr::Conceal)
+      fg = bg;
+    return {fg, bg};
+  }
+
+  const wxFont &OutputView::fontFor(std::uint16_t attrs) {
+    const int key = ((attrs & attr::Bold) ? 1 : 0) |
+                    ((attrs & attr::Italic) ? 2 : 0) |
+                    ((attrs & attr::Underline) ? 4 : 0) |
+                    ((attrs & attr::Strike) ? 8 : 0);
+    wxFont &f = fonts_[static_cast<std::size_t>(key)];
+    if (!f.IsOk()) {
+      f = font_;
+      if (key & 1)
+        f.MakeBold();
+      if (key & 2)
+        f.MakeItalic();
+      if (key & 4)
+        f.MakeUnderlined();
+      if (key & 8)
+        f.MakeStrikethrough();
+    }
+    return f;
+  }
+
+  void OutputView::drawRow(wxDC &dc, const Scrollback::Row &row, int y) {
+    const StyledLine &line = scrollback_.line(row.seq);
+    const auto        size = static_cast<std::uint32_t>(line.text.size());
+    std::uint32_t     selFrom = 0;
+    std::uint32_t     selTo   = 0;
+    if (const auto sel = selection();
+        sel && row.seq >= sel->first.seq && row.seq <= sel->second.seq) {
+      selFrom = row.seq == sel->first.seq ? std::min(sel->first.offset, size) : 0;
+      selTo = row.seq == sel->second.seq ? std::min(sel->second.offset, size)
+                                         : size;
+    }
+
+    int        column    = 0;
+    const auto drawPiece = [&](std::uint32_t from, std::uint32_t to,
+                               const StyleRun &run) {
+      if (from >= to)
+        return;
+      const std::string_view piece(line.text.data() + from, to - from);
+      const int              width = displayWidth(piece);
+      auto [fg, bg]                = colours(run);
+      if (selFrom < selTo && from >= selFrom && to <= selTo)
+        bg = theme_.selection;
+      const int x = marginX + static_cast<int>(std::lround(column * cellWidth_));
+      const int right =
+          marginX + static_cast<int>(std::lround((column + width) * cellWidth_));
+      if (bg != theme_.background) {
+        dc.SetPen(*wxTRANSPARENT_PEN);
+        dc.SetBrush(wxBrush(bg));
+        dc.DrawRectangle(x, y, right - x, rowHeight_);
+      }
+      dc.SetFont(fontFor(run.style.attrs));
+      dc.SetTextForeground(fg);
+      dc.DrawText(fromUtf8(piece), x, y + 1);
+      column += width;
+    };
+
+    for (const StyleRun &run : line.runs) {
+      const std::uint32_t from = std::max(run.start, row.begin);
+      const std::uint32_t to   = std::min(run.start + run.length, row.end);
+      if (from >= to)
+        continue;
+      // Split at the selection edges so the selected part gets its own
+      // background.
+      const std::uint32_t a = selFrom < selTo ? std::clamp(selFrom, from, to) : to;
+      const std::uint32_t b = selFrom < selTo ? std::clamp(selTo, from, to) : to;
+      drawPiece(from, a, run);
+      drawPiece(a, b, run);
+      drawPiece(b, to, run);
+    }
+  }
+
+  void OutputView::onPaint(wxPaintEvent &) {
+    wxAutoBufferedPaintDC dc(this);
+    dc.SetBackground(wxBrush(theme_.background));
+    dc.Clear();
+    const auto end  = scrollback_.endRow();
+    const auto last = std::min<std::uint64_t>(
+        end, top_ + static_cast<std::uint64_t>(visibleRows()));
+    int y = marginY;
+    for (std::uint64_t r = std::max(top_, scrollback_.firstRow()); r < last;
+         ++r, y += rowHeight_)
+      drawRow(dc, scrollback_.row(r), y);
+
+    if (!follow_ && unseen_ > 0) {
+      const wxRect   rect = noticeRect();
+      const wxString text = noticeText();
+      dc.SetPen(*wxTRANSPARENT_PEN);
+      dc.SetBrush(wxBrush(theme_.noticeBackground));
+      dc.DrawRoundedRectangle(rect, rect.GetHeight() / 2.0);
+      dc.SetFont(GetFont());
+      dc.SetTextForeground(theme_.noticeForeground);
+      const wxSize size = dc.GetTextExtent(text);
+      dc.DrawText(text, rect.GetLeft() + (rect.GetWidth() - size.GetWidth()) / 2,
+                  rect.GetTop() + (rect.GetHeight() - size.GetHeight()) / 2);
+    }
+  }
+
+  void OutputView::queueSpeech(const std::vector<StyledLine> &lines) {
+    if (!screenReaderActive())
+      return;
+    for (const auto &line : lines)
+      if (!(line.flags & StyledLine::LocalEcho) && !line.text.empty())
+        pendingSpeech_.push_back(line.text);
+    while (pendingSpeech_.size() > maxPendingSpeech)
+      pendingSpeech_.pop_front();
+    if (!accessibilityTimer_.IsRunning())
+      accessibilityTimer_.StartOnce(300);
+  }
+
+  void OutputView::onAccessibilityTimer(wxTimerEvent &) {
+    const auto  end   = scrollback_.endSeq();
+    const auto  first = std::max(scrollback_.firstSeq(),
+                                 end > accessibleLines ? end - accessibleLines : 0);
+    std::string text;
+    for (auto seq = first; seq < end; ++seq) {
+      text += scrollback_.line(seq).text;
+      text += '\n';
+    }
+    setAccessibleText(this, fromUtf8(text));
+    if (!pendingSpeech_.empty()) {
+      std::string speech;
+      for (const auto &line : pendingSpeech_) {
+        speech += line;
+        speech += '\n';
+      }
+      pendingSpeech_.clear();
+      announce(this, fromUtf8(speech));
+    }
+  }
+
+}  // namespace telnetica::app
