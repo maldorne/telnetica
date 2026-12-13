@@ -1,0 +1,246 @@
+#include <doctest/doctest.h>
+
+#include <chrono>
+#include <condition_variable>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/ip/address.hpp>
+#include <boost/asio/ip/tcp.hpp>
+
+#include "core/session/engine.hpp"
+#include "testmud/server.hpp"
+
+using namespace std::chrono_literals;
+using telnetica::Failure;
+using telnetica::SessionState;
+using telnetica::StyledLine;
+namespace asio = boost::asio;
+
+namespace {
+
+  // Collects what a session reports so a test can wait for it.
+  class Recorder final : public telnetica::SessionListener {
+  public:
+    struct Seen {
+      std::string                                     text;  // committed lines
+      StyledLine                                      partial;
+      std::vector<std::pair<SessionState, Failure>>   states;
+      std::vector<bool>                               echoes;
+    };
+
+    void linesAppended(std::vector<StyledLine> lines) override {
+      update([&](Seen &s) {
+        for (const auto &l : lines)
+          s.text += l.text + "\n";
+      });
+    }
+
+    void partialLineChanged(StyledLine line) override {
+      update([&](Seen &s) { s.partial = std::move(line); });
+    }
+
+    void stateChanged(SessionState state, Failure failure,
+                      std::string) override {
+      update([&](Seen &s) { s.states.emplace_back(state, failure); });
+    }
+
+    void echoModeChanged(bool hidden) override {
+      update([&](Seen &s) { s.echoes.push_back(hidden); });
+    }
+
+    bool waitFor(const std::function<bool(const Seen &)> &done,
+                 std::chrono::milliseconds timeout = 5s) {
+      std::unique_lock lock(mutex_);
+      return changed_.wait_for(lock, timeout, [&] { return done(seen_); });
+    }
+
+    Seen snapshot() {
+      std::lock_guard lock(mutex_);
+      return seen_;
+    }
+
+  private:
+    template <typename F>
+    void update(F f) {
+      std::lock_guard lock(mutex_);
+      f(seen_);
+      changed_.notify_all();
+    }
+
+    std::mutex              mutex_;
+    std::condition_variable changed_;
+    Seen                    seen_;
+  };
+
+  // The test MUD on an ephemeral port, on its own thread.
+  class TestMud {
+  public:
+    TestMud()
+        : server_(io_, asio::ip::make_address("127.0.0.1"), 0),
+          thread_([this] { io_.run(); }) {}
+
+    ~TestMud() {
+      io_.stop();
+      thread_.join();
+    }
+
+    std::uint16_t port() const {
+      return server_.port();
+    }
+
+  private:
+    asio::io_context io_;
+    testmud::Server  server_;
+    std::thread      thread_;
+  };
+
+  bool contains(const std::string &text, std::string_view part) {
+    return text.find(part) != std::string::npos;
+  }
+
+  auto has(std::string_view part) {
+    return [part](const Recorder::Seen &s) { return contains(s.text, part); };
+  }
+
+  auto lastState(SessionState state, Failure failure = Failure::None) {
+    return [=](const Recorder::Seen &s) {
+      return !s.states.empty() &&
+             s.states.back() == std::pair{state, failure};
+    };
+  }
+
+  // A connected session and the pieces it needs, torn down in order.
+  struct Fixture {
+    TestMud                              mud;
+    telnetica::Engine                    engine;
+    std::shared_ptr<Recorder>            recorder = std::make_shared<Recorder>();
+    std::shared_ptr<telnetica::Session>  session  = engine.createSession(recorder);
+
+    explicit Fixture(std::string encoding = "utf-8") {
+      telnetica::ConnectOptions o;
+      o.host     = "127.0.0.1";
+      o.port     = mud.port();
+      o.encoding = std::move(encoding);
+      session->connect(o);
+      REQUIRE(recorder->waitFor(has("Telnetica test MUD")));
+      REQUIRE(recorder->waitFor(
+          [](const auto &s) { return s.partial.text == "> "; }));
+    }
+
+    ~Fixture() {
+      session->disconnect();
+      recorder->waitFor(lastState(SessionState::Disconnected));
+    }
+  };
+
+}  // namespace
+
+TEST_CASE("the session connects and shows the menu and prompt") {
+  Fixture f;
+  const auto seen = f.recorder->snapshot();
+  CHECK(seen.states.front().first == SessionState::Connecting);
+  CHECK((seen.partial.flags & StyledLine::Prompt) != 0);
+}
+
+TEST_CASE("sent commands are echoed after the prompt") {
+  Fixture f;
+  f.session->sendInput("help");
+  CHECK(f.recorder->waitFor(has("> help\n")));
+  CHECK(f.recorder->waitFor(has("Scenarios:")));
+}
+
+TEST_CASE("password mode hides input, sends it whole, then ends") {
+  Fixture f;
+  f.session->sendInput("echo");
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return !s.echoes.empty() && s.echoes.back(); }));
+  f.session->sendInput("secret;x");
+  CHECK(f.recorder->waitFor(has("Password accepted (8 characters).")));
+  CHECK(f.recorder->waitFor(
+      [](const auto &s) { return s.echoes.size() == 2 && !s.echoes.back(); }));
+  CHECK_FALSE(contains(f.recorder->snapshot().text, "secret"));
+}
+
+TEST_CASE("GA and EOR end prompts") {
+  Fixture f;
+  f.session->sendInput("prompt");
+  CHECK(f.recorder->waitFor(has("HP 100> \n")));
+  CHECK(f.recorder->waitFor(has("Mana 50> \n")));
+}
+
+TEST_CASE("a server that closes mid-line ends the session cleanly") {
+  Fixture f;
+  f.session->sendInput("disconnect");
+  REQUIRE(f.recorder->waitFor(
+      lastState(SessionState::Disconnected, Failure::ClosedByServer)));
+  const auto seen = f.recorder->snapshot();
+  CHECK(contains(seen.text, "Line 5 before the cut."));
+  CHECK(seen.partial.text == "This sentence is cut in the mid");
+}
+
+TEST_CASE("text arrives in the chosen encoding") {
+  Fixture f("koi8-r");
+  f.session->sendInput("encodings koi8-r");
+  CHECK(f.recorder->waitFor(has(
+      "Русский: Съешь же ещё этих мягких французских булок.")));
+}
+
+TEST_CASE("windows-1251 text containing byte 255 survives IAC escaping") {
+  Fixture f("windows-1251");
+  f.session->sendInput("encodings windows-1251");
+  // 'я' is 0xFF in windows-1251.
+  CHECK(f.recorder->waitFor(has("Съешь же ещё этих мягких")));
+}
+
+TEST_CASE("unusual negotiation is refused and the text keeps flowing") {
+  Fixture f;
+  f.session->sendInput("telnet");
+  CHECK(f.recorder->waitFor(has("Text after the malformed subnegotiation.")));
+  CHECK(f.recorder->waitFor(has("Text after an unknown command.")));
+  CHECK(f.recorder->waitFor(
+      has("Client answers: TTYPE refused, GMCP refused, NAWS refused.")));
+}
+
+TEST_CASE("a flood arrives complete") {
+  Fixture f;
+  f.session->sendInput("flood 5000");
+  CHECK(f.recorder->waitFor(has("Line 005000 "), 20s));
+}
+
+TEST_CASE("a refused connection is reported") {
+  std::uint16_t port;
+  {
+    asio::io_context        io;
+    asio::ip::tcp::acceptor probe(
+        io, asio::ip::tcp::endpoint(asio::ip::make_address("127.0.0.1"), 0));
+    port = probe.local_endpoint().port();
+  }
+  telnetica::Engine engine;
+  auto              recorder = std::make_shared<Recorder>();
+  auto              session  = engine.createSession(recorder);
+  telnetica::ConnectOptions o;
+  o.host = "127.0.0.1";
+  o.port = port;
+  session->connect(o);
+  CHECK(recorder->waitFor(
+      lastState(SessionState::Disconnected, Failure::Refused)));
+}
+
+TEST_CASE("an unknown host is reported") {
+  telnetica::Engine engine;
+  auto              recorder = std::make_shared<Recorder>();
+  auto              session  = engine.createSession(recorder);
+  telnetica::ConnectOptions o;
+  o.host = "no-such-host.invalid";
+  o.port = 4000;
+  session->connect(o);
+  CHECK(recorder->waitFor(
+      lastState(SessionState::Disconnected, Failure::HostNotFound), 15s));
+}
