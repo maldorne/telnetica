@@ -1,0 +1,37 @@
+#pragma once
+
+#include <cstddef>
+#include <deque>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace telnetica {
+
+  // Commands typed in one session, newest last, for Up and Down.
+  class History {
+  public:
+    explicit History(std::size_t capacity = 500);
+
+    // Stores a command; ignores empty ones and a repeat of the newest.
+    void add(std::string entry);
+
+    // Up: the entry before the cursor. `current` is the text being edited,
+    // kept so Down past the newest entry gives it back.
+    std::optional<std::string> previous(std::string_view current);
+
+    // Down: the entry after the cursor, or the kept draft past the newest.
+    std::optional<std::string> next();
+
+    const std::deque<std::string> &entries() const {
+      return entries_;
+    }
+
+  private:
+    std::deque<std::string> entries_;
+    std::size_t             capacity_;
+    std::size_t             cursor_ = 0;  // == size(): editing the draft
+    std::string             draft_;
+  };
+
+}  // namespace telnetica
