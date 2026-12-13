@@ -52,17 +52,17 @@ namespace {
     wxTimer               timer_;
   };
 
-  class SpikeApp : public wxApp {
-  public:
-    bool OnInit() override {
-      auto *frame = new wxFrame(nullptr, wxID_ANY, "VoiceOver spike",
-                                wxDefaultPosition, wxSize(640, 400));
-      new SpikeView(frame);
-      frame->Show();
-      return true;
-    }
-  };
-
 }  // namespace
+
+class SpikeApp : public wxApp {
+public:
+  bool OnInit() override {
+    auto *frame = new wxFrame(nullptr, wxID_ANY, "VoiceOver spike",
+                              wxDefaultPosition, wxSize(640, 400));
+    new SpikeView(frame);
+    frame->Show();
+    return true;
+  }
+};
 
 wxIMPLEMENT_APP(SpikeApp);
