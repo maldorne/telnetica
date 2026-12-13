@@ -1,0 +1,6 @@
+CompileFlags:
+  # xmake writes compile_commands.json to the repository root.
+  CompilationDatabase: .
+Diagnostics:
+  UnusedIncludes: Strict
+  MissingIncludes: None
