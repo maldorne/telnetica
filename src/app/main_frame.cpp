@@ -1,5 +1,7 @@
 #include "app/main_frame.hpp"
 
+#include <chrono>
+
 #include <wx/aboutdlg.h>
 #include <wx/menu.h>
 #include <wx/event.h>
@@ -37,6 +39,17 @@ namespace telnetica::app {
       return tr("Press Ctrl+R to reconnect.");
 #endif
     }
+
+    wxString reconnectAgainHint() {
+#ifdef __WXOSX__
+      return tr("Press ⌘R again to reconnect.");
+#else
+      return tr("Press Ctrl+R again to reconnect.");
+#endif
+    }
+
+    // A second Reconnect within this time confirms dropping a live session.
+    constexpr auto reconnectConfirmWindow = std::chrono::seconds(3);
 
     wxTextCtrl *focusedText() {
       return dynamic_cast<wxTextCtrl *>(wxWindow::FindFocus());
@@ -153,12 +166,29 @@ namespace telnetica::app {
   }
 
   void MainFrame::reconnect() {
-    if (last_) {
-      // Connecting over a live session ends it first; that is not news.
-      reconnecting_ = state_ != SessionState::Disconnected;
-      connect(*last_);
-    } else
+    if (!last_) {
       showForm();
+      return;
+    }
+    const bool live = state_ != SessionState::Disconnected;
+    if (live) {
+      // Dropping a live session needs a second press, so a stray shortcut
+      // never cuts the player off.
+      const auto now = std::chrono::steady_clock::now();
+      if (!reconnectAsked_ || now - *reconnectAsked_ > reconnectConfirmWindow) {
+        reconnectAsked_ = now;
+        output_->appendSystem(
+            wxString::Format(tr("Still connected to %s:%u."),
+                             fromUtf8(last_->host),
+                             static_cast<unsigned>(last_->port)) +
+            " " + reconnectAgainHint());
+        return;
+      }
+    }
+    reconnectAsked_.reset();
+    // Connecting over a live session ends it first; that is not news.
+    reconnecting_ = live;
+    connect(*last_);
   }
 
   void MainFrame::disconnect() {

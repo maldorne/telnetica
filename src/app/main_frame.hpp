@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -53,6 +54,7 @@ namespace telnetica::app {
     std::optional<ConnectOptions>              last_;
     SessionState   state_     = SessionState::Disconnected;
     bool           reconnecting_ = false;
+    std::optional<std::chrono::steady_clock::time_point> reconnectAsked_;
     ConnectPanel  *form_      = nullptr;
     OutputView    *output_    = nullptr;
     wxWindow      *separator_ = nullptr;
