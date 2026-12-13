@@ -10,7 +10,11 @@ namespace telnetica::config {
   std::expected<std::optional<toml::table>, ConfigProblem>
   readToml(const std::filesystem::path &file) {
     std::error_code ec;
-    if (!std::filesystem::exists(file, ec))
+    const bool      exists = std::filesystem::exists(file, ec);
+    if (ec)
+      return std::unexpected(ConfigProblem{
+          file, 0, "the file cannot be checked: " + ec.message()});
+    if (!exists)
       return std::optional<toml::table>{};
     const auto content = readFile(file);
     if (!content)

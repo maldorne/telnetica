@@ -1,6 +1,8 @@
 #include "core/config/settings.hpp"
 
 #include <algorithm>
+#include <string_view>
+#include <type_traits>
 #include <utility>
 
 #include "core/config/files.hpp"
@@ -29,33 +31,73 @@ namespace telnetica::config {
         s.last->encoding = canonicalEncoding(s.last->encoding);
     }
 
-    Settings settingsFrom(const toml::table &t) {
+    // Reads the values of the settings file. A value of the wrong type is
+    // left at its default and reported.
+    class Reader {
+    public:
+      Reader(const toml::table &table, const std::filesystem::path &file,
+             std::vector<ConfigProblem> &problems)
+          : table_(table), file_(file), problems_(problems) {}
+
+      // The value at `key` ("section.name"), if present and of type T.
+      template <typename T> std::optional<T> get(std::string_view key) {
+        const toml::node *node = table_.at_path(key).node();
+        if (!node)
+          return std::nullopt;
+        if (auto v = node->value<T>())
+          return v;
+        problems_.push_back(ConfigProblem{
+            file_, static_cast<int>(node->source().begin.line),
+            std::string(key) + " must be " + typeName<T>() + "; ignored"});
+        return std::nullopt;
+      }
+
+      bool hasTable(std::string_view key) const {
+        return table_.at_path(key).is_table();
+      }
+
+    private:
+      template <typename T> static std::string typeName() {
+        if constexpr (std::is_same_v<T, bool>)
+          return "a boolean (true or false)";
+        else if constexpr (std::is_same_v<T, std::int64_t>)
+          return "an integer";
+        else
+          return "a string";
+      }
+
+      const toml::table           &table_;
+      const std::filesystem::path &file_;
+      std::vector<ConfigProblem>  &problems_;
+    };
+
+    Settings settingsFrom(Reader &r) {
       Settings s;
-      if (auto v = t.at_path("appearance.preset").value<std::string>())
+      if (auto v = r.get<std::string>("appearance.preset"))
         s.preset = *v;
-      if (auto v = t.at_path("appearance.font").value<std::string>())
+      if (auto v = r.get<std::string>("appearance.font"))
         s.fontFamily = *v;
-      if (auto v = t.at_path("appearance.size").value<std::int64_t>())
+      if (auto v = r.get<std::int64_t>("appearance.size"))
         s.fontSize = static_cast<int>(
             std::clamp<std::int64_t>(*v, kMinFontSize, kMaxFontSize));
-      if (auto v = t.at_path("general.language").value<std::string>())
+      if (auto v = r.get<std::string>("general.language"))
         s.language = *v;
-      if (auto v = t.at_path("general.default_encoding").value<std::string>())
+      if (auto v = r.get<std::string>("general.default_encoding"))
         s.defaultEncoding = *v;
-      if (auto v = t.at_path("general.scrollback_lines").value<std::int64_t>())
+      if (auto v = r.get<std::int64_t>("general.scrollback_lines"))
         s.scrollbackLines = static_cast<std::size_t>(std::clamp<std::int64_t>(
             *v, static_cast<std::int64_t>(kMinScrollback),
             static_cast<std::int64_t>(kMaxScrollback)));
-      if (auto v = t.at_path("general.local_echo").value<bool>())
+      if (auto v = r.get<bool>("general.local_echo"))
         s.localEcho = *v;
-      if (auto v = t.at_path("accessibility.announce_lines").value<bool>())
+      if (auto v = r.get<bool>("accessibility.announce_lines"))
         s.announceLines = *v;
-      if (const auto *last = t["last"].as_table()) {
+      if (r.hasTable("last")) {
         LastConnection l;
-        l.mudId    = (*last)["mud"].value_or(std::string{});
-        l.host     = (*last)["host"].value_or(std::string{});
-        l.encoding = (*last)["encoding"].value_or(std::string{"utf-8"});
-        const auto port = (*last)["port"].value<std::int64_t>();
+        l.mudId    = r.get<std::string>("last.mud").value_or("");
+        l.host     = r.get<std::string>("last.host").value_or("");
+        l.encoding = r.get<std::string>("last.encoding").value_or("utf-8");
+        const auto port = r.get<std::int64_t>("last.port");
         if (port && *port >= 1 && *port <= 65535)
           l.port = static_cast<std::uint16_t>(*port);
         s.last = std::move(l);
@@ -69,10 +111,13 @@ namespace telnetica::config {
   SettingsLoad loadSettings(const std::filesystem::path &file) {
     const auto parsed = readToml(file);
     if (!parsed)
-      return {Settings{}, parsed.error()};
+      return {Settings{}, {parsed.error()}, true};
     if (!*parsed)
-      return {Settings{}, std::nullopt};
-    return {settingsFrom(**parsed), std::nullopt};
+      return {};
+    SettingsLoad load;
+    Reader       reader(**parsed, file, load.problems);
+    load.settings = settingsFrom(reader);
+    return load;
   }
 
   std::string formatSettings(const Settings &s) {
@@ -98,11 +143,11 @@ namespace telnetica::config {
   SettingsStore::SettingsStore(std::filesystem::path file)
       : file_(std::move(file)) {}
 
-  std::optional<ConfigProblem> SettingsStore::load() {
+  std::vector<ConfigProblem> SettingsStore::load() {
     auto result = loadSettings(file_);
     settings_   = std::move(result.settings);
-    broken_     = result.problem.has_value();
-    return result.problem;
+    broken_     = result.broken;
+    return std::move(result.problems);
   }
 
   bool SettingsStore::update(const std::function<void(Settings &)> &change) {
@@ -113,10 +158,21 @@ namespace telnetica::config {
       return true;
     settings_ = std::move(next);
     const bool saved = broken_ || writeFileAtomic(file_, formatSettings(settings_));
-    // Copied: a listener may subscribe or unsubscribe while being called.
-    const auto listeners = listeners_;
-    for (const auto &[token, listener] : listeners)
+    // A listener may subscribe or unsubscribe others while being called:
+    // only those subscribed now are called, and each only while still
+    // subscribed.
+    std::vector<int> tokens;
+    tokens.reserve(listeners_.size());
+    for (const auto &entry : listeners_)
+      tokens.push_back(entry.first);
+    for (const int token : tokens) {
+      const auto it = std::ranges::find(listeners_, token,
+                                        &std::pair<int, Listener>::first);
+      if (it == listeners_.end())
+        continue;
+      const Listener listener = it->second;  // survives its own unsubscribe
       listener(settings_);
+    }
     return saved;
   }
 

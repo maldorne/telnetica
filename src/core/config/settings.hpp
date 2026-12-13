@@ -44,13 +44,15 @@ namespace telnetica::config {
   };
 
   struct SettingsLoad {
-    Settings                     settings;
-    std::optional<ConfigProblem> problem;  // set when the file could not be used
+    Settings                   settings;
+    std::vector<ConfigProblem> problems;  // for the caller to report
+    bool                       broken = false;  // the file could not be used
   };
 
-  // A missing file gives the defaults. A file that fails to parse gives the
-  // defaults and a problem. Unknown keys are ignored; values of the wrong
-  // type fall back to their defaults and numbers are clamped to their range.
+  // A missing file gives the defaults. A file that cannot be checked, read or
+  // parsed gives the defaults, a problem and `broken`. Unknown keys are
+  // ignored; values of the wrong type fall back to their defaults and are
+  // each reported as a problem; numbers are clamped to their range.
   SettingsLoad loadSettings(const std::filesystem::path &file);
 
   std::string formatSettings(const Settings &settings);
@@ -64,8 +66,8 @@ namespace telnetica::config {
 
     explicit SettingsStore(std::filesystem::path file);
 
-    // Reads the file; the problem, if any, for the caller to report.
-    std::optional<ConfigProblem> load();
+    // Reads the file; the problems, if any, for the caller to report.
+    std::vector<ConfigProblem> load();
 
     const Settings &get() const {
       return settings_;

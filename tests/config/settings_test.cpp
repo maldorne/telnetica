@@ -10,7 +10,8 @@ TEST_CASE("a missing settings file gives the defaults and no problem") {
   test_support::TempDir dir;
   const auto load = loadSettings(dir / "settings.toml");
   CHECK(load.settings == Settings{});
-  CHECK_FALSE(load.problem);
+  CHECK(load.problems.empty());
+  CHECK_FALSE(load.broken);
 }
 
 TEST_CASE("settings survive a save and a load") {
@@ -35,10 +36,11 @@ TEST_CASE("a broken settings file reports its line and gives the defaults") {
                           "[appearance]\npreset = \"paper\"\nsize = = 3\n"));
   const auto load = loadSettings(dir / "settings.toml");
   CHECK(load.settings == Settings{});
-  REQUIRE(load.problem);
-  CHECK(load.problem->file == dir / "settings.toml");
-  CHECK(load.problem->line == 3);
-  CHECK_FALSE(load.problem->message.empty());
+  CHECK(load.broken);
+  REQUIRE(load.problems.size() == 1);
+  CHECK(load.problems[0].file == dir / "settings.toml");
+  CHECK(load.problems[0].line == 3);
+  CHECK_FALSE(load.problems[0].message.empty());
 }
 
 TEST_CASE("out-of-range values are clamped and wrong ones ignored") {
@@ -70,4 +72,36 @@ TEST_CASE("a last connection needs a host and a valid port") {
   CHECK_FALSE(loadSettings(dir / "a.toml").settings.last);
   REQUIRE(writeFileAtomic(dir / "b.toml", "[last]\nhost = \"h\"\nport = 0\n"));
   CHECK_FALSE(loadSettings(dir / "b.toml").settings.last);
+}
+
+TEST_CASE("each value of the wrong type is ignored and reported") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "settings.toml",
+                          "[appearance]\nsize = \"big\"\n"
+                          "[general]\nlocal_echo = \"yes\"\n"
+                          "[last]\nhost = \"h\"\nport = \"23\"\n"));
+  const auto load = loadSettings(dir / "settings.toml");
+  CHECK_FALSE(load.broken);
+  CHECK(load.settings.fontSize == kDefaultFontSize);
+  CHECK(load.settings.localEcho);
+  REQUIRE(load.problems.size() == 3);
+  CHECK(load.problems[0].file == dir / "settings.toml");
+  CHECK(load.problems[0].line == 2);
+  CHECK(load.problems[0].message.find("appearance.size") != std::string::npos);
+  CHECK(load.problems[0].message.find("integer") != std::string::npos);
+  CHECK(load.problems[1].line == 4);
+  CHECK(load.problems[1].message.find("general.local_echo") !=
+        std::string::npos);
+  CHECK(load.problems[1].message.find("boolean") != std::string::npos);
+  CHECK(load.problems[2].line == 7);
+  CHECK(load.problems[2].message.find("last.port") != std::string::npos);
+  CHECK(load.problems[2].message.find("integer") != std::string::npos);
+}
+
+TEST_CASE("values of the right type are not reported") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "settings.toml",
+                          "[appearance]\nsize = 200\n"
+                          "[general]\nlanguage = \"tlh\"\n"));
+  CHECK(loadSettings(dir / "settings.toml").problems.empty());
 }
