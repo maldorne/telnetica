@@ -136,3 +136,111 @@ TEST_CASE("partial changes are reported once") {
   CHECK(b.lines.takePartialChanged());
   CHECK_FALSE(b.lines.takePartialChanged());
 }
+
+TEST_CASE("a line of exactly the cap followed by CR LF is not split twice") {
+  Built b(10);
+  b.feed("abcdefghij\r\nx\n");
+  CHECK(texts(b.lines.takeLines()) ==
+        std::vector<std::string>{"abcdefghij", "x"});
+}
+
+TEST_CASE("a cut never splits a multi-byte code point") {
+  Built b(10);
+  b.feed("abcdefghi\xE6\x97\xA5z\n");
+  const auto lines = texts(b.lines.takeLines());
+  REQUIRE(lines.size() == 2);
+  CHECK(lines[0] == "abcdefghi");
+  CHECK(lines[1] == "\xE6\x97\xA5z");
+}
+
+TEST_CASE("no line exceeds the cap") {
+  Built b(6);
+  b.feed("a\t\t\tb\n\xE6\x97\xA5\xE6\x97\xA5\xE6\x97\xA5xyz\n");
+  for (const auto &l : b.lines.takeLines())
+    CHECK(l.text.size() <= 6);
+}
+
+TEST_CASE("tabs respect the cap") {
+  Built b(4);
+  b.feed("a\t\t\tb\n");
+  for (const auto &l : b.lines.takeLines())
+    CHECK(l.text.size() <= 4);
+}
+
+TEST_CASE("CR and LF split across chunks are one line end") {
+  Built b;
+  b.feed("a\r").feed("\nb\n");
+  CHECK(texts(b.lines.takeLines()) == std::vector<std::string>{"a", "b"});
+}
+
+TEST_CASE("CR CR LF is two line ends") {
+  Built b;
+  b.feed("a\r\r\nb\n");
+  CHECK(texts(b.lines.takeLines()) == std::vector<std::string>{"a", "", "b"});
+}
+
+TEST_CASE("an ignored control between CR and LF breaks the pair") {
+  Built b;
+  b.feed("a\r\a\nb");
+  CHECK(texts(b.lines.takeLines()) == std::vector<std::string>{"a", ""});
+  CHECK(b.lines.partial().text == "b");
+  CHECK(b.lines.takeBells() == 1);
+}
+
+TEST_CASE("an ignored C0 control between LF and CR breaks the pair") {
+  Built b;
+  b.feed("a\n\x01\rb");
+  CHECK(texts(b.lines.takeLines()) == std::vector<std::string>{"a", ""});
+}
+
+TEST_CASE("a tab after a zero-width character does not count it") {
+  Built b;
+  b.feed("a\xCC\x81\tb\n");
+  CHECK(texts(b.lines.takeLines())[0] == "a\xCC\x81       b");
+}
+
+TEST_CASE("tab runs keep the style") {
+  Built b;
+  b.feed("\x1b[31ma\t\tb\x1b[0m\n");
+  const auto lines = b.lines.takeLines();
+  REQUIRE(lines.size() == 1);
+  REQUIRE(lines[0].runs.size() == 1);
+  CHECK(lines[0].runs[0].length == lines[0].text.size());
+  CHECK(lines[0].runs[0].style.fg == telnetica::Color::palette(1));
+}
+
+TEST_CASE("a prompt followed by CR LF ends as its own line") {
+  Built b;
+  b.feed("> ");
+  b.lines.endPrompt();
+  b.feed("\r\nx\n");
+  const auto lines = b.lines.takeLines();
+  REQUIRE(lines.size() >= 1);
+  CHECK(lines[0].text == "> ");
+  CHECK((lines[0].flags & StyledLine::Prompt) != 0);
+  CHECK(lines.back().text == "x");
+}
+
+TEST_CASE("a prompt followed by a tab starts a new line") {
+  Built b;
+  b.feed("> ");
+  b.lines.endPrompt();
+  b.feed("\tx");
+  const auto lines = b.lines.takeLines();
+  REQUIRE(lines.size() == 1);
+  CHECK(lines[0].text == "> ");
+  CHECK(b.lines.partial().text == "        x");
+}
+
+TEST_CASE("echo expands tabs, drops controls and respects the cap") {
+  Built b(8);
+  b.lines.echo("a\tb\r\n\x01" "c");
+  auto lines = b.lines.takeLines();
+  REQUIRE(lines.size() == 1);
+  CHECK(lines[0].text == "a       ");
+  Built c;
+  c.lines.echo("a\tb\r\n\x01" "c");
+  lines = c.lines.takeLines();
+  REQUIRE(lines.size() == 1);
+  CHECK(lines[0].text == "a       bc");
+}

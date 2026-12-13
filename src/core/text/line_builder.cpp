@@ -1,5 +1,6 @@
 #include "core/text/line_builder.hpp"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -30,12 +31,13 @@ namespace telnetica {
         start = pos;
         continue;
       }
-      column_ += static_cast<std::size_t>(encoding::charWidth(cp));
-      if (partial_.text.size() + (pos - start) >= maxLineBytes_) {
-        append(text.substr(start, pos - start), style, RunSource::Server);
-        start = pos;
+      if (partial_.text.size() + (pos - start) > maxLineBytes_ &&
+          partial_.text.size() + (at - start) > 0) {
+        append(text.substr(start, at - start), style, RunSource::Server);
+        start = at;
         endLine();
       }
+      column_ += static_cast<std::size_t>(encoding::charWidth(cp));
     }
     append(text.substr(start), style, RunSource::Server);
   }
@@ -60,15 +62,25 @@ namespace telnetica {
       return;
     case '\t': {
       startText();
-      const std::size_t spaces = 8 - column_ % 8;
-      append(std::string(spaces, ' '), style, RunSource::Server);
+      std::size_t spaces = 8 - column_ % 8;
+      if (partial_.text.size() + spaces > maxLineBytes_ &&
+          !partial_.text.empty()) {
+        endLine();
+        spaces = 8;
+      }
+      const std::size_t kept = std::min(spaces, maxLineBytes_);
+      append(std::string(kept, ' '), style, RunSource::Server);
       column_ += spaces;
       return;
     }
     case '\a':
+      afterCr_ = false;
+      afterLf_ = false;
       ++bells_;
       return;
     default:
+      afterCr_ = false;
+      afterLf_ = false;
       return;
     }
   }
@@ -83,7 +95,26 @@ namespace telnetica {
   void LineBuilder::echo(std::string_view text) {
     afterCr_ = false;
     afterLf_ = false;
-    append(text, Style{}, RunSource::Echo);
+    std::string clean;
+    std::size_t col = column_;
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+      const std::size_t at = pos;
+      const char32_t    cp = utf8::next(text, pos);
+      std::string       piece;
+      if (cp == U'\t')
+        piece.assign(8 - col % 8, ' ');
+      else if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0))
+        continue;
+      else
+        piece.assign(text.substr(at, pos - at));
+      if (partial_.text.size() + clean.size() + piece.size() > maxLineBytes_)
+        break;
+      clean += piece;
+      col += cp == U'\t' ? piece.size()
+                         : static_cast<std::size_t>(encoding::charWidth(cp));
+    }
+    append(clean, Style{}, RunSource::Echo);
     partial_.flags |= StyledLine::LocalEcho;
     endLine();
   }
