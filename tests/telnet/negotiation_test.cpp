@@ -126,3 +126,143 @@ TEST_CASE("a server offering and withdrawing ECHO converges on both ends") {
   CHECK(s2.reply.empty());
   CHECK_FALSE(server.enabled(Side::Local, opt::Echo));
 }
+
+namespace {
+  constexpr auto sga = opt::SuppressGoAhead;
+
+  telnet::Event on(Side side) {
+    return telnet::Event{telnet::OptionEvent{sga, side, true}};
+  }
+  telnet::Event off(Side side) {
+    return telnet::Event{telnet::OptionEvent{sga, side, false}};
+  }
+}  // namespace
+
+TEST_CASE("re-enabling while an off request is pending reopens on the refusal") {
+  telnet::Parser p(clientPolicy());
+  std::string    out;
+  p.enable(Side::Remote, sga, out);
+  feed(p, bytes({cmd::Iac, cmd::Will, sga}));
+  REQUIRE(p.enabled(Side::Remote, sga));
+
+  out.clear();
+  CHECK(p.disable(Side::Remote, sga, out));
+  CHECK(out == bytes({cmd::Iac, cmd::Dont, sga}));
+  out.clear();
+  CHECK(p.enable(Side::Remote, sga, out));
+  CHECK(out.empty());
+
+  auto wont = feed(p, bytes({cmd::Iac, cmd::Wont, sga}));
+  CHECK(wont.reply == bytes({cmd::Iac, cmd::Do, sga}));
+  REQUIRE(wont.events.size() == 1);
+  CHECK(wont.events[0] == off(Side::Remote));
+  CHECK_FALSE(p.enabled(Side::Remote, sga));
+
+  auto will = feed(p, bytes({cmd::Iac, cmd::Will, sga}));
+  CHECK(will.reply.empty());
+  REQUIRE(will.events.size() == 1);
+  CHECK(will.events[0] == on(Side::Remote));
+  CHECK(p.enabled(Side::Remote, sga));
+}
+
+TEST_CASE("a WILL answering our off request ends in NO") {
+  telnet::Parser p(clientPolicy());
+  std::string    out;
+  p.enable(Side::Remote, sga, out);
+  feed(p, bytes({cmd::Iac, cmd::Will, sga}));
+  p.disable(Side::Remote, sga, out);
+
+  auto r = feed(p, bytes({cmd::Iac, cmd::Will, sga}));
+  CHECK(r.reply.empty());
+  REQUIRE(r.events.size() == 1);
+  CHECK(r.events[0] == off(Side::Remote));
+  CHECK_FALSE(p.enabled(Side::Remote, sga));
+
+  auto again = feed(p, bytes({cmd::Iac, cmd::Wont, sga}));
+  CHECK(again.reply.empty());
+  CHECK(again.events.empty());
+}
+
+TEST_CASE("a refusal after a queued cancel ends in NO without a reply") {
+  telnet::Parser p(clientPolicy());
+  std::string    out;
+  p.enable(Side::Remote, sga, out);
+  p.disable(Side::Remote, sga, out);
+  out.clear();
+
+  auto r = feed(p, bytes({cmd::Iac, cmd::Wont, sga}));
+  CHECK(r.reply.empty());
+  CHECK(r.events.empty());
+  CHECK_FALSE(p.enabled(Side::Remote, sga));
+
+  CHECK_FALSE(p.disable(Side::Remote, sga, out));
+}
+
+TEST_CASE("the local side negotiates through WILL and WONT") {
+  telnet::Parser p(clientPolicy());
+  std::string    out;
+  CHECK(p.enable(Side::Local, sga, out));
+  CHECK(out == bytes({cmd::Iac, cmd::Will, sga}));
+  CHECK_FALSE(p.enabled(Side::Local, sga));
+
+  auto accepted = feed(p, bytes({cmd::Iac, cmd::Do, sga}));
+  CHECK(accepted.reply.empty());
+  REQUIRE(accepted.events.size() == 1);
+  CHECK(accepted.events[0] == on(Side::Local));
+  CHECK(p.enabled(Side::Local, sga));
+
+  out.clear();
+  CHECK(p.disable(Side::Local, sga, out));
+  CHECK(out == bytes({cmd::Iac, cmd::Wont, sga}));
+  CHECK_FALSE(p.enabled(Side::Local, sga));
+
+  auto released = feed(p, bytes({cmd::Iac, cmd::Dont, sga}));
+  CHECK(released.reply.empty());
+  REQUIRE(released.events.size() == 1);
+  CHECK(released.events[0] == off(Side::Local));
+  CHECK_FALSE(p.enabled(Side::Local, sga));
+}
+
+TEST_CASE("the local side handles a refusal and a queued reversal") {
+  telnet::Parser p(clientPolicy());
+  std::string    out;
+  p.enable(Side::Local, sga, out);
+  auto refused = feed(p, bytes({cmd::Iac, cmd::Dont, sga}));
+  CHECK(refused.reply.empty());
+  CHECK(refused.events.empty());
+
+  p.enable(Side::Local, sga, out);
+  feed(p, bytes({cmd::Iac, cmd::Do, sga}));
+  p.disable(Side::Local, sga, out);
+  out.clear();
+  CHECK(p.enable(Side::Local, sga, out));
+  auto r = feed(p, bytes({cmd::Iac, cmd::Dont, sga}));
+  CHECK(r.reply == bytes({cmd::Iac, cmd::Will, sga}));
+  feed(p, bytes({cmd::Iac, cmd::Do, sga}));
+  CHECK(p.enabled(Side::Local, sga));
+}
+
+TEST_CASE("requests that change nothing return false and send nothing") {
+  telnet::Parser p(clientPolicy());
+  std::string    out;
+
+  CHECK_FALSE(p.disable(Side::Remote, sga, out));
+
+  p.enable(Side::Remote, sga, out);
+  feed(p, bytes({cmd::Iac, cmd::Will, sga}));
+  out.clear();
+  CHECK_FALSE(p.enable(Side::Remote, sga, out));
+
+  p.disable(Side::Remote, sga, out);
+  p.enable(Side::Remote, sga, out);
+  out.clear();
+  CHECK_FALSE(p.enable(Side::Remote, sga, out));
+  CHECK(out.empty());
+
+  telnet::Parser q(clientPolicy());
+  q.enable(Side::Remote, sga, out);
+  q.disable(Side::Remote, sga, out);
+  out.clear();
+  CHECK_FALSE(q.disable(Side::Remote, sga, out));
+  CHECK(out.empty());
+}

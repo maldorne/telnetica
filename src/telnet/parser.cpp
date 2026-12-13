@@ -81,6 +81,12 @@ namespace telnet {
         state_ = State::Data;
         break;
       case State::Sb:
+        if (c == cmd::Iac) {
+          // No option byte: an empty, invalid subnegotiation. Read the IAC
+          // as the start of a normal command.
+          state_ = State::Iac;
+          break;
+        }
         sbOption_   = c;
         sbData_.clear();
         sbOverflow_ = false;

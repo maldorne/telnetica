@@ -59,3 +59,17 @@ TEST_CASE("command bytes are IAC plus the command") {
   telnet::Parser::commandBytes(cmd::Ga, out);
   CHECK(out == bytes({cmd::Iac, cmd::Ga}));
 }
+
+TEST_CASE("CR at the end of a chunk and NUL at the start of the next is a bare CR") {
+  telnet::Parser p(clientPolicy());
+  auto           a = feed(p, "a\r");
+  auto           b = feed(p, bytes({0}) + "b");
+  CHECK(dataOf(a.events) + dataOf(b.events) == "a\rb");
+}
+
+TEST_CASE("CR LF passes through unchanged") {
+  telnet::Parser p(clientPolicy());
+  auto           a = feed(p, "a\r");
+  auto           b = feed(p, "\nb");
+  CHECK(dataOf(a.events) + dataOf(b.events) == "a\r\nb");
+}
