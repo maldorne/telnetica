@@ -8,6 +8,7 @@
 
 #include "app/app_context.hpp"
 #include "app/main_frame.hpp"
+#include "app/platform.hpp"
 #include "app/translations.hpp"
 #include "core/config/mud.hpp"
 #include "core/config/paths.hpp"
@@ -78,4 +79,15 @@ private:
   std::unique_ptr<telnetica::app::AppContext> context_;
 };
 
-wxIMPLEMENT_APP(TelneticaApp);
+wxIMPLEMENT_APP_NO_MAIN(TelneticaApp);
+
+int main(int argc, char **argv) {
+  // The system's own text follows the language setting only if it is set
+  // before the toolkit starts, so the setting is read here once; OnInit
+  // reads it again and reports any problem with the file.
+  std::string language;
+  if (const auto paths = config::defaultPaths())
+    language = config::loadSettings(paths->settingsFile()).settings.language;
+  telnetica::app::setSystemLanguage(language);
+  return wxEntry(argc, argv);
+}

@@ -26,6 +26,23 @@ namespace telnetica::app {
     }
   }  // namespace
 
+  void setSystemLanguage(const std::string &language) {
+    // AppKit picks the bundle's localization from AppleLanguages once, when
+    // NSApplication starts and the main bundle is first asked; wxWidgets has
+    // finished launching NSApplication by the time OnInit runs, so this has
+    // to happen before wxEntry. The value lives in the app's own defaults
+    // domain, so it is written (or removed, to follow the system again) on
+    // every launch to match the setting.
+    @autoreleasepool {
+      NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+      if (language.empty())
+        [defaults removeObjectForKey:@"AppleLanguages"];
+      else
+        [defaults setObject:@[ [NSString stringWithUTF8String:language.c_str()] ]
+                     forKey:@"AppleLanguages"];
+    }
+  }
+
   void makeAccessibleText(wxWindow *window, const wxString &label) {
     NSView *view = window->GetHandle();
     view.accessibilityElement = YES;

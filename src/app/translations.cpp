@@ -4,6 +4,8 @@
 #include <wx/translation.h>
 #include <wx/uilocale.h>
 
+#include "core/log/debug_log.hpp"
+
 namespace telnetica::app {
 
   void setUpTranslations(const std::string &language) {
@@ -15,9 +17,21 @@ namespace telnetica::app {
     wxTranslations::Set(translations);  // takes ownership
     if (!language.empty())
       translations->SetLanguage(wxString::FromUTF8(language));
-    translations->AddStdCatalog();
-    // Strings in the code are English: no catalog is needed for English.
-    translations->AddCatalog("telnetica", wxLANGUAGE_ENGLISH_US);
+    // Both report success for English, which needs no catalog: the strings
+    // in the code are English.
+    const wxString chosen =
+        language.empty()
+            ? translations->GetBestTranslation("telnetica", wxLANGUAGE_ENGLISH_US)
+            : wxString::FromUTF8(language);
+    const auto missing = [&chosen](const char *catalog) {
+      log::write("app", std::string("no ") + catalog + " catalog for language " +
+                            (chosen.empty() ? std::string("(none)")
+                                            : std::string(chosen.utf8_str())));
+    };
+    if (!translations->AddStdCatalog())
+      missing("wxstd");
+    if (!translations->AddCatalog("telnetica", wxLANGUAGE_ENGLISH_US))
+      missing("telnetica");
   }
 
 }  // namespace telnetica::app

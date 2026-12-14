@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 class wxBitmapBundle;
 class wxString;
 class wxTopLevelWindow;
@@ -72,6 +74,12 @@ namespace telnetica::app {
   // Shows the file selected in Finder (macOS) or opens its folder elsewhere;
   // when the file does not exist, opens the folder it would be in.
   void revealInFileManager(const wxString &path);
+
+  // Makes the system's own text for this process (the application menu,
+  // open and save panels, ...) use `language` ("en", "es"), or the user's
+  // preferred languages when it is empty. Call before wxWidgets starts.
+  // No-op where the system has no per-process language.
+  void setSystemLanguage(const std::string &language);
 
   // A system symbol (SF Symbols on macOS) as an icon; empty elsewhere.
   wxBitmapBundle systemSymbol(const char *name);

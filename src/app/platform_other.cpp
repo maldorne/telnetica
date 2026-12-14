@@ -11,6 +11,7 @@
 // tested by hand; until then these do nothing.
 namespace telnetica::app {
 
+  void setSystemLanguage(const std::string &) {}
   void makeAccessibleText(wxWindow *, const wxString &) {}
   void hideFromAccessibility(wxWindow *) {}
   void setAccessibleText(wxWindow *, const wxString &) {}
