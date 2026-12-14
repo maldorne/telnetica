@@ -1,0 +1,545 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the Telnetica package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Telnetica\n"
+"Report-Msgid-Bugs-To: https://github.com/maldorne/telnetica/issues\n"
+"POT-Creation-Date: 2026-12-14 02:33+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/app/command_palette.cpp:35
+msgid "Command Palette"
+msgstr ""
+
+#: src/app/command_palette.cpp:46
+msgid "Type a command"
+msgstr ""
+
+#: src/app/command_palette.cpp:47
+msgid "Command palette"
+msgstr ""
+
+#: src/app/command_palette.cpp:57
+msgid "Commands"
+msgstr ""
+
+#: src/app/command_palette.cpp:59 src/app/command_palette.cpp:151
+msgid "No matches"
+msgstr ""
+
+#: src/app/command_palette.cpp:152
+#, c-format
+msgid "%u command"
+msgid_plural "%u commands"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/app/connect_panel.cpp:38
+#, c-format
+msgid "Deleted %s. ⌘Z to undo"
+msgstr ""
+
+#: src/app/connect_panel.cpp:40
+#, c-format
+msgid "Deleted %s. Ctrl+Z to undo"
+msgstr ""
+
+#: src/app/connect_panel.cpp:48
+msgid "Connect to a MUD"
+msgstr ""
+
+#: src/app/connect_panel.cpp:51 src/app/connect_panel.cpp:62
+msgid "Saved MUDs"
+msgstr ""
+
+#: src/app/connect_panel.cpp:65 src/app/connect_panel.cpp:68
+msgid "Name"
+msgstr ""
+
+#: src/app/connect_panel.cpp:69
+msgid "Needed only to save"
+msgstr ""
+
+#: src/app/connect_panel.cpp:72 src/app/connect_panel.cpp:75
+msgid "Host"
+msgstr ""
+
+#: src/app/connect_panel.cpp:77 src/app/connect_panel.cpp:80
+msgid "Port"
+msgstr ""
+
+#: src/app/connect_panel.cpp:82 src/app/connect_panel.cpp:84
+msgid "Encoding"
+msgstr ""
+
+#: src/app/connect_panel.cpp:92 src/app/connect_panel.cpp:96
+msgid "Save as New"
+msgstr ""
+
+#: src/app/connect_panel.cpp:93 src/app/connect_panel.cpp:97
+msgid "Save"
+msgstr ""
+
+#: src/app/connect_panel.cpp:94 src/app/connect_panel.cpp:98
+msgid "Connect"
+msgstr ""
+
+#: src/app/connect_panel.cpp:300 src/app/connect_panel.cpp:319
+msgid "Saved"
+msgstr ""
+
+#: src/app/connect_panel.cpp:331
+#, c-format
+msgid "Could not delete %s."
+msgstr ""
+
+#: src/app/connect_panel.cpp:350
+#, c-format
+msgid "Could not restore %s."
+msgstr ""
+
+#: src/app/connect_panel.cpp:356
+#, c-format
+msgid "Restored %s."
+msgstr ""
+
+#: src/app/connect_panel.cpp:410
+msgid "Enter the host name or address of the MUD."
+msgstr ""
+
+#: src/app/connect_panel.cpp:413
+msgid "Enter a host name or address, without a user name or path."
+msgstr ""
+
+#: src/app/connect_panel.cpp:417
+msgid "Enter a port between 1 and 65535."
+msgstr ""
+
+#: src/app/connect_panel.cpp:420
+msgid "Enter a name to save this MUD."
+msgstr ""
+
+#: src/app/connect_panel.cpp:428
+#, c-format
+msgid "A MUD named %s already exists"
+msgstr ""
+
+#: src/app/connect_panel.cpp:445
+#, c-format
+msgid "Could not save %s."
+msgstr ""
+
+#: src/app/connect_panel.cpp:483
+msgid "Edit"
+msgstr ""
+
+#: src/app/connect_panel.cpp:484
+msgid "Delete"
+msgstr ""
+
+#: src/app/input_line.cpp:20 src/app/input_line.cpp:23
+#: src/app/input_line.cpp:25
+msgid "Password"
+msgstr ""
+
+#: src/app/input_line.cpp:22 src/app/input_line.cpp:24
+msgid "Command"
+msgstr ""
+
+#: src/app/main_frame.cpp:57
+msgid "Press ⌘R to reconnect."
+msgstr ""
+
+#: src/app/main_frame.cpp:59
+msgid "Press Ctrl+R to reconnect."
+msgstr ""
+
+#: src/app/main_frame.cpp:65
+msgid "Press ⌘R again to reconnect."
+msgstr ""
+
+#: src/app/main_frame.cpp:67
+msgid "Press Ctrl+R again to reconnect."
+msgstr ""
+
+#: src/app/main_frame.cpp:83
+#, c-format
+msgid "Command %c"
+msgstr ""
+
+#: src/app/main_frame.cpp:83
+#, c-format
+msgid "Command Shift %c"
+msgstr ""
+
+#: src/app/main_frame.cpp:85
+#, c-format
+msgid "Control %c"
+msgstr ""
+
+#: src/app/main_frame.cpp:85
+#, c-format
+msgid "Control Shift %c"
+msgstr ""
+
+#: src/app/main_frame.cpp:126
+#, c-format
+msgid "Could not read %s, line %d: %s"
+msgstr ""
+
+#: src/app/main_frame.cpp:128
+#, c-format
+msgid "Could not read %s: %s"
+msgstr ""
+
+#: src/app/main_frame.cpp:151
+msgid "Game output"
+msgstr ""
+
+#: src/app/main_frame.cpp:205
+msgid "New Connection…\tCtrl+N"
+msgstr ""
+
+#: src/app/main_frame.cpp:207 src/app/main_frame.cpp:630
+msgid "Connect To"
+msgstr ""
+
+#: src/app/main_frame.cpp:208
+msgid "Reconnect\tCtrl+R"
+msgstr ""
+
+#: src/app/main_frame.cpp:209
+msgid "Disconnect\tCtrl+Shift+D"
+msgstr ""
+
+#: src/app/main_frame.cpp:211
+msgid "Command Palette…\tCtrl+Shift+P"
+msgstr ""
+
+#: src/app/main_frame.cpp:213
+msgid "Close Window\tCtrl+W"
+msgstr ""
+
+#: src/app/main_frame.cpp:217
+msgid "Undo\tCtrl+Z"
+msgstr ""
+
+#: src/app/main_frame.cpp:219
+msgid "Cut\tCtrl+X"
+msgstr ""
+
+#: src/app/main_frame.cpp:220
+msgid "Copy\tCtrl+C"
+msgstr ""
+
+#: src/app/main_frame.cpp:221
+msgid "Paste\tCtrl+V"
+msgstr ""
+
+#: src/app/main_frame.cpp:223
+msgid "Select All\tCtrl+A"
+msgstr ""
+
+#: src/app/main_frame.cpp:225
+msgid "Settings…\tCtrl+,"
+msgstr ""
+
+#: src/app/main_frame.cpp:233 src/app/settings_window.cpp:274
+msgid "Theme"
+msgstr ""
+
+#: src/app/main_frame.cpp:235
+msgid "Bigger\tCtrl+="
+msgstr ""
+
+#: src/app/main_frame.cpp:236
+msgid "Smaller\tCtrl+-"
+msgstr ""
+
+#: src/app/main_frame.cpp:237
+msgid "Actual Size\tCtrl+0"
+msgstr ""
+
+#: src/app/main_frame.cpp:239
+msgid "Scroll to End"
+msgstr ""
+
+#: src/app/main_frame.cpp:242
+msgid "Show Debug Log"
+msgstr ""
+
+#: src/app/main_frame.cpp:243
+msgid "About Telnetica"
+msgstr ""
+
+#: src/app/main_frame.cpp:246
+msgid "&Connection"
+msgstr ""
+
+#: src/app/main_frame.cpp:247
+msgid "&Edit"
+msgstr ""
+
+#: src/app/main_frame.cpp:248
+msgid "&View"
+msgstr ""
+
+#: src/app/main_frame.cpp:249
+msgid "&Help"
+msgstr ""
+
+#: src/app/main_frame.cpp:380 src/app/settings_window.cpp:36
+msgid "Could not save settings."
+msgstr ""
+
+#: src/app/main_frame.cpp:410
+#, c-format
+msgid "Still connected to %s:%u."
+msgstr ""
+
+#: src/app/main_frame.cpp:430
+msgid "Not connected."
+msgstr ""
+
+#: src/app/main_frame.cpp:476
+msgid "A MUD client."
+msgstr ""
+
+#: src/app/main_frame.cpp:499
+#, c-format
+msgid "Connecting to %s:%u…"
+msgstr ""
+
+#: src/app/main_frame.cpp:504 src/app/settings_window.cpp:305
+msgid "Connected."
+msgstr ""
+
+#: src/app/main_frame.cpp:526
+msgid "Disconnected."
+msgstr ""
+
+#: src/app/main_frame.cpp:528
+#, c-format
+msgid "Host not found: %s."
+msgstr ""
+
+#: src/app/main_frame.cpp:530
+#, c-format
+msgid "Connection refused by %s."
+msgstr ""
+
+#: src/app/main_frame.cpp:532
+#, c-format
+msgid "No answer from %s."
+msgstr ""
+
+#: src/app/main_frame.cpp:534
+#, c-format
+msgid "%s is unreachable."
+msgstr ""
+
+#: src/app/main_frame.cpp:536
+msgid "The server closed the connection."
+msgstr ""
+
+#: src/app/main_frame.cpp:538
+#, c-format
+msgid "Connection lost: %s."
+msgstr ""
+
+#: src/app/main_frame.cpp:552 src/app/title_band.cpp:50
+msgid "connecting"
+msgstr ""
+
+#: src/app/main_frame.cpp:555 src/app/title_band.cpp:49
+msgid "connected"
+msgstr ""
+
+#: src/app/main_frame.cpp:558 src/app/title_band.cpp:51
+msgid "disconnected"
+msgstr ""
+
+#: src/app/main_frame.cpp:576 src/app/main_frame.cpp:629
+msgid "No saved MUDs"
+msgstr ""
+
+#: src/app/main_frame.cpp:621 src/app/main_frame.cpp:667
+msgid "Disconnect"
+msgstr ""
+
+#: src/app/main_frame.cpp:623 src/app/main_frame.cpp:669
+msgid "Reconnect"
+msgstr ""
+
+#: src/app/main_frame.cpp:631
+msgid "New Connection…"
+msgstr ""
+
+#: src/app/main_frame.cpp:651
+msgid "Could not save the command history."
+msgstr ""
+
+#: src/app/main_frame.cpp:663
+#, c-format
+msgid "Connect to %s"
+msgstr ""
+
+#: src/app/main_frame.cpp:665
+msgid "New Connection"
+msgstr ""
+
+#: src/app/main_frame.cpp:676
+#, c-format
+msgid "Theme: %s"
+msgstr ""
+
+#: src/app/main_frame.cpp:678 src/app/settings_window.cpp:440
+msgid "Settings"
+msgstr ""
+
+#: src/app/output_view.cpp:444
+#, c-format
+msgid "%u new line"
+msgid_plural "%u new lines"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/app/settings_window.cpp:164
+msgid "Language:"
+msgstr ""
+
+#: src/app/settings_window.cpp:166
+msgid "System default"
+msgstr ""
+
+#: src/app/settings_window.cpp:169
+msgid "Language"
+msgstr ""
+
+#: src/app/settings_window.cpp:170
+msgid "Applies after restarting Telnetica"
+msgstr ""
+
+#: src/app/settings_window.cpp:172
+msgid "Default encoding:"
+msgstr ""
+
+#: src/app/settings_window.cpp:176
+msgid "Default encoding"
+msgstr ""
+
+#: src/app/settings_window.cpp:178
+msgid "Scrollback:"
+msgstr ""
+
+#: src/app/settings_window.cpp:185
+msgid "Scrollback lines"
+msgstr ""
+
+#: src/app/settings_window.cpp:188
+msgid "lines"
+msgstr ""
+
+#: src/app/settings_window.cpp:190 src/app/settings_window.cpp:191
+msgid "Show sent commands in the output"
+msgstr ""
+
+#: src/app/settings_window.cpp:192
+msgid "Applies to the next connection."
+msgstr ""
+
+#: src/app/settings_window.cpp:270
+msgid "Theme:"
+msgstr ""
+
+#: src/app/settings_window.cpp:276
+msgid "Font:"
+msgstr ""
+
+#: src/app/settings_window.cpp:278
+#, c-format
+msgid "Default (%s)"
+msgstr ""
+
+#: src/app/settings_window.cpp:286
+msgid "Font"
+msgstr ""
+
+#: src/app/settings_window.cpp:288
+msgid "Size:"
+msgstr ""
+
+#: src/app/settings_window.cpp:293
+msgid "Font size"
+msgstr ""
+
+#: src/app/settings_window.cpp:296
+msgid "points"
+msgstr ""
+
+#: src/app/settings_window.cpp:301
+msgid "Preview"
+msgstr ""
+
+#: src/app/settings_window.cpp:364 src/app/settings_window.cpp:365
+msgid "Announce new lines with VoiceOver"
+msgstr ""
+
+#: src/app/settings_window.cpp:367 src/app/settings_window.cpp:368
+msgid "Announce new lines with the screen reader"
+msgstr ""
+
+#: src/app/settings_window.cpp:370
+msgid "New game text is read aloud as it arrives."
+msgstr ""
+
+#: src/app/settings_window.cpp:407
+msgid "Appearance"
+msgstr ""
+
+#: src/app/settings_window.cpp:424
+msgid "Accessibility"
+msgstr ""
+
+#: src/app/theme.cpp:76
+msgid "Night"
+msgstr ""
+
+#: src/app/theme.cpp:78
+msgid "Paper"
+msgstr ""
+
+#: src/app/theme.cpp:80
+msgid "Sepia"
+msgstr ""
+
+#: src/app/theme.cpp:82
+msgid "Newsprint"
+msgstr ""
+
+#: src/app/theme.cpp:84
+msgid "Classic VGA"
+msgstr ""
+
+#: src/app/theme.cpp:86
+msgid "High Contrast"
+msgstr ""
+
+#: src/app/theme.cpp:88
+msgid "Phosphor"
+msgstr ""
+
+#: src/app/title_band.cpp:46
+msgid "Connection status"
+msgstr ""
