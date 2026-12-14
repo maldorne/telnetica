@@ -31,6 +31,7 @@ namespace telnetica::app {
       IdNewConnection = wxID_HIGHEST + 1,
       IdReconnect,
       IdDisconnect,
+      IdCommandPalette,
       IdUndo,
       // Own ids for the Edit menu: on macOS wx maps the stock ids to the
       // native copy:/cut:/paste:/selectAll: actions, which go to the focused
@@ -63,6 +64,15 @@ namespace telnetica::app {
       return tr("Press ⌘R again to reconnect.");
 #else
       return tr("Press Ctrl+R again to reconnect.");
+#endif
+    }
+
+    // Shortcut text as the platform writes it.
+    wxString shortcutLabel(char key, bool shift) {
+#ifdef __WXOSX__
+      return wxString::FromUTF8(shift ? "⇧⌘" : "⌘") + wxString(key);
+#else
+      return (shift ? "Ctrl+Shift+" : "Ctrl+") + wxString(key);
 #endif
     }
 
@@ -188,6 +198,8 @@ namespace telnetica::app {
     connection->Append(IdReconnect, tr("Reconnect\tCtrl+R"));
     connection->Append(IdDisconnect, tr("Disconnect\tCtrl+Shift+D"));
     connection->AppendSeparator();
+    connection->Append(IdCommandPalette, tr("Command Palette…\tCtrl+Shift+P"));
+    connection->AppendSeparator();
     connection->Append(wxID_CLOSE, tr("Close Window\tCtrl+W"));
     connection->Append(wxID_EXIT);  // macOS moves it to the application menu
 
@@ -236,6 +248,7 @@ namespace telnetica::app {
         connectToSaved(ctx_.muds.muds()[i].id);
     }, IdConnectToFirst, IdConnectToLast);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { disconnect(); }, IdDisconnect);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { openPalette(); }, IdCommandPalette);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(); }, wxID_EXIT);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) {
       // The window in front, which is not always this one; this one when
@@ -310,6 +323,8 @@ namespace telnetica::app {
       form_->applyTheme(theme_);
       separator_->SetBackgroundColour(theme_.separator);
       separator_->Refresh();
+      if (palette_)
+        palette_->applyTheme(theme_);
       Layout();
     }
     output_->setCapacity(s.scrollbackLines);
@@ -632,7 +647,56 @@ namespace telnetica::app {
     settingsWindow_->show(this);
   }
 
+  std::vector<PaletteCommand> MainFrame::paletteCommands() {
+    std::vector<PaletteCommand> commands;
+    for (const auto &mud : ctx_.muds.muds())
+      commands.push_back({wxString::Format(tr("Connect to %s"), fromUtf8(mud.name)), {},
+                          [this, id = mud.id] { connectToSaved(id); }});
+    commands.push_back({tr("New Connection"), shortcutLabel('N', false), [this] { showForm(); }});
+    if (state_ != SessionState::Disconnected)
+      commands.push_back({tr("Disconnect"), shortcutLabel('D', true), [this] { disconnect(); }});
+    if (last_)
+      commands.push_back({tr("Reconnect"), shortcutLabel('R', false), [this] { reconnect(); }});
+    // The theme on screen is left out; with no preset chosen yet, that is the
+    // default one.
+    const auto *chosen = config::findPreset(ctx_.settings.get().preset);
+    const auto  active = chosen ? chosen->id : config::defaultPreset(theme_.dark).id;
+    for (const auto &p : config::themePresets())
+      if (p.id != active)
+        commands.push_back({wxString::Format(tr("Theme: %s"), presetDisplayName(p.id)), {},
+                            [this, id = std::string(p.id)] { choosePreset(id); }});
+    commands.push_back({tr("Settings"), shortcutLabel(',', false), [this] { openSettings(); }});
+    return commands;
+  }
+
+  void MainFrame::openPalette() {
+    if (palette_) {
+      palette_->Raise();
+      return;
+    }
+    wxWindow *focused  = wxWindow::FindFocus();
+    palette_           = new CommandPalette(this, paletteCommands());
+    palette_->onClosed = [this, focused] {
+      palette_ = nullptr;
+      // Back to where the user was: the input line, or the form.
+      if (output_->IsShown())
+        input_->focus();
+      else if (focused && focused->IsShownOnScreen())
+        focused->SetFocus();
+      else
+        form_->focus();
+    };
+    palette_->applyTheme(theme_);
+    palette_->popup();
+  }
+
   void MainFrame::onClose(wxCloseEvent &event) {
+    if (palette_) {
+      // Closing on its own, with nothing left to give the focus back to.
+      palette_->onClosed = nullptr;
+      palette_->Close();
+      palette_ = nullptr;
+    }
     ctx_.settings.unsubscribe(settingsToken_);
     if (settingsWindow_)
       settingsWindow_->dismiss();

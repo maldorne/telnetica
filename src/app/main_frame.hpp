@@ -14,6 +14,7 @@
 #include "app/session_bridge.hpp"
 #include "app/theme.hpp"
 #include "app/app_context.hpp"
+#include "app/command_palette.hpp"
 #include "app/connect_panel.hpp"
 
 class wxMenu;
@@ -67,6 +68,8 @@ namespace telnetica::app {
     void     showStatusMenu(wxPoint where);
     void     fitTitleBand();
     bool     confirmDroppingLive();
+    void     openPalette();
+    std::vector<PaletteCommand> paletteCommands();
 
     AppContext                                &ctx_;
     Theme                                      theme_;
@@ -88,6 +91,7 @@ namespace telnetica::app {
     wxWindow      *separator_ = nullptr;
     InputLine     *input_     = nullptr;
     std::unique_ptr<SettingsWindow> settingsWindow_;
+    CommandPalette *palette_  = nullptr;
   };
 
 }  // namespace telnetica::app
