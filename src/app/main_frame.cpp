@@ -274,8 +274,8 @@ namespace telnetica::app {
 
   void MainFrame::connect(const ConnectRequest &request) {
     last_ = request;
-    switchHistory(historyKey(request.mudId, request.options.host,
-                             request.options.port));
+    switchHistory(historyFile(request.mudId, request.options.host,
+                              request.options.port));
     const bool saved = ctx_.settings.update([&request](config::Settings &s) {
       s.last = config::LastConnection{request.mudId, request.options.host,
                                       request.options.port, request.options.encoding};
@@ -462,20 +462,23 @@ namespace telnetica::app {
 #endif
   }
 
-  // Saves the current history and loads the one for `key`.
-  void MainFrame::switchHistory(const std::string &key) {
-    if (key == historyKey_)
+  // Saves the current history and loads the one in `file`.
+  void MainFrame::switchHistory(const std::filesystem::path &file) {
+    if (file == historyFile_)
       return;
     storeHistory();
-    historyKey_ = key;
-    input_->history().replace(
-        loadHistory(ctx_.paths.historyDir() / (key + ".txt")));
+    historyFile_ = file;
+    input_->history().replace(loadHistory(ctx_.paths.historyDir() / file,
+                                          input_->history().capacity()));
   }
 
+  // Like "Could not save settings.", the notice goes to the output, which
+  // keeps it until it is shown.
   void MainFrame::storeHistory() {
-    if (!historyKey_.empty())
-      saveHistory(ctx_.paths.historyDir() / (historyKey_ + ".txt"),
-                  input_->history());
+    if (historyFile_.empty())
+      return;
+    if (!saveHistory(ctx_.paths.historyDir() / historyFile_, input_->history()))
+      output_->appendSystem(tr("Could not save the command history."));
   }
 
   void MainFrame::onClose(wxCloseEvent &event) {

@@ -12,7 +12,9 @@ namespace telnetica {
   // Commands typed in one session, newest last, for Up and Down.
   class History {
   public:
-    explicit History(std::size_t capacity = 500);
+    static constexpr std::size_t kDefaultCapacity = 500;
+
+    explicit History(std::size_t capacity = kDefaultCapacity);
 
     // Stores a command; ignores empty ones and a repeat of the newest.
     void add(std::string entry);
@@ -27,6 +29,10 @@ namespace telnetica {
 
     // Down: the entry after the cursor, or the kept draft past the newest.
     std::optional<std::string> next();
+
+    std::size_t capacity() const {
+      return capacity_;
+    }
 
     const std::deque<std::string> &entries() const {
       return entries_;

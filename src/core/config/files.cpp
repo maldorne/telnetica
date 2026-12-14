@@ -8,6 +8,7 @@
 #include <random>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #ifdef _WIN32
 #include <fcntl.h>
@@ -59,7 +60,7 @@ namespace telnetica::config {
     using Handle = int;
 
     // Creates a new file that did not exist; never opens an existing one.
-    int createExclusive(const fs::path &path, Handle &fd) {
+    int createExclusive(const fs::path &path, Handle &fd, FileAccess) {
       const errno_t code = _wsopen_s(
           &fd, path.c_str(), _O_CREAT | _O_EXCL | _O_WRONLY | _O_BINARY,
           _SH_DENYRW, _S_IREAD | _S_IWRITE);
@@ -90,15 +91,23 @@ namespace telnetica::config {
 
     void syncDirectory(const fs::path &) {}
 
+    int makeDirectory(const fs::path &dir, FileAccess) {
+      std::error_code ec;
+      if (fs::create_directory(dir, ec) || !ec)
+        return 0;
+      return ec.value();
+    }
+
 #else
 
     using Handle = int;
 
     // Creates a new file that did not exist. O_EXCL also refuses a symlink
     // already sitting at `path`, so nothing is ever written through one.
-    int createExclusive(const fs::path &path, Handle &fd) {
+    int createExclusive(const fs::path &path, Handle &fd, FileAccess access) {
       fd = ::open(path.c_str(),
-                  O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0666);
+                  O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC,
+                  access == FileAccess::Private ? 0600 : 0666);
       return fd >= 0 ? 0 : errno;
     }
 
@@ -150,7 +159,40 @@ namespace telnetica::config {
       ::close(fd);
     }
 
+    // Creates one directory; one that already exists is not an error.
+    int makeDirectory(const fs::path &dir, FileAccess access) {
+      if (::mkdir(dir.c_str(), access == FileAccess::Private ? 0700 : 0777) == 0)
+        return 0;
+      if (errno == EEXIST) {
+        std::error_code ec;
+        if (fs::is_directory(dir, ec))
+          return 0;
+      }
+      return errno;
+    }
+
 #endif
+
+    // Creates `dir` and its missing parents; only the new ones get `access`.
+    std::expected<void, std::string> makeDirectories(const fs::path &dir,
+                                                     FileAccess access) {
+      std::error_code ec;
+      if (dir.empty() || fs::is_directory(dir, ec))
+        return {};
+      std::vector<fs::path> missing;
+      for (fs::path p = dir; !p.empty(); p = p.parent_path()) {
+        if (fs::exists(p, ec))
+          break;
+        missing.push_back(p);
+        if (p == p.parent_path())
+          break;
+      }
+      for (auto it = missing.rbegin(); it != missing.rend(); ++it)
+        if (const int e = makeDirectory(*it, access); e != 0)
+          return std::unexpected("cannot create " + it->string() + ": " +
+                                 errnoText(e));
+      return {};
+    }
 
   }  // namespace
 
@@ -166,7 +208,7 @@ namespace telnetica::config {
   }
 
   bool writeFileAtomic(const fs::path &file, std::string_view content,
-                       std::string *error) {
+                       std::string *error, FileAccess access) {
     const auto fail = [error](std::string why) {
       if (error)
         *error = std::move(why);
@@ -178,18 +220,15 @@ namespace telnetica::config {
     const fs::path &target = *resolved;
     const fs::path  dir    = target.parent_path();
     std::error_code ec;
-    if (!dir.empty()) {
-      fs::create_directories(dir, ec);
-      if (ec)
-        return fail(ec.message());
-    }
+    if (const auto made = makeDirectories(dir, access); !made)
+      return fail(made.error());
 
     fs::path temp;
     Handle   fd   = -1;
     int      code = EEXIST;
     for (int attempt = 0; attempt < 100 && code == EEXIST; ++attempt) {
       temp = dir / ("." + target.filename().string() + "." + randomSuffix());
-      code = createExclusive(temp, fd);
+      code = createExclusive(temp, fd, access);
     }
     if (code != 0)
       return fail("cannot create a temporary file in " + dir.string() + ": " +
@@ -220,6 +259,25 @@ namespace telnetica::config {
       return fail(target.string() + ": " + ec.message());
     }
     syncDirectory(dir);
+    return true;
+  }
+
+  bool ensureFile(const fs::path &file, FileAccess access, std::string *error) {
+    const auto fail = [error](std::string why) {
+      if (error)
+        *error = std::move(why);
+      return false;
+    };
+    if (const auto made = makeDirectories(file.parent_path(), access); !made)
+      return fail(made.error());
+    Handle    fd   = -1;
+    const int code = createExclusive(file, fd, access);
+    if (code == EEXIST)
+      return true;
+    if (code != 0)
+      return fail("cannot create " + file.string() + ": " + errnoText(code));
+    if (const int e = closeFile(fd); e != 0)
+      return fail("cannot close " + file.string() + ": " + errnoText(e));
     return true;
   }
 

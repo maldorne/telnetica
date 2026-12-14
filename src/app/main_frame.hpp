@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -51,7 +52,7 @@ namespace telnetica::app {
     void     applySettings(const config::Settings &settings);
     void     choosePreset(std::string_view id);
     void     changeFontSize(int size);
-    void     switchHistory(const std::string &key);
+    void     switchHistory(const std::filesystem::path &file);
     void     storeHistory();
 
     AppContext                                &ctx_;
@@ -63,7 +64,7 @@ namespace telnetica::app {
     std::shared_ptr<SessionBridge<MainFrame>>  bridge_;
     std::shared_ptr<Session>                   session_;
     std::optional<ConnectRequest>              last_;
-    std::string                                historyKey_;
+    std::filesystem::path                      historyFile_;  // relative to historyDir()
     SessionState   state_     = SessionState::Disconnected;
     bool           reconnecting_ = false;
     std::optional<std::chrono::steady_clock::time_point> reconnectAsked_;
