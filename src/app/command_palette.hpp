@@ -20,12 +20,15 @@ namespace telnetica::app {
   struct PaletteCommand {
     wxString              title;
     wxString              shortcut;  // shown dimmed; may be empty
+    wxString              spokenShortcut;  // the shortcut in words, for speech
     std::function<void()> run;
   };
 
   // The command palette: a floating panel over its parent with a search
   // field and the matching commands. Enter runs the selected one; Esc or a
-  // click elsewhere closes it. It destroys itself when it closes.
+  // click elsewhere closes it. It destroys itself when it closes. Focus stays
+  // in the field, so the selected command and its shortcut are announced as
+  // the selection moves.
   class CommandPalette : public wxFrame {
   public:
     CommandPalette(wxWindow *parent, std::vector<PaletteCommand> commands);
@@ -37,7 +40,10 @@ namespace telnetica::app {
     // The preset's colours, kept readable on its background.
     void applyTheme(const Theme &theme);
 
-    std::function<void()> onClosed;
+    // Called once on closing. `restoreFocus` is false when the panel closed
+    // because another window became active: the focus is already where the
+    // user put it.
+    std::function<void(bool restoreFocus)> onClosed;
 
   private:
     void filter();
@@ -45,7 +51,8 @@ namespace telnetica::app {
     void select(int row);
     void showShortcuts();
     void run();
-    void dismiss();
+    void dismiss(bool restoreFocus);
+    wxString spokenRow(int row) const;
 
     std::vector<PaletteCommand> commands_;
     std::vector<std::string>    titles_;

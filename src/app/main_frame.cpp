@@ -11,6 +11,7 @@
 #include <wx/textctrl.h>
 #include <wx/textentry.h>
 #include <wx/toplevel.h>
+#include <wx/weakref.h>
 
 #include "app/connect_panel.hpp"
 #include "app/input_line.hpp"
@@ -73,6 +74,15 @@ namespace telnetica::app {
       return wxString::FromUTF8(shift ? "⇧⌘" : "⌘") + wxString(key);
 #else
       return (shift ? "Ctrl+Shift+" : "Ctrl+") + wxString(key);
+#endif
+    }
+
+    // The same shortcut in words, for speech.
+    wxString spokenShortcut(char key, bool shift) {
+#ifdef __WXOSX__
+      return wxString::Format(shift ? tr("Command Shift %c") : tr("Command %c"), key);
+#else
+      return wxString::Format(shift ? tr("Control Shift %c") : tr("Control %c"), key);
 #endif
     }
 
@@ -650,22 +660,22 @@ namespace telnetica::app {
   std::vector<PaletteCommand> MainFrame::paletteCommands() {
     std::vector<PaletteCommand> commands;
     for (const auto &mud : ctx_.muds.muds())
-      commands.push_back({wxString::Format(tr("Connect to %s"), fromUtf8(mud.name)), {},
+      commands.push_back({wxString::Format(tr("Connect to %s"), fromUtf8(mud.name)), {}, {},
                           [this, id = mud.id] { connectToSaved(id); }});
-    commands.push_back({tr("New Connection"), shortcutLabel('N', false), [this] { showForm(); }});
+    commands.push_back({tr("New Connection"), shortcutLabel('N', false), spokenShortcut('N', false), [this] { showForm(); }});
     if (state_ != SessionState::Disconnected)
-      commands.push_back({tr("Disconnect"), shortcutLabel('D', true), [this] { disconnect(); }});
+      commands.push_back({tr("Disconnect"), shortcutLabel('D', true), spokenShortcut('D', true), [this] { disconnect(); }});
     if (last_)
-      commands.push_back({tr("Reconnect"), shortcutLabel('R', false), [this] { reconnect(); }});
+      commands.push_back({tr("Reconnect"), shortcutLabel('R', false), spokenShortcut('R', false), [this] { reconnect(); }});
     // The theme on screen is left out; with no preset chosen yet, that is the
     // default one.
     const auto *chosen = config::findPreset(ctx_.settings.get().preset);
     const auto  active = chosen ? chosen->id : config::defaultPreset(theme_.dark).id;
     for (const auto &p : config::themePresets())
       if (p.id != active)
-        commands.push_back({wxString::Format(tr("Theme: %s"), presetDisplayName(p.id)), {},
+        commands.push_back({wxString::Format(tr("Theme: %s"), presetDisplayName(p.id)), {}, {},
                             [this, id = std::string(p.id)] { choosePreset(id); }});
-    commands.push_back({tr("Settings"), shortcutLabel(',', false), [this] { openSettings(); }});
+    commands.push_back({tr("Settings"), shortcutLabel(',', false), spokenShortcut(',', false), [this] { openSettings(); }});
     return commands;
   }
 
@@ -674,15 +684,21 @@ namespace telnetica::app {
       palette_->Raise();
       return;
     }
-    wxWindow *focused  = wxWindow::FindFocus();
+    // Weak: the focused control may be destroyed while the panel is open.
+    const wxWeakRef<wxWindow> focused(wxWindow::FindFocus());
     palette_           = new CommandPalette(this, paletteCommands());
-    palette_->onClosed = [this, focused] {
+    palette_->onClosed = [this, focused](bool restoreFocus) {
       palette_ = nullptr;
+      // Closed by a click elsewhere: the focus stays where the user put it.
+      if (!restoreFocus)
+        return;
       // Back to where the user was: the input line, or the form.
+      wxWindow *previous = focused.get();
       if (output_->IsShown())
         input_->focus();
-      else if (focused && focused->IsShownOnScreen())
-        focused->SetFocus();
+      else if (previous && wxGetTopLevelParent(previous) == this &&
+               previous->IsShownOnScreen())
+        previous->SetFocus();
       else
         form_->focus();
     };

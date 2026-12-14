@@ -88,17 +88,17 @@ namespace telnetica::app {
     list_->Bind(wxEVT_DATAVIEW_SELECTION_CHANGED, [this](wxDataViewEvent &) { showShortcuts(); });
     Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent &e) {
       if (e.GetKeyCode() == WXK_ESCAPE) {
-        dismiss();
+        dismiss(true);
         return;
       }
       e.Skip();
     });
     Bind(wxEVT_ACTIVATE, [this](wxActivateEvent &e) {
       if (!e.GetActive())
-        CallAfter([this] { dismiss(); });
+        CallAfter([this] { dismiss(false); });
       e.Skip();
     });
-    Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &) { dismiss(); });
+    Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &) { dismiss(true); });
 
     filter();
   }
@@ -151,7 +151,8 @@ namespace telnetica::app {
       announce(field_, none ? tr("No matches")
                             : wxString::Format(trn("%u command", "%u commands",
                                                    static_cast<unsigned>(shown_.size())),
-                                               static_cast<unsigned>(shown_.size())));
+                                               static_cast<unsigned>(shown_.size())) +
+                                  ". " + spokenRow(0));
     }
   }
 
@@ -159,7 +160,15 @@ namespace telnetica::app {
     if (shown_.empty())
       return;
     const int last = static_cast<int>(shown_.size()) - 1;
-    select(std::clamp(list_->GetSelectedRow() + delta, 0, last));
+    const int row  = std::clamp(list_->GetSelectedRow() + delta, 0, last);
+    select(row);
+    announce(field_, spokenRow(row));
+  }
+
+  // "Disconnect, Command Shift D": what the row says, read aloud.
+  wxString CommandPalette::spokenRow(int row) const {
+    const PaletteCommand &c = commands_[shown_[static_cast<std::size_t>(row)]];
+    return c.spokenShortcut.empty() ? c.title : c.title + ", " + c.spokenShortcut;
   }
 
   void CommandPalette::select(int row) {
@@ -186,18 +195,18 @@ namespace telnetica::app {
     if (row == wxNOT_FOUND || row >= static_cast<int>(shown_.size()))
       return;
     auto command = commands_[shown_[static_cast<std::size_t>(row)]].run;
-    dismiss();
+    dismiss(true);
     if (command)
       command();
   }
 
-  void CommandPalette::dismiss() {
+  void CommandPalette::dismiss(bool restoreFocus) {
     if (closing_)
       return;
     closing_ = true;
     Hide();
     if (onClosed)
-      onClosed();
+      onClosed(restoreFocus);
     Destroy();
   }
 

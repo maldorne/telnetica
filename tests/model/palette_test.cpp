@@ -40,3 +40,47 @@ TEST_CASE("a later word start counts even when an earlier match does not") {
 TEST_CASE("no match gives nothing") {
   CHECK(filterPalette(titles, "xyz").empty());
 }
+
+TEST_CASE("Unicode punctuation and spaces separate words") {
+  const std::vector<std::string> t = {
+      "Xbar",                // inside a word
+      "Foo—Bar",        // em dash
+      "Foo–Bar",        // en dash
+      "Foo…Bar",        // ellipsis
+      "Foo Bar",        // no-break space
+      "Foo、Bar",        // ideographic comma
+      "Foo　Bar",        // ideographic space
+      "Foo Bar",        // narrow no-break space
+      "Fooжbar",             // Cyrillic letter: inside a word
+  };
+  CHECK(filterPalette(t, "bar") == Idx{1, 2, 3, 4, 5, 6, 7, 0, 8});
+}
+
+TEST_CASE("ASCII and Latin-1 separators separate words") {
+  const std::vector<std::string> t = {"xbaz", "foo-baz", "foo/baz", "foo·baz",
+                                      "foo.baz", "fooébaz"};
+  CHECK(filterPalette(t, "baz") == Idx{1, 2, 3, 4, 0, 5});
+}
+
+TEST_CASE("extra and internal white space in a query") {
+  CHECK(filterPalette(titles, "connect to") == Idx{0, 7});
+  CHECK(filterPalette(titles, "  connect   to  ") == Idx{0, 7});
+  CHECK(filterPalette(titles, "\tconnect\tto\n") == Idx{0, 7});
+  CHECK(filterPalette(titles, "connect to") == Idx{0, 7});
+  CHECK(filterPalette(titles, "theme:  night") == Idx{4});
+  CHECK(filterPalette(titles, "connectto").empty());
+}
+
+TEST_CASE("white space in a title matches a plain space") {
+  const std::vector<std::string> t = {"Foo  Bar", "Foo  Bar", "FooBar"};
+  CHECK(filterPalette(t, "foo bar") == Idx{0, 1});
+}
+
+TEST_CASE("a very long query matches nothing") {
+  const std::string longQuery(200000, 'a');
+  CHECK(filterPalette(titles, longQuery).empty());
+  std::string repeated;
+  for (int i = 0; i < 20000; ++i)
+    repeated += "connect to ";
+  CHECK(filterPalette(titles, repeated).empty());
+}
