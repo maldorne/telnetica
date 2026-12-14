@@ -1,5 +1,6 @@
 #include "app/platform.hpp"
 
+#include <wx/bmpbndl.h>
 #include <wx/filename.h>
 #include <wx/textentry.h>
 #include <wx/utils.h>
@@ -20,6 +21,10 @@ namespace telnetica::app {
 
   void revealInFileManager(const wxString &path) {
     wxLaunchDefaultApplication(wxFileName(path).GetPath());
+  }
+
+  wxBitmapBundle systemSymbol(const char *) {
+    return wxBitmapBundle();
   }
 
   namespace {

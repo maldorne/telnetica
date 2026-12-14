@@ -14,6 +14,7 @@
 #include "app/input_line.hpp"
 #include "app/output_view.hpp"
 #include "app/platform.hpp"
+#include "app/settings_window.hpp"
 #include "app/text.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/model/font_size.hpp"
@@ -87,6 +88,8 @@ namespace telnetica::app {
 
   }  // namespace
 
+  MainFrame::~MainFrame() = default;
+
   MainFrame::MainFrame(AppContext &context)
       : wxFrame(nullptr, wxID_ANY, "Telnetica", wxDefaultPosition,
                 wxSize(920, 640)),
@@ -154,6 +157,8 @@ namespace telnetica::app {
     edit->Append(IdPaste, tr("Paste\tCtrl+V"));
     edit->AppendSeparator();
     edit->Append(IdSelectAll, tr("Select All\tCtrl+A"));
+    edit->AppendSeparator();
+    edit->Append(wxID_PREFERENCES, tr("Settings…\tCtrl+,"));  // macOS moves it to the application menu
 
     auto *themes = new wxMenu;
     const auto presets = config::themePresets();
@@ -200,6 +205,7 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, IdCut);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { selectAll(); }, IdSelectAll);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { about(); }, wxID_ABOUT);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { openSettings(); }, wxID_PREFERENCES);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) {
       revealInFileManager(wxString::FromUTF8(ctx_.paths.logFile().string()));
     }, IdShowDebugLog);
@@ -486,8 +492,17 @@ namespace telnetica::app {
       output_->appendSystem(tr("Could not save the command history."));
   }
 
+  void MainFrame::openSettings() {
+    if (!settingsWindow_)
+      settingsWindow_ = std::make_unique<SettingsWindow>(ctx_.settings);
+    settingsWindow_->show(this);
+  }
+
   void MainFrame::onClose(wxCloseEvent &event) {
     ctx_.settings.unsubscribe(settingsToken_);
+    if (settingsWindow_)
+      settingsWindow_->dismiss();
+    settingsWindow_.reset();
     storeHistory();
     if (session_) {
       session_->disconnect();

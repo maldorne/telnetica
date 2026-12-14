@@ -20,12 +20,14 @@ namespace telnetica::app {
 
   class InputLine;
   class OutputView;
+  class SettingsWindow;
 
   // The one window: the connection form or the output, and the input line.
   // No toolbar, no status bar; state shows in the title and as system lines.
   class MainFrame : public wxFrame {
   public:
     explicit MainFrame(AppContext &context);
+    ~MainFrame() override;
 
     // Session events, on the UI thread (see SessionBridge).
     void onLines(std::vector<StyledLine> lines);
@@ -54,6 +56,7 @@ namespace telnetica::app {
     void     changeFontSize(int size);
     void     switchHistory(const std::filesystem::path &file);
     void     storeHistory();
+    void     openSettings();
 
     AppContext                                &ctx_;
     Theme                                      theme_;
@@ -72,6 +75,7 @@ namespace telnetica::app {
     OutputView    *output_    = nullptr;
     wxWindow      *separator_ = nullptr;
     InputLine     *input_     = nullptr;
+    std::unique_ptr<SettingsWindow> settingsWindow_;
   };
 
 }  // namespace telnetica::app

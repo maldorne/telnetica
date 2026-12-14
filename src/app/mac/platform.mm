@@ -1,5 +1,7 @@
 #include "app/platform.hpp"
 
+#include <wx/bitmap.h>
+#include <wx/bmpbndl.h>
 #include <wx/string.h>
 #include <wx/toplevel.h>
 #include <wx/window.h>
@@ -83,6 +85,14 @@ namespace telnetica::app {
       return;
     }
     [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ url ]];
+  }
+
+  wxBitmapBundle systemSymbol(const char *name) {
+    NSImage *image = [NSImage imageWithSystemSymbolName:[NSString stringWithUTF8String:name]
+                               accessibilityDescription:nil];
+    if (!image)
+      return wxBitmapBundle();
+    return wxBitmapBundle(wxBitmap(image));
   }
 
 }  // namespace telnetica::app

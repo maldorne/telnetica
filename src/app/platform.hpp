@@ -1,5 +1,6 @@
 #pragma once
 
+class wxBitmapBundle;
 class wxString;
 class wxTopLevelWindow;
 class wxWindow;
@@ -38,5 +39,8 @@ namespace telnetica::app {
   // Shows the file selected in Finder (macOS) or opens its folder elsewhere;
   // when the file does not exist, opens the folder it would be in.
   void revealInFileManager(const wxString &path);
+
+  // A system symbol (SF Symbols on macOS) as an icon; empty elsewhere.
+  wxBitmapBundle systemSymbol(const char *name);
 
 }  // namespace telnetica::app
