@@ -1,13 +1,17 @@
 #pragma once
 
 #include <array>
+#include <string_view>
 
 #include <wx/colour.h>
+#include <wx/string.h>
 
+#include "core/config/theme_presets.hpp"
 #include "core/text/style.hpp"
 
 namespace telnetica::app {
 
+  // A preset in wx colours, plus the colours derived from it.
   struct Theme {
     wxColour                 background;
     wxColour                 foreground;
@@ -17,15 +21,28 @@ namespace telnetica::app {
     wxColour                 separator;  // hairline above the input
     wxColour                 noticeBackground;
     wxColour                 noticeForeground;
+    wxColour                 accent;
+    wxColour                 muted;
+    wxColour                 cursor;
     std::array<wxColour, 16> ansi;
-    bool                     boldIsBright = true;
+    config::BoldRendering    bold = config::BoldRendering::Both;
+    bool                     dark = true;
+
+    bool boldIsBright() const {
+      return bold != config::BoldRendering::Weight;
+    }
+    bool boldIsHeavy() const {
+      return bold != config::BoldRendering::BrightColour;
+    }
 
     // The colour to draw for an ANSI colour: the theme's own for defaults
     // and the 16 base colours, the standard xterm values for 16..255.
     wxColour resolve(const Color &color, bool foreground, bool bold) const;
   };
 
-  // Warm dark background for long reading sessions.
-  Theme nightTheme();
+  Theme themeFrom(const config::ThemePreset &preset);
+
+  // The preset's name in the interface language.
+  wxString presetDisplayName(std::string_view id);
 
 }  // namespace telnetica::app

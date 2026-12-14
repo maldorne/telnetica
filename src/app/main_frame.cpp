@@ -5,6 +5,7 @@
 #include <wx/aboutdlg.h>
 #include <wx/menu.h>
 #include <wx/event.h>
+#include <wx/settings.h>
 #include <wx/sizer.h>
 #include <wx/textctrl.h>
 
@@ -65,7 +66,9 @@ namespace telnetica::app {
   MainFrame::MainFrame(Engine &engine)
       : wxFrame(nullptr, wxID_ANY, "Telnetica", wxDefaultPosition,
                 wxSize(920, 640)),
-        engine_(engine), theme_(nightTheme()) {
+        engine_(engine),
+        theme_(themeFrom(config::defaultPreset(
+            wxSystemSettings::GetAppearance().IsDark()))) {
     SetMinClientSize(wxSize(480, 320));
     bridge_ = std::make_shared<SessionBridge<MainFrame>>(this, alive_);
 

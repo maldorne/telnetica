@@ -452,7 +452,7 @@ namespace telnetica::app {
     wxFont &f = fonts_[static_cast<std::size_t>(key)];
     if (!f.IsOk()) {
       f = font_;
-      if (key & 1)
+      if ((key & 1) && theme_.boldIsHeavy())
         f.MakeBold();
       if (key & 2)
         f.MakeItalic();

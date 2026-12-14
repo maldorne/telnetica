@@ -1,5 +1,7 @@
 #include "app/theme.hpp"
 
+#include "app/text.hpp"
+
 namespace telnetica::app {
 
   wxColour Theme::resolve(const Color &c, bool fg, bool bold) const {
@@ -11,7 +13,7 @@ namespace telnetica::app {
     case Color::Kind::Palette: {
       int i = c.index;
       if (i < 16) {
-        if (fg && bold && boldIsBright && i < 8)
+        if (fg && bold && boldIsBright() && i < 8)
           i += 8;
         return ansi[static_cast<std::size_t>(i)];
       }
@@ -27,27 +29,48 @@ namespace telnetica::app {
     return foreground;
   }
 
-  Theme nightTheme() {
+  namespace {
+    wxColour wx(config::Rgb c) {
+      return wxColour(c.r, c.g, c.b);
+    }
+  }  // namespace
+
+  Theme themeFrom(const config::ThemePreset &p) {
     Theme t;
-    t.background       = wxColour(0x1B, 0x19, 0x17);
-    t.foreground       = wxColour(0xD9, 0xD3, 0xC7);
-    t.echo             = wxColour(0x8E, 0x87, 0x7B);
-    t.system           = wxColour(0xA3, 0x9A, 0x8B);
-    t.selection        = wxColour(0x3B, 0x37, 0x31);
-    t.separator        = wxColour(0x2E, 0x2B, 0x27);
-    t.noticeBackground = wxColour(0x34, 0x31, 0x2C);
-    t.noticeForeground = wxColour(0xD9, 0xD3, 0xC7);
-    t.ansi = {
-        wxColour(0x2B, 0x28, 0x25), wxColour(0xE0, 0x6C, 0x67),
-        wxColour(0x9B, 0xC0, 0x7A), wxColour(0xDD, 0xB4, 0x6B),
-        wxColour(0x7E, 0xA2, 0xD8), wxColour(0xC5, 0x8F, 0xC8),
-        wxColour(0x74, 0xBF, 0xBA), wxColour(0xCE, 0xC7, 0xBA),
-        wxColour(0x6E, 0x67, 0x5D), wxColour(0xF0, 0x8F, 0x88),
-        wxColour(0xB5, 0xD7, 0x95), wxColour(0xEC, 0xCC, 0x8C),
-        wxColour(0xA0, 0xBD, 0xEA), wxColour(0xDA, 0xAB, 0xDB),
-        wxColour(0x96, 0xD5, 0xD0), wxColour(0xF2, 0xED, 0xE3),
-    };
+    t.background       = wx(p.background);
+    t.foreground       = wx(p.foreground);
+    t.echo             = wx(p.muted);
+    t.system           = wx(p.muted);
+    t.muted            = wx(p.muted);
+    t.selection        = wx(p.selection);
+    t.separator        = wx(config::mix(p.background, p.foreground, config::kSeparatorMix));
+    t.noticeBackground = wx(config::mix(p.background, p.foreground, config::kNoticeMix));
+    t.noticeForeground = wx(p.foreground);
+    t.accent           = wx(p.accent);
+    t.cursor           = wx(p.cursor);
+    for (std::size_t i = 0; i < t.ansi.size(); ++i)
+      t.ansi[i] = wx(p.ansi[i]);
+    t.bold = p.bold;
+    t.dark = p.dark;
     return t;
+  }
+
+  wxString presetDisplayName(std::string_view id) {
+    if (id == "night")
+      return tr("Night");
+    if (id == "paper")
+      return tr("Paper");
+    if (id == "sepia")
+      return tr("Sepia");
+    if (id == "newsprint")
+      return tr("Newsprint");
+    if (id == "classic-vga")
+      return tr("Classic VGA");
+    if (id == "high-contrast")
+      return tr("High Contrast");
+    if (id == "phosphor")
+      return tr("Phosphor");
+    return fromUtf8(id);
   }
 
 }  // namespace telnetica::app
