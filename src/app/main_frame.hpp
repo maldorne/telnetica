@@ -65,6 +65,8 @@ namespace telnetica::app {
     void     connectToSaved(const std::string &mudId);
     void     rebuildConnectTo();
     void     showStatusMenu(wxPoint where);
+    void     fitTitleBand();
+    bool     confirmDroppingLive();
 
     AppContext                                &ctx_;
     Theme                                      theme_;

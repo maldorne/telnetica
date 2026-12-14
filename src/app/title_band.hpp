@@ -29,8 +29,12 @@ namespace telnetica::app {
     void setTheme(const Theme &theme);
     // Nothing is drawn before the first connection.
     void setStatus(std::optional<TitleStatus> status);
-    // Matches the system title bar's height (0 in full screen).
-    void fitTitleBar();
+    // Matches the system title bar's height (0 in full screen). True when
+    // the height changed and the parent needs a new layout.
+    bool fitTitleBar();
+    int  height() const {
+      return height_;
+    }
 
     std::function<void(wxPoint where)> onStatusClicked;
 
@@ -50,6 +54,7 @@ namespace telnetica::app {
     Theme                      theme_;
     std::optional<TitleStatus> status_;
     wxRect                     hit_;  // where the status was drawn
+    int                        height_ = -1;
   };
 
   // ● connected, ◌ connecting, ○ disconnected: the state is never shown by

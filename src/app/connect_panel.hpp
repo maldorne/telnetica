@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include <wx/colour.h>
 #include <wx/panel.h>
 
 #include "core/config/mud.hpp"
@@ -62,6 +63,7 @@ namespace telnetica::app {
     void               select(int row);
     void               fill(const config::Mud &mud);
     void               updateButtons();
+    wxString           whereText(const config::Mud &mud) const;
     void               submit();
     void               save();
     void               saveAsNew();
@@ -91,6 +93,7 @@ namespace telnetica::app {
     wxButton                *connect_;
     wxButton                *save_;
     wxButton                *saveAsNew_;
+    wxColour                 dim_;  // the host:port column
   };
 
 }  // namespace telnetica::app

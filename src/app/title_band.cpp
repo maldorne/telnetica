@@ -28,7 +28,6 @@ namespace telnetica::app {
         frame_(frame), theme_(theme) {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
     SetFont(wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT));
-    makeAccessibleText(this, tr("Connection status"));
     Bind(wxEVT_PAINT, &TitleBand::onPaint, this);
     Bind(wxEVT_LEFT_DOWN, &TitleBand::onLeftDown, this);
     Bind(wxEVT_LEFT_DCLICK, &TitleBand::onDoubleClick, this);
@@ -41,7 +40,10 @@ namespace telnetica::app {
 
   void TitleBand::setStatus(std::optional<TitleStatus> status) {
     status_ = std::move(status);
-    if (status_)
+    // Before the first connection the band is empty, and screen readers skip
+    // it.
+    if (status_) {
+      makeAccessibleText(this, tr("Connection status"));
       setAccessibleText(this, status_->name + ", " + [&] {
         switch (status_->state) {
         case SessionState::Connected:    return tr("connected");
@@ -50,16 +52,21 @@ namespace telnetica::app {
         }
         return wxString();
       }() + (status_->encoding.empty() ? wxString() : ", " + status_->encoding));
-    else
+    } else {
       setAccessibleText(this, wxString());
+      hideFromAccessibility(this);
+    }
     Refresh();
   }
 
-  void TitleBand::fitTitleBar() {
+  bool TitleBand::fitTitleBar() {
     const int height = titleBarHeight(frame_);
+    if (height == height_)
+      return false;
+    height_ = height;
     SetMinSize(wxSize(-1, height));
     Show(height > 0);
-    frame_->Layout();
+    return true;
   }
 
   void TitleBand::onPaint(wxPaintEvent &) {

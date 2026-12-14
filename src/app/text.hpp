@@ -38,15 +38,25 @@ namespace telnetica::app {
                     m(fg.Blue(), bg.Blue()));
   }
 
-  // Markup for a list cell in the secondary colour (the column's renderer
-  // must have markup enabled).
-  inline wxString dimMarkup(const wxString &text) {
+  // Text shown as a menu item: '&' marks a mnemonic and a tab starts the
+  // accelerator, so a name that contains them is shown as typed only once
+  // they are escaped.
+  inline wxString menuLabel(const wxString &text) {
+    wxString label = text;
+    label.Replace("&", "&&");
+    label.Replace("\t", " ");
+    return label;
+  }
+
+  // Markup for a list cell in `colour` (the column's renderer must have
+  // markup enabled).
+  inline wxString dimMarkup(const wxString &text, const wxColour &colour) {
     wxString escaped = text;
     escaped.Replace("&", "&amp;");
     escaped.Replace("<", "&lt;");
     escaped.Replace(">", "&gt;");
     return "<span foreground=\"" +
-           secondaryText().GetAsString(wxC2S_HTML_SYNTAX) + "\">" + escaped +
+           colour.GetAsString(wxC2S_HTML_SYNTAX) + "\">" + escaped +
            "</span>";
   }
 

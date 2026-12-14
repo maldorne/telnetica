@@ -43,8 +43,11 @@ namespace telnetica::app {
   }  // namespace
 
   wxColour Theme::selectedText(const wxColour &text) const {
-    return wx(config::readableOn(rgbOf(text), rgbOf(selection), rgbOf(foreground),
-                                 minContrast));
+    return readableOn(text, selection);
+  }
+
+  wxColour Theme::readableOn(const wxColour &text, const wxColour &on) const {
+    return wx(config::readableOn(rgbOf(text), rgbOf(on), rgbOf(foreground), minContrast));
   }
 
   Theme themeFrom(const config::ThemePreset &p) {

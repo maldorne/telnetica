@@ -45,6 +45,10 @@ namespace telnetica::app {
     // The colour to draw text in over the selection: its own while it
     // keeps the required contrast there, otherwise the foreground.
     wxColour selectedText(const wxColour &text) const;
+
+    // `text` while it keeps the required contrast on `background`,
+    // otherwise the foreground.
+    wxColour readableOn(const wxColour &text, const wxColour &background) const;
   };
 
   Theme themeFrom(const config::ThemePreset &preset);

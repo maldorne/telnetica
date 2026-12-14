@@ -32,6 +32,11 @@ namespace telnetica::app {
     view.accessibilityLabel = ns(label);
   }
 
+  void hideFromAccessibility(wxWindow *window) {
+    NSView *view = window->GetHandle();
+    view.accessibilityElement = NO;
+  }
+
   void setAccessibleText(wxWindow *window, const wxString &text) {
     NSView *view = window->GetHandle();
     view.accessibilityValue = ns(text);
@@ -106,6 +111,8 @@ namespace telnetica::app {
   void titleBarDoubleClicked(wxTopLevelWindow *window) {
     NSWindow *w      = window->GetWXWindow();
     NSString *action = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleActionOnDoubleClick"];
+    // "Fill" (and no setting at all) zooms: AppKit offers no public call for
+    // the fill action.
     if ([action isEqualToString:@"Minimize"])
       [w performMiniaturize:nil];
     else if (![action isEqualToString:@"None"])

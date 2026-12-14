@@ -12,6 +12,10 @@ namespace telnetica::app {
   // Exposes a custom-drawn window to screen readers as read-only text.
   void makeAccessibleText(wxWindow *window, const wxString &label);
 
+  // Takes a window made accessible text out of the accessibility tree again
+  // (until makeAccessibleText is called once more).
+  void hideFromAccessibility(wxWindow *window);
+
   // Replaces the text a screen reader reads for the window.
   void setAccessibleText(wxWindow *window, const wxString &text);
 

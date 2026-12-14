@@ -11,6 +11,7 @@
 namespace telnetica::app {
 
   void makeAccessibleText(wxWindow *, const wxString &) {}
+  void hideFromAccessibility(wxWindow *) {}
   void setAccessibleText(wxWindow *, const wxString &) {}
   void announce(wxWindow *, const wxString &) {}
   bool screenReaderActive() {

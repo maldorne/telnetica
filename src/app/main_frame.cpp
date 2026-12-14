@@ -69,6 +69,9 @@ namespace telnetica::app {
     // A second Reconnect within this time confirms dropping a live session.
     constexpr auto reconnectConfirmWindow = std::chrono::seconds(3);
 
+    // The smallest usable area below the title band.
+    const wxSize kMinClientSize(480, 320);
+
     wxTextCtrl *focusedText() {
       return dynamic_cast<wxTextCtrl *>(wxWindow::FindFocus());
     }
@@ -119,7 +122,7 @@ namespace telnetica::app {
         }())),
         font_(makeGameFont(context.settings.get().fontFamily,
                            context.settings.get().fontSize)) {
-    SetMinClientSize(wxSize(480, 320));
+    SetMinClientSize(kMinClientSize);
     bridge_ = std::make_shared<SessionBridge<MainFrame>>(this, alive_);
 
     useUnifiedTitleBar(this);
@@ -137,10 +140,18 @@ namespace telnetica::app {
     sizer->Add(separator_, wxSizerFlags().Expand());
     sizer->Add(input_, wxSizerFlags().Expand());
     SetSizer(sizer);
-    band_->fitTitleBar();
+    fitTitleBand();
     band_->onStatusClicked = [this](wxPoint where) { showStatusMenu(where); };
+    // wx sends the full-screen event when the change starts, before the
+    // window's style says full screen; the size events that follow carry the
+    // new state, so the band is fitted on every resize too (a no-op unless
+    // the title bar's height changed).
+    Bind(wxEVT_SIZE, [this](wxSizeEvent &e) {
+      fitTitleBand();
+      e.Skip();
+    });
     Bind(wxEVT_FULLSCREEN, [this](wxFullScreenEvent &e) {
-      band_->fitTitleBar();
+      fitTitleBand();
       e.Skip();
     });
     form_->onMudsChanged = [this] { rebuildConnectTo(); };
@@ -292,8 +303,8 @@ namespace telnetica::app {
       font_  = makeGameFont(s.fontFamily, s.fontSize);
       output_->setAppearance(theme_, font_);
       input_->setAppearance(theme_, font_);
-      // The window's appearance first: the form's dimmed list column is
-      // computed from it.
+      // The window's chrome and the form's native fields follow the preset's
+      // darkness; the form's own colours come from the preset itself.
       setDarkAppearance(this, theme_.dark);
       band_->setTheme(theme_);
       form_->applyTheme(theme_);
@@ -355,10 +366,18 @@ namespace telnetica::app {
       showForm();
       return;
     }
-    const bool live = state_ != SessionState::Disconnected;
-    if (live) {
-      // Dropping a live session needs a second press, so a stray shortcut
-      // never cuts the player off.
+    if (!confirmDroppingLive())
+      return;
+    // Connecting over a live session ends it first; that is not news.
+    reconnecting_ = state_ != SessionState::Disconnected;
+    connect(*last_);
+  }
+
+  // Dropping a live session needs a second press, so a stray shortcut never
+  // cuts the player off. True when there is nothing live or this is the
+  // second press.
+  bool MainFrame::confirmDroppingLive() {
+    if (state_ != SessionState::Disconnected && last_) {
       const auto now = std::chrono::steady_clock::now();
       if (!reconnectAsked_ || now - *reconnectAsked_ > reconnectConfirmWindow) {
         reconnectAsked_ = now;
@@ -367,13 +386,11 @@ namespace telnetica::app {
                              fromUtf8(last_->options.host),
                              static_cast<unsigned>(last_->options.port)) +
             " " + reconnectAgainHint());
-        return;
+        return false;
       }
     }
     reconnectAsked_.reset();
-    // Connecting over a live session ends it first; that is not news.
-    reconnecting_ = live;
-    connect(*last_);
+    return true;
   }
 
   void MainFrame::disconnect() {
@@ -536,7 +553,7 @@ namespace telnetica::app {
     }
     const auto count = std::min<std::size_t>(muds.size(), IdConnectToLast - IdConnectToFirst + 1);
     for (std::size_t i = 0; i < count; ++i)
-      connectTo_->Append(IdConnectToFirst + static_cast<int>(i), fromUtf8(muds[i].name));
+      connectTo_->Append(IdConnectToFirst + static_cast<int>(i), menuLabel(fromUtf8(muds[i].name)));
   }
 
   void MainFrame::connectToSaved(const std::string &mudId) {
@@ -549,10 +566,28 @@ namespace telnetica::app {
     request.options.encoding = mud->encoding;
     request.mudId            = mud->id;
     request.name             = mud->name;
-    // Choosing a MUD over a live session is deliberate: no confirmation, and
-    // the old session's end is not news.
-    reconnecting_ = state_ != SessionState::Disconnected;
+    const bool live = state_ != SessionState::Disconnected;
+    if (live && last_ && last_->mudId == mud->id) {
+      // The MUD that is live: that is a reconnect, and it asks twice like one.
+      if (!confirmDroppingLive())
+        return;
+    } else {
+      // Choosing another MUD over a live session is deliberate, from a menu
+      // with no shortcut: no confirmation.
+      reconnectAsked_.reset();
+    }
+    // The old session's end is not news.
+    reconnecting_ = live;
     connect(request);
+  }
+
+  // The band matches the system title bar; the usable area below it keeps
+  // its minimum size.
+  void MainFrame::fitTitleBand() {
+    if (!band_->fitTitleBar())
+      return;
+    SetMinClientSize(kMinClientSize + wxSize(0, band_->height()));
+    Layout();
   }
 
   void MainFrame::showStatusMenu(wxPoint where) {
@@ -564,7 +599,7 @@ namespace telnetica::app {
     auto *saved = new wxMenu;
     const auto &muds = ctx_.muds.muds();
     for (std::size_t i = 0; i < muds.size() && IdConnectToFirst + static_cast<int>(i) <= IdConnectToLast; ++i)
-      saved->Append(IdConnectToFirst + static_cast<int>(i), fromUtf8(muds[i].name));
+      saved->Append(IdConnectToFirst + static_cast<int>(i), menuLabel(fromUtf8(muds[i].name)));
     if (muds.empty())
       saved->Append(wxID_ANY, tr("No saved MUDs"))->Enable(false);
     menu.AppendSubMenu(saved, tr("Connect To"));

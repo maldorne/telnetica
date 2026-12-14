@@ -58,6 +58,7 @@ namespace telnetica::app {
                                              FromDIP(220), wxALIGN_LEFT),
                         "string");
     list_->SetRowHeight(FromDIP(24));
+    dim_ = secondaryText();  // until a preset is applied
     setAccessibleLabel(list_, tr("Saved MUDs"));
 
     // Each label precedes its control, so tab and screen-reader order match.
@@ -171,8 +172,7 @@ namespace telnetica::app {
     for (const auto &mud : muds_.muds()) {
       wxVector<wxVariant> row;
       row.push_back(wxVariant(fromUtf8(mud.name)));
-      row.push_back(wxVariant(dimMarkup(wxString::Format(
-          "%s:%u", fromUtf8(mud.host), static_cast<unsigned>(mud.port)))));
+      row.push_back(wxVariant(whereText(mud)));
       list_->AppendItem(row);
       rowIds_.push_back(mud.id);
     }
@@ -204,6 +204,12 @@ namespace telnetica::app {
       encoding_->SetSelection(encodingIndex(settings.defaultEncoding));
     }
     updateButtons();
+  }
+
+  wxString ConnectPanel::whereText(const config::Mud &mud) const {
+    return dimMarkup(wxString::Format("%s:%u", fromUtf8(mud.host),
+                                      static_cast<unsigned>(mud.port)),
+                     dim_);
   }
 
   const config::Mud *ConnectPanel::selected() const {
@@ -359,7 +365,9 @@ namespace telnetica::app {
   }
 
   // The form sits on the preset's background like the output; its native
-  // fields follow the window's appearance, which follows the preset.
+  // fields follow the window's appearance, which follows the preset. Only
+  // colours change: the selection, whatever was typed, the errors shown and
+  // the focus stay as they are.
   void ConnectPanel::applyTheme(const Theme &theme) {
     SetBackgroundColour(theme.background);
     heading_->SetForegroundColour(theme.foreground);
@@ -368,15 +376,14 @@ namespace telnetica::app {
     for (wxStaticText *text : {nameError_, error_})
       text->SetForegroundColour(theme.foreground);
     notice_->SetForegroundColour(theme.muted);
-    // The dimmed column is computed from the current appearance, so the list
-    // is rebuilt; whatever was typed in the fields is kept.
-    const FormFields typed = fields();
-    reload();
-    name_->ChangeValue(fromUtf8(typed.name));
-    host_->ChangeValue(fromUtf8(typed.host));
-    port_->ChangeValue(fromUtf8(typed.port));
-    encoding_->SetSelection(encodingIndex(typed.encoding));
-    updateButtons();
+    // The list is drawn on the preset's background, and its dimmed column
+    // keeps the preset's contrast there.
+    list_->SetBackgroundColour(theme.background);
+    dim_ = theme.readableOn(theme.muted, theme.background);
+    for (std::size_t row = 0; row < rowIds_.size(); ++row)
+      if (const auto *mud = muds_.find(rowIds_[row]))
+        list_->SetValue(wxVariant(whereText(*mud)), static_cast<unsigned>(row), 1);
+    list_->Refresh();
     Refresh();
   }
 
