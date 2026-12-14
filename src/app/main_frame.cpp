@@ -17,6 +17,7 @@
 #include "app/text.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/model/font_size.hpp"
+#include "core/session/history_file.hpp"
 
 namespace telnetica::app {
 
@@ -273,6 +274,8 @@ namespace telnetica::app {
 
   void MainFrame::connect(const ConnectRequest &request) {
     last_ = request;
+    switchHistory(historyKey(request.mudId, request.options.host,
+                             request.options.port));
     const bool saved = ctx_.settings.update([&request](config::Settings &s) {
       s.last = config::LastConnection{request.mudId, request.options.host,
                                       request.options.port, request.options.encoding};
@@ -393,6 +396,7 @@ namespace telnetica::app {
       output_->appendSystem(tr("Connected."));
       break;
     case SessionState::Disconnected:
+      storeHistory();
       if (reconnecting_ && failure == Failure::None)
         break;
       output_->appendSystem(failureText(failure, detail) + " " +
@@ -458,8 +462,25 @@ namespace telnetica::app {
 #endif
   }
 
+  // Saves the current history and loads the one for `key`.
+  void MainFrame::switchHistory(const std::string &key) {
+    if (key == historyKey_)
+      return;
+    storeHistory();
+    historyKey_ = key;
+    input_->history().replace(
+        loadHistory(ctx_.paths.historyDir() / (key + ".txt")));
+  }
+
+  void MainFrame::storeHistory() {
+    if (!historyKey_.empty())
+      saveHistory(ctx_.paths.historyDir() / (historyKey_ + ".txt"),
+                  input_->history());
+  }
+
   void MainFrame::onClose(wxCloseEvent &event) {
     ctx_.settings.unsubscribe(settingsToken_);
+    storeHistory();
     if (session_) {
       session_->disconnect();
       session_.reset();

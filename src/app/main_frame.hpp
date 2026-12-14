@@ -51,6 +51,8 @@ namespace telnetica::app {
     void     applySettings(const config::Settings &settings);
     void     choosePreset(std::string_view id);
     void     changeFontSize(int size);
+    void     switchHistory(const std::string &key);
+    void     storeHistory();
 
     AppContext                                &ctx_;
     Theme                                      theme_;
@@ -61,6 +63,7 @@ namespace telnetica::app {
     std::shared_ptr<SessionBridge<MainFrame>>  bridge_;
     std::shared_ptr<Session>                   session_;
     std::optional<ConnectRequest>              last_;
+    std::string                                historyKey_;
     SessionState   state_     = SessionState::Disconnected;
     bool           reconnecting_ = false;
     std::optional<std::chrono::steady_clock::time_point> reconnectAsked_;
