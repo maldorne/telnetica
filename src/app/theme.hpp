@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <string>
 #include <string_view>
 
 #include <wx/colour.h>
+#include <wx/font.h>
 #include <wx/string.h>
 
 #include "core/config/theme_presets.hpp"
@@ -49,5 +51,13 @@ namespace telnetica::app {
 
   // The preset's name in the interface language.
   wxString presetDisplayName(std::string_view id);
+
+  // The monospace font for game text: `family` when it exists and is fixed
+  // width, else the platform default (SF Mono, Cascadia Mono, DejaVu Sans
+  // Mono), else any fixed-width font. `size` in points, clamped.
+  wxFont makeGameFont(const std::string &family, int size);
+
+  // The platform default family's name, for the settings window.
+  wxString defaultGameFontFamily();
 
 }  // namespace telnetica::app

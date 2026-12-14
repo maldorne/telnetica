@@ -13,6 +13,7 @@
 
 #include "app/platform.hpp"
 #include "app/text.hpp"
+#include "core/config/settings.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/encoding/utf8.hpp"
 
@@ -20,7 +21,6 @@ namespace telnetica::app {
 
   namespace {
 
-    constexpr std::size_t   scrollbackLines  = 20000;
     constexpr std::uint64_t accessibleLines  = 200;
     constexpr std::size_t   maxPendingSpeech = 20;
     constexpr std::uint32_t endOfLine = std::numeric_limits<std::uint32_t>::max();
@@ -42,23 +42,16 @@ namespace telnetica::app {
 
   }  // namespace
 
-  OutputView::OutputView(wxWindow *parent, const Theme &theme)
+  OutputView::OutputView(wxWindow *parent, const Theme &theme,
+                         const wxFont &font, const wxString &label)
       : wxWindow(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                  wxVSCROLL | wxBORDER_NONE),
-        theme_(theme), scrollback_(scrollbackLines, 80) {
+        theme_(theme), font_(font), scrollback_(config::kDefaultScrollback, 80) {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
     SetBackgroundColour(theme_.background);
     SetFont(wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT));
 
-    font_ = wxFont(wxFontInfo(13).FaceName("SF Mono"));
-    if (!font_.IsOk() || !font_.IsFixedWidth())
-      font_ = wxFont(wxFontInfo(13).Family(wxFONTFAMILY_TELETYPE));
-    {
-      wxClientDC dc(this);
-      dc.SetFont(font_);
-      cellWidth_ = dc.GetTextExtent(wxString(100, 'M')).GetWidth() / 100.0;
-      rowHeight_ = dc.GetCharHeight() + 3;
-    }
+    measure();
 
     Bind(wxEVT_PAINT, &OutputView::onPaint, this);
     Bind(wxEVT_SIZE, &OutputView::onSize, this);
@@ -83,7 +76,41 @@ namespace telnetica::app {
     if (topLevel_)
       topLevel_->Bind(wxEVT_ACTIVATE, &OutputView::onActivate, this);
 
-    makeAccessibleText(this, tr("Game output"));
+    makeAccessibleText(this, label);
+  }
+
+  void OutputView::measure() {
+    wxClientDC dc(this);
+    dc.SetFont(font_);
+    cellWidth_ = dc.GetTextExtent(wxString(100, 'M')).GetWidth() / 100.0;
+    rowHeight_ = dc.GetCharHeight() + 3;
+  }
+
+  void OutputView::setAppearance(const Theme &theme, const wxFont &font) {
+    theme_ = theme;
+    font_  = font;
+    fonts_ = {};  // bold weight depends on the font and the theme's bold mode
+    SetBackgroundColour(theme_.background);
+    measure();
+    relayout();
+    Refresh();
+  }
+
+  void OutputView::setCapacity(std::size_t lines) {
+    scrollback_.setCapacity(lines);
+    if ((anchor_ && !scrollback_.containsSeq(anchor_->seq)) ||
+        (caret_ && !scrollback_.containsSeq(caret_->seq))) {
+      stopDrag();
+      anchor_.reset();
+      caret_.reset();
+    }
+    contentChanged(0);
+  }
+
+  void OutputView::setAnnounce(bool on) {
+    announce_ = on;
+    if (!on)
+      pendingSpeech_.clear();
   }
 
   OutputView::~OutputView() {
@@ -571,7 +598,7 @@ namespace telnetica::app {
   }
 
   void OutputView::queueSpeech(const std::vector<StyledLine> &lines) {
-    if (!screenReaderActive())
+    if (!announce_ || !screenReaderActive())
       return;
     for (const auto &line : lines)
       if (!(line.flags & StyledLine::LocalEcho) && !line.text.empty())

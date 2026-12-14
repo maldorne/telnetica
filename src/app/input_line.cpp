@@ -12,24 +12,19 @@ namespace telnetica::app {
   InputLine::InputLine(wxWindow *parent, const Theme &theme,
                        const wxFont &font)
       : wxPanel(parent) {
-    SetBackgroundColour(theme.background);
     const long style = wxTE_PROCESS_ENTER | wxBORDER_NONE;
     text_   = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition,
                              wxDefaultSize, style);
     secret_ = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition,
                              wxDefaultSize, style | wxTE_PASSWORD);
     lock_   = new wxStaticText(this, wxID_ANY, tr("Password"));
+    setAppearance(theme, font);
     text_->SetName(tr("Command"));
     secret_->SetName(tr("Password"));
     setAccessibleLabel(text_, tr("Command"));
     setAccessibleLabel(secret_, tr("Password"));
-    lock_->SetForegroundColour(theme.echo);
-    lock_->SetBackgroundColour(theme.background);
 
     for (wxTextCtrl *ctrl : {text_, secret_}) {
-      ctrl->SetFont(font);
-      ctrl->SetBackgroundColour(theme.background);
-      ctrl->SetForegroundColour(theme.foreground);
       ctrl->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent &) { submit(); });
       ctrl->Bind(wxEVT_KEY_DOWN, &InputLine::onKey, this);
     }
@@ -45,6 +40,19 @@ namespace telnetica::app {
     auto *outer = new wxBoxSizer(wxVERTICAL);
     outer->Add(row, wxSizerFlags().Expand().Border(wxALL, 8));
     SetSizer(outer);
+  }
+
+  void InputLine::setAppearance(const Theme &theme, const wxFont &font) {
+    SetBackgroundColour(theme.background);
+    lock_->SetForegroundColour(theme.muted);
+    lock_->SetBackgroundColour(theme.background);
+    for (wxTextCtrl *ctrl : {text_, secret_}) {
+      ctrl->SetFont(font);
+      ctrl->SetBackgroundColour(theme.background);
+      ctrl->SetForegroundColour(theme.foreground);
+    }
+    Layout();
+    Refresh();
   }
 
   wxTextCtrl *InputLine::activeControl() const {

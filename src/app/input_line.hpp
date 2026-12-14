@@ -23,6 +23,10 @@ namespace telnetica::app {
     void        setPasswordMode(bool on);
     void        focus();
     wxTextCtrl *activeControl() const;
+    void        setAppearance(const Theme &theme, const wxFont &font);
+    History    &history() {
+      return history_;
+    }
 
     std::function<void(const std::string &)> onSubmit;  // UTF-8
     std::function<void(int pages)>           onPage;

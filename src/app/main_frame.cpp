@@ -16,6 +16,7 @@
 #include "app/platform.hpp"
 #include "app/text.hpp"
 #include "core/encoding/encoding.hpp"
+#include "core/model/font_size.hpp"
 
 namespace telnetica::app {
 
@@ -33,6 +34,12 @@ namespace telnetica::app {
       IdCopy,
       IdPaste,
       IdSelectAll,
+      IdBigger,
+      IdSmaller,
+      IdActualSize,
+      IdScrollToEnd,
+      IdThemeFirst = wxID_HIGHEST + 100,
+      IdThemeLast  = IdThemeFirst + 31,
     };
 
     wxString reconnectHint() {
@@ -82,16 +89,20 @@ namespace telnetica::app {
       : wxFrame(nullptr, wxID_ANY, "Telnetica", wxDefaultPosition,
                 wxSize(920, 640)),
         ctx_(context),
-        theme_(themeFrom(config::defaultPreset(
-            wxSystemSettings::GetAppearance().IsDark()))) {
+        theme_(themeFrom([&context]() -> const config::ThemePreset & {
+          const auto *p = config::findPreset(context.settings.get().preset);
+          return p ? *p : config::defaultPreset(wxSystemSettings::GetAppearance().IsDark());
+        }())),
+        font_(makeGameFont(context.settings.get().fontFamily,
+                           context.settings.get().fontSize)) {
     SetMinClientSize(wxSize(480, 320));
     bridge_ = std::make_shared<SessionBridge<MainFrame>>(this, alive_);
 
     form_      = new ConnectPanel(this, ctx_.muds);
-    output_    = new OutputView(this, theme_);
+    output_    = new OutputView(this, theme_, font_, tr("Game output"));
     separator_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
     separator_->SetBackgroundColour(theme_.separator);
-    input_ = new InputLine(this, theme_, output_->font());
+    input_ = new InputLine(this, theme_, font_);
 
     auto *sizer = new wxBoxSizer(wxVERTICAL);
     sizer->Add(form_, wxSizerFlags(1).Expand());
@@ -115,6 +126,9 @@ namespace telnetica::app {
     input_->onPage   = [this](int pages) { output_->scrollByPages(pages); };
 
     buildMenus();
+    applySettings(ctx_.settings.get());
+    settingsToken_ = ctx_.settings.subscribe(
+        [this](const config::Settings &s) { applySettings(s); });
     Bind(wxEVT_CLOSE_WINDOW, &MainFrame::onClose, this);
     showForm();
     updateTitle();
@@ -139,12 +153,27 @@ namespace telnetica::app {
     edit->AppendSeparator();
     edit->Append(IdSelectAll, tr("Select All\tCtrl+A"));
 
+    auto *themes = new wxMenu;
+    const auto presets = config::themePresets();
+    for (std::size_t i = 0; i < presets.size(); ++i)
+      themes->AppendRadioItem(IdThemeFirst + static_cast<int>(i),
+                              presetDisplayName(presets[i].id));
+    auto *view = new wxMenu;
+    view->AppendSubMenu(themes, tr("Theme"));
+    view->AppendSeparator();
+    view->Append(IdBigger, tr("Bigger\tCtrl+="));
+    view->Append(IdSmaller, tr("Smaller\tCtrl+-"));
+    view->Append(IdActualSize, tr("Actual Size\tCtrl+0"));
+    view->AppendSeparator();
+    view->Append(IdScrollToEnd, tr("Scroll to End"));
+
     auto *help = new wxMenu;
     help->Append(wxID_ABOUT, tr("About Telnetica"));  // macOS moves it to the application menu
 
     auto *bar = new wxMenuBar;
     bar->Append(connection, tr("&Connection"));
     bar->Append(edit, tr("&Edit"));
+    bar->Append(view, tr("&View"));
     bar->Append(help, tr("&Help"));
     SetMenuBar(bar);
 
@@ -172,6 +201,56 @@ namespace telnetica::app {
       if (auto *text = focusedText())
         text->Paste();
     }, IdPaste);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &e) {
+      const auto i = static_cast<std::size_t>(e.GetId() - IdThemeFirst);
+      if (i < config::themePresets().size())
+        choosePreset(config::themePresets()[i].id);
+    }, IdThemeFirst, IdThemeLast);
+    Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
+      const auto i = static_cast<std::size_t>(e.GetId() - IdThemeFirst);
+      e.Check(i < config::themePresets().size() &&
+              config::themePresets()[i].id == ctx_.settings.get().preset);
+    }, IdThemeFirst, IdThemeLast);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) {
+      changeFontSize(biggerFontSize(ctx_.settings.get().fontSize));
+    }, IdBigger);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) {
+      changeFontSize(smallerFontSize(ctx_.settings.get().fontSize));
+    }, IdSmaller);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) {
+      changeFontSize(config::kDefaultFontSize);
+    }, IdActualSize);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { output_->scrollToEnd(); }, IdScrollToEnd);
+    Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
+      e.Enable(output_->IsShown());
+    }, IdScrollToEnd);
+  }
+
+  void MainFrame::applySettings(const config::Settings &s) {
+    const bool looks = !applied_ || applied_->preset != s.preset ||
+                       applied_->fontFamily != s.fontFamily ||
+                       applied_->fontSize != s.fontSize;
+    if (looks) {
+      const auto *preset = config::findPreset(s.preset);
+      theme_ = themeFrom(preset ? *preset : config::defaultPreset(theme_.dark));
+      font_  = makeGameFont(s.fontFamily, s.fontSize);
+      output_->setAppearance(theme_, font_);
+      input_->setAppearance(theme_, font_);
+      separator_->SetBackgroundColour(theme_.separator);
+      separator_->Refresh();
+      Layout();
+    }
+    output_->setCapacity(s.scrollbackLines);
+    output_->setAnnounce(s.announceLines);
+    applied_ = s;
+  }
+
+  void MainFrame::choosePreset(std::string_view id) {
+    ctx_.settings.update([id](config::Settings &s) { s.preset = std::string(id); });
+  }
+
+  void MainFrame::changeFontSize(int size) {
+    ctx_.settings.update([size](config::Settings &s) { s.fontSize = size; });
   }
 
   void MainFrame::showForm() {
@@ -203,7 +282,9 @@ namespace telnetica::app {
     showOutput();
     if (!session_)
       session_ = ctx_.engine.createSession(bridge_);
-    session_->connect(request.options);
+    ConnectOptions options = request.options;
+    options.localEcho      = ctx_.settings.get().localEcho;
+    session_->connect(options);
   }
 
   void MainFrame::reconnect() {
@@ -378,6 +459,7 @@ namespace telnetica::app {
   }
 
   void MainFrame::onClose(wxCloseEvent &event) {
+    ctx_.settings.unsubscribe(settingsToken_);
     if (session_) {
       session_->disconnect();
       session_.reset();

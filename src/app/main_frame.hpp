@@ -4,8 +4,10 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include <wx/font.h>
 #include <wx/frame.h>
 
 #include "app/session_bridge.hpp"
@@ -46,9 +48,15 @@ namespace telnetica::app {
     void     updateTitle();
     wxString failureText(Failure failure, const std::string &detail) const;
     void     onClose(wxCloseEvent &event);
+    void     applySettings(const config::Settings &settings);
+    void     choosePreset(std::string_view id);
+    void     changeFontSize(int size);
 
     AppContext                                &ctx_;
     Theme                                      theme_;
+    wxFont                                     font_;
+    std::optional<config::Settings>            applied_;
+    int                                        settingsToken_ = 0;
     std::shared_ptr<int>                       alive_ = std::make_shared<int>(0);
     std::shared_ptr<SessionBridge<MainFrame>>  bridge_;
     std::shared_ptr<Session>                   session_;

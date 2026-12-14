@@ -1,6 +1,9 @@
 #include "app/theme.hpp"
 
+#include <algorithm>
+
 #include "app/text.hpp"
+#include "core/config/settings.hpp"
 
 namespace telnetica::app {
 
@@ -81,6 +84,28 @@ namespace telnetica::app {
     if (id == "phosphor")
       return tr("Phosphor");
     return fromUtf8(id);
+  }
+
+  wxString defaultGameFontFamily() {
+#if defined(__WXOSX__)
+    return "SF Mono";
+#elif defined(__WXMSW__)
+    return "Cascadia Mono";
+#else
+    return "DejaVu Sans Mono";
+#endif
+  }
+
+  wxFont makeGameFont(const std::string &family, int size) {
+    const int points = std::clamp(size, config::kMinFontSize, config::kMaxFontSize);
+    for (const wxString &face : {fromUtf8(family), defaultGameFontFamily()}) {
+      if (face.empty())
+        continue;
+      wxFont font(wxFontInfo(points).FaceName(face));
+      if (font.IsOk() && font.IsFixedWidth())
+        return font;
+    }
+    return wxFont(wxFontInfo(points).Family(wxFONTFAMILY_TELETYPE));
   }
 
 }  // namespace telnetica::app

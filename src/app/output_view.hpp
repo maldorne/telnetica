@@ -23,7 +23,7 @@ namespace telnetica::app {
   // the input line.
   class OutputView : public wxWindow {
   public:
-    OutputView(wxWindow *parent, const Theme &theme);
+    OutputView(wxWindow *parent, const Theme &theme, const wxFont &font, const wxString &label);
     ~OutputView() override;
 
     void appendLines(std::vector<StyledLine> lines);
@@ -35,6 +35,12 @@ namespace telnetica::app {
     bool hasSelection() const;
     void copySelection() const;
     void selectAll();
+
+    // Redraws everything with another theme or font; keeps the place.
+    void setAppearance(const Theme &theme, const wxFont &font);
+    void setCapacity(std::size_t lines);
+    // Whether new lines are spoken by the screen reader.
+    void setAnnounce(bool on);
 
     const wxFont &font() const {
       return font_;
@@ -71,6 +77,7 @@ namespace telnetica::app {
 
     void                    contentChanged(std::size_t newLines);
     void                    relayout();
+    void                    measure();
     void                    followIfAtEnd();
     void                    dragTo(wxPoint point);
     void                    stopDrag();
@@ -106,6 +113,7 @@ namespace telnetica::app {
     wxTimer                 dragTimer_;
     wxWindow               *topLevel_ = nullptr;
     std::deque<std::string> pendingSpeech_;
+    bool                    announce_ = true;
 
     static constexpr int marginX = 14;
     static constexpr int marginY = 10;
