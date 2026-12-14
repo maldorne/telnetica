@@ -1,5 +1,6 @@
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include <wx/app.h>
@@ -11,6 +12,7 @@
 #include "core/config/paths.hpp"
 #include "core/config/settings.hpp"
 #include "core/config/theme_presets.hpp"
+#include "core/log/debug_log.hpp"
 #include "core/session/engine.hpp"
 
 namespace config = telnetica::config;
@@ -30,6 +32,9 @@ public:
       paths          = config::Paths{dir, dir};
       problems.push_back({dir, 0, "no home directory; using a temporary one"});
     }
+    telnetica::log::setSink(
+        std::make_shared<telnetica::log::RotatingFile>(paths->logFile()));
+    telnetica::log::write("app", "Telnetica " TELNETICA_VERSION " started");
     settings_ = std::make_unique<config::SettingsStore>(paths->settingsFile());
     for (auto &problem : settings_->load())
       problems.push_back(std::move(problem));
@@ -43,6 +48,9 @@ public:
     muds_ = std::make_unique<config::MudLibrary>(paths->mudsDir());
     for (auto &problem : muds_->load())
       problems.push_back(std::move(problem));
+    for (const auto &p : problems)
+      telnetica::log::write("config", p.file.string() + ":" + std::to_string(p.line) +
+                                          ": " + p.message);
 
     engine_  = std::make_unique<telnetica::Engine>();
     context_ = std::make_unique<telnetica::app::AppContext>(telnetica::app::AppContext{
@@ -54,6 +62,8 @@ public:
 
   int OnExit() override {
     engine_.reset();  // windows are gone; stop the engine thread
+    telnetica::log::write("app", "quit");
+    telnetica::log::setSink(nullptr);
     context_.reset();
     return wxApp::OnExit();
   }

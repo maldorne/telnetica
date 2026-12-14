@@ -39,6 +39,7 @@ namespace telnetica::app {
       IdSmaller,
       IdActualSize,
       IdScrollToEnd,
+      IdShowDebugLog,
       IdThemeFirst = wxID_HIGHEST + 100,
       IdThemeLast  = IdThemeFirst + 31,
     };
@@ -169,6 +170,7 @@ namespace telnetica::app {
     view->Append(IdScrollToEnd, tr("Scroll to End"));
 
     auto *help = new wxMenu;
+    help->Append(IdShowDebugLog, tr("Show Debug Log"));
     help->Append(wxID_ABOUT, tr("About Telnetica"));  // macOS moves it to the application menu
 
     auto *bar = new wxMenuBar;
@@ -198,6 +200,9 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, IdCut);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { selectAll(); }, IdSelectAll);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { about(); }, wxID_ABOUT);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) {
+      revealInFileManager(wxString::FromUTF8(ctx_.paths.logFile().string()));
+    }, IdShowDebugLog);
     Bind(wxEVT_MENU, [](wxCommandEvent &) {
       if (auto *text = focusedText())
         text->Paste();

@@ -1,6 +1,8 @@
 #include "app/platform.hpp"
 
+#include <wx/filename.h>
 #include <wx/textentry.h>
+#include <wx/utils.h>
 #include <wx/window.h>
 
 // Windows (UI Automation) and Linux (ATK) bridges come when they can be
@@ -15,6 +17,10 @@ namespace telnetica::app {
   }
   void setAccessibleLabel(wxWindow *, const wxString &) {}
   void setWindowSubtitle(wxTopLevelWindow *, const wxString &) {}
+
+  void revealInFileManager(const wxString &path) {
+    wxLaunchDefaultApplication(wxFileName(path).GetPath());
+  }
 
   namespace {
     wxTextEntry *focusedEntry() {

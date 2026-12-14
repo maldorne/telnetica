@@ -75,4 +75,9 @@ namespace telnetica::app {
     nsWindow.subtitle = ns(subtitle);
   }
 
+  void revealInFileManager(const wxString &path) {
+    NSURL *url = [NSURL fileURLWithPath:ns(path)];
+    [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ url ]];
+  }
+
 }  // namespace telnetica::app
