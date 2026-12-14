@@ -16,14 +16,18 @@
 #include "app/app_context.hpp"
 #include "app/connect_panel.hpp"
 
+class wxMenu;
+
 namespace telnetica::app {
 
   class InputLine;
   class OutputView;
   class SettingsWindow;
+  class TitleBand;
 
   // The one window: the connection form or the output, and the input line.
-  // No toolbar, no status bar; state shows in the title and as system lines.
+  // No toolbar, no status bar; state shows in the title band and as system
+  // lines.
   class MainFrame : public wxFrame {
   public:
     explicit MainFrame(AppContext &context);
@@ -58,6 +62,9 @@ namespace telnetica::app {
     void     switchHistory(const std::filesystem::path &file);
     void     storeHistory();
     void     openSettings();
+    void     connectToSaved(const std::string &mudId);
+    void     rebuildConnectTo();
+    void     showStatusMenu(wxPoint where);
 
     AppContext                                &ctx_;
     Theme                                      theme_;
@@ -72,6 +79,8 @@ namespace telnetica::app {
     SessionState   state_     = SessionState::Disconnected;
     bool           reconnecting_ = false;
     std::optional<std::chrono::steady_clock::time_point> reconnectAsked_;
+    TitleBand     *band_      = nullptr;
+    wxMenu        *connectTo_ = nullptr;
     ConnectPanel  *form_      = nullptr;
     OutputView    *output_    = nullptr;
     wxWindow      *separator_ = nullptr;

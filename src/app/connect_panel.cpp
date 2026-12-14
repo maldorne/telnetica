@@ -12,6 +12,7 @@
 
 #include "app/platform.hpp"
 #include "app/text.hpp"
+#include "app/theme.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/text/fold.hpp"
 
@@ -355,6 +356,28 @@ namespace telnetica::app {
   void ConnectPanel::editSelected() {
     name_->SetFocus();
     name_->SelectAll();
+  }
+
+  // The form sits on the preset's background like the output; its native
+  // fields follow the window's appearance, which follows the preset.
+  void ConnectPanel::applyTheme(const Theme &theme) {
+    SetBackgroundColour(theme.background);
+    heading_->SetForegroundColour(theme.foreground);
+    for (wxStaticText *label : labels_)
+      label->SetForegroundColour(theme.foreground);
+    for (wxStaticText *text : {nameError_, error_})
+      text->SetForegroundColour(theme.foreground);
+    notice_->SetForegroundColour(theme.muted);
+    // The dimmed column is computed from the current appearance, so the list
+    // is rebuilt; whatever was typed in the fields is kept.
+    const FormFields typed = fields();
+    reload();
+    name_->ChangeValue(fromUtf8(typed.name));
+    host_->ChangeValue(fromUtf8(typed.host));
+    port_->ChangeValue(fromUtf8(typed.port));
+    encoding_->SetSelection(encodingIndex(typed.encoding));
+    updateButtons();
+    Refresh();
   }
 
   void ConnectPanel::showNotice(const wxString &text) {

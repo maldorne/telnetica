@@ -1,5 +1,6 @@
 #include "app/main_frame.hpp"
 
+#include <algorithm>
 #include <chrono>
 
 #include <wx/aboutdlg.h>
@@ -17,6 +18,7 @@
 #include "app/platform.hpp"
 #include "app/settings_window.hpp"
 #include "app/text.hpp"
+#include "app/title_band.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/model/font_size.hpp"
 #include "core/session/history_file.hpp"
@@ -44,6 +46,8 @@ namespace telnetica::app {
       IdShowDebugLog,
       IdThemeFirst = wxID_HIGHEST + 100,
       IdThemeLast  = IdThemeFirst + 31,
+      IdConnectToFirst = wxID_HIGHEST + 200,
+      IdConnectToLast  = IdConnectToFirst + 499,
     };
 
     wxString reconnectHint() {
@@ -118,6 +122,8 @@ namespace telnetica::app {
     SetMinClientSize(wxSize(480, 320));
     bridge_ = std::make_shared<SessionBridge<MainFrame>>(this, alive_);
 
+    useUnifiedTitleBar(this);
+    band_      = new TitleBand(this, theme_);
     form_      = new ConnectPanel(this, ctx_.muds);
     output_    = new OutputView(this, theme_, font_, tr("Game output"));
     separator_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
@@ -125,11 +131,19 @@ namespace telnetica::app {
     input_ = new InputLine(this, theme_, font_);
 
     auto *sizer = new wxBoxSizer(wxVERTICAL);
+    sizer->Add(band_, wxSizerFlags().Expand());
     sizer->Add(form_, wxSizerFlags(1).Expand());
     sizer->Add(output_, wxSizerFlags(1).Expand());
     sizer->Add(separator_, wxSizerFlags().Expand());
     sizer->Add(input_, wxSizerFlags().Expand());
     SetSizer(sizer);
+    band_->fitTitleBar();
+    band_->onStatusClicked = [this](wxPoint where) { showStatusMenu(where); };
+    Bind(wxEVT_FULLSCREEN, [this](wxFullScreenEvent &e) {
+      band_->fitTitleBar();
+      e.Skip();
+    });
+    form_->onMudsChanged = [this] { rebuildConnectTo(); };
 
     form_->onConnect = [this](const ConnectRequest &r) { connect(r); };
     form_->prefill(ctx_.settings.get());
@@ -158,6 +172,8 @@ namespace telnetica::app {
   void MainFrame::buildMenus() {
     auto *connection = new wxMenu;
     connection->Append(IdNewConnection, tr("New Connection…\tCtrl+N"));
+    connectTo_ = new wxMenu;
+    connection->AppendSubMenu(connectTo_, tr("Connect To"));
     connection->Append(IdReconnect, tr("Reconnect\tCtrl+R"));
     connection->Append(IdDisconnect, tr("Disconnect\tCtrl+Shift+D"));
     connection->AppendSeparator();
@@ -199,9 +215,15 @@ namespace telnetica::app {
     bar->Append(view, tr("&View"));
     bar->Append(help, tr("&Help"));
     SetMenuBar(bar);
+    rebuildConnectTo();
 
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { showForm(); }, IdNewConnection);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { reconnect(); }, IdReconnect);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &e) {
+      const auto i = static_cast<std::size_t>(e.GetId() - IdConnectToFirst);
+      if (i < ctx_.muds.muds().size())
+        connectToSaved(ctx_.muds.muds()[i].id);
+    }, IdConnectToFirst, IdConnectToLast);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { disconnect(); }, IdDisconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(); }, wxID_EXIT);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) {
@@ -270,6 +292,11 @@ namespace telnetica::app {
       font_  = makeGameFont(s.fontFamily, s.fontSize);
       output_->setAppearance(theme_, font_);
       input_->setAppearance(theme_, font_);
+      // The window's appearance first: the form's dimmed list column is
+      // computed from it.
+      setDarkAppearance(this, theme_.dark);
+      band_->setTheme(theme_);
+      form_->applyTheme(theme_);
       separator_->SetBackgroundColour(theme_.separator);
       separator_->Refresh();
       Layout();
@@ -474,7 +501,7 @@ namespace telnetica::app {
   void MainFrame::updateTitle() {
     if (!last_) {
       SetTitle("Telnetica");
-      setWindowSubtitle(this, "");
+      band_->setStatus(std::nullopt);
       return;
     }
     wxString status;
@@ -489,16 +516,60 @@ namespace telnetica::app {
       status = tr("disconnected");
       break;
     }
-    const wxString host = fromUtf8(last_->name);
-    const wxString dot  = wxString::FromUTF8(" · ");
+    const wxString name = fromUtf8(last_->name);
+    const auto    *info = encoding::findEncoding(last_->options.encoding);
 #ifdef __WXOSX__
-    const auto *info = encoding::findEncoding(last_->options.encoding);
-    SetTitle(host);
-    setWindowSubtitle(this, status + dot +
-                                (info ? fromUtf8(info->id).Upper() : wxString()));
+    SetTitle(name + ", " + status);  // hidden; read by VoiceOver and the Window menu
 #else
-    SetTitle(host + dot + status);
+    SetTitle(name + wxString::FromUTF8(" · ") + status);
 #endif
+    band_->setStatus(TitleStatus{state_, name, info ? fromUtf8(info->id).Upper() : wxString()});
+  }
+
+  void MainFrame::rebuildConnectTo() {
+    while (connectTo_->GetMenuItemCount() > 0)
+      connectTo_->Destroy(connectTo_->FindItemByPosition(0));
+    const auto &muds = ctx_.muds.muds();
+    if (muds.empty()) {
+      connectTo_->Append(wxID_ANY, tr("No saved MUDs"))->Enable(false);
+      return;
+    }
+    const auto count = std::min<std::size_t>(muds.size(), IdConnectToLast - IdConnectToFirst + 1);
+    for (std::size_t i = 0; i < count; ++i)
+      connectTo_->Append(IdConnectToFirst + static_cast<int>(i), fromUtf8(muds[i].name));
+  }
+
+  void MainFrame::connectToSaved(const std::string &mudId) {
+    const auto *mud = ctx_.muds.find(mudId);
+    if (!mud)
+      return;
+    ConnectRequest request;
+    request.options.host     = mud->host;
+    request.options.port     = mud->port;
+    request.options.encoding = mud->encoding;
+    request.mudId            = mud->id;
+    request.name             = mud->name;
+    // Choosing a MUD over a live session is deliberate: no confirmation, and
+    // the old session's end is not news.
+    reconnecting_ = state_ != SessionState::Disconnected;
+    connect(request);
+  }
+
+  void MainFrame::showStatusMenu(wxPoint where) {
+    wxMenu menu;
+    if (state_ != SessionState::Disconnected)
+      menu.Append(IdDisconnect, tr("Disconnect"));
+    if (last_)
+      menu.Append(IdReconnect, tr("Reconnect"));
+    auto *saved = new wxMenu;
+    const auto &muds = ctx_.muds.muds();
+    for (std::size_t i = 0; i < muds.size() && IdConnectToFirst + static_cast<int>(i) <= IdConnectToLast; ++i)
+      saved->Append(IdConnectToFirst + static_cast<int>(i), fromUtf8(muds[i].name));
+    if (muds.empty())
+      saved->Append(wxID_ANY, tr("No saved MUDs"))->Enable(false);
+    menu.AppendSubMenu(saved, tr("Connect To"));
+    menu.Append(IdNewConnection, tr("New Connection…"));
+    band_->PopupMenu(&menu, where);  // its events reach this frame's handlers
   }
 
   // Saves the current history and loads the one in `file`.
