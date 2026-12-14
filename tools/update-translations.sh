@@ -3,7 +3,7 @@
 # merges them into every locale/*.po. Run after changing UI text.
 set -eu
 cd "$(dirname "$0")/.."
-find src/app \( -name '*.cpp' -o -name '*.hpp' \) | sort | xargs xgettext \
+find src/app \( -name '*.cpp' -o -name '*.hpp' -o -name '*.mm' \) | sort | xargs xgettext \
   --from-code=UTF-8 --language=C++ \
   --keyword=tr --keyword=trn:1,2 \
   --add-comments=TRANSLATORS: \

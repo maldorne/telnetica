@@ -17,6 +17,12 @@ translate the new entries in `locale/es.po`.
     xmake                                   # first build fetches and builds wxWidgets and Boost
     open build/macosx/arm64/debug/Telnetica.app
 
+The app lands in a folder named after the build mode: `debug` by default,
+`releasedbg` after `xmake f -m releasedbg` (optimised, with symbols):
+
+    xmake f -m releasedbg && xmake
+    open build/macosx/arm64/releasedbg/Telnetica.app
+
 Tests and the local test MUD:
 
     xmake build telnetica-tests && xmake run telnetica-tests

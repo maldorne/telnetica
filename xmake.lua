@@ -49,6 +49,19 @@ add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
 -- ad hoc, enough to run on this Mac. Release signing and notarization come
 -- in a later phase.
 function mac_bundle(app, exe, bundleId)
+    -- Interface translations need GNU gettext: checked before anything is
+    -- compiled, so a missing tool or a broken catalog fails the build early.
+    before_build(function (target)
+        import("lib.detect.find_tool")
+        local msgfmt = find_tool("msgfmt")
+        if not msgfmt then
+            raise("msgfmt not found: install GNU gettext (brew install gettext)")
+        end
+        for _, po in ipairs(os.files(path.join(os.projectdir(), "locale", "*.po"))) do
+            os.vrunv(msgfmt.program, {"--check", "-o", os.nuldev(), po})
+        end
+        target:data_set("msgfmt", msgfmt.program)
+    end)
     after_build(function (target)
         local version = target:version()
         local bundle = path.join(path.directory(target:targetfile()), app .. ".app")
@@ -56,26 +69,49 @@ function mac_bundle(app, exe, bundleId)
         os.mkdir(path.join(bundle, "Contents", "Resources"))
         -- Interface translations: locale/<lang>.po compiled into the bundle,
         -- with wxWidgets' own catalog for the same language when it has one.
-        import("lib.detect.find_tool")
-        local msgfmt = find_tool("msgfmt")
-        if not msgfmt then
-            raise("msgfmt not found: install GNU gettext (brew install gettext)")
-        end
+        local msgfmt = target:data("msgfmt")
         local resources = path.join(bundle, "Contents", "Resources")
-        -- An .lproj folder per language tells macOS which languages the app
-        -- speaks, so the system's own menu items and panels follow.
-        os.mkdir(path.join(resources, "en.lproj"))
-        local wx = target:pkg("telnetica-wxwidgets")
+        -- The languages the app speaks: English, the language of the code,
+        -- and one per catalog.
+        local langs = {"en"}
+        local pos = {}
         for _, po in ipairs(os.files(path.join(os.projectdir(), "locale", "*.po"))) do
             local lang = path.basename(po)
-            local dir = path.join(resources, "locale", lang, "LC_MESSAGES")
-            os.mkdir(dir)
-            os.vrunv(msgfmt.program, {"--check", "-o", path.join(dir, "telnetica.mo"), po})
-            local wxstd = path.join(wx:installdir(), "share", "locale", lang, "LC_MESSAGES", "wxstd-3.4.mo")
-            if os.isfile(wxstd) then
-                os.cp(wxstd, dir)
+            table.insert(langs, lang)
+            pos[lang] = po
+        end
+        -- Catalogs whose .po is gone leave nothing behind.
+        local known = {}
+        for _, lang in ipairs(langs) do
+            known[lang] = true
+        end
+        for _, dir in ipairs(os.dirs(path.join(resources, "*.lproj"))) do
+            if not known[path.basename(dir)] then
+                os.rm(dir)
             end
+        end
+        for _, dir in ipairs(os.dirs(path.join(resources, "locale", "*"))) do
+            if not pos[path.filename(dir)] then
+                os.rm(dir)
+            end
+        end
+        -- An .lproj folder per language tells macOS which languages the app
+        -- speaks, so the system's own menu items and panels follow.
+        local wx = target:pkg("telnetica-wxwidgets")
+        local localizations = ""
+        for _, lang in ipairs(langs) do
             os.mkdir(path.join(resources, lang .. ".lproj"))
+            localizations = localizations .. "<string>" .. lang .. "</string>"
+            local po = pos[lang]
+            if po then
+                local dir = path.join(resources, "locale", lang, "LC_MESSAGES")
+                os.mkdir(dir)
+                os.vrunv(msgfmt, {"--check", "-o", path.join(dir, "telnetica.mo"), po})
+                local wxstd = path.join(wx:installdir(), "share", "locale", lang, "LC_MESSAGES", "wxstd-3.4.mo")
+                if os.isfile(wxstd) then
+                    os.cp(wxstd, dir)
+                end
+            end
         end
         os.cp(target:targetfile(), path.join(bundle, "Contents", "MacOS", exe))
         io.writefile(path.join(bundle, "Contents", "Info.plist"), format([[
@@ -91,13 +127,13 @@ function mac_bundle(app, exe, bundleId)
   <key>CFBundleShortVersionString</key><string>%s</string>
   <key>CFBundleVersion</key><string>%s</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array><string>en</string><string>es</string></array>
+  <key>CFBundleLocalizations</key><array>%s</array>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
-]], app, app, bundleId, exe, version, version))
+]], app, app, bundleId, exe, version, version, localizations))
         os.vrunv("codesign", {"--force", "--sign", "-", bundle})
     end)
 end

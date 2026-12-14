@@ -80,9 +80,22 @@ namespace telnetica::app {
     // The same shortcut in words, for speech.
     wxString spokenShortcut(char key, bool shift) {
 #ifdef __WXOSX__
-      return wxString::Format(shift ? tr("Command Shift %c") : tr("Command %c"), key);
+      if (shift)
+        // TRANSLATORS: a keyboard shortcut as VoiceOver speaks it; %c is the
+        // key's letter. Use the key names the system's own speech uses.
+        return wxString::Format(tr("Command Shift %c"), key);
+      // TRANSLATORS: a keyboard shortcut as VoiceOver speaks it; %c is the
+      // key's letter.
+      return wxString::Format(tr("Command %c"), key);
 #else
-      return wxString::Format(shift ? tr("Control Shift %c") : tr("Control %c"), key);
+      if (shift)
+        // TRANSLATORS: a keyboard shortcut as a screen reader speaks it; %c
+        // is the key's letter. Use the key names the system's own speech
+        // uses.
+        return wxString::Format(tr("Control Shift %c"), key);
+      // TRANSLATORS: a keyboard shortcut as a screen reader speaks it; %c is
+      // the key's letter.
+      return wxString::Format(tr("Control %c"), key);
 #endif
     }
 
@@ -279,6 +292,8 @@ namespace telnetica::app {
       themes->AppendRadioItem(IdThemeFirst + static_cast<int>(i),
                               presetDisplayName(presets[i].id));
     auto *view = new wxMenu;
+    // TRANSLATORS: the colour scheme of the game text (Paper, Night, ...),
+    // as a menu name and as the screen reader's name for the list.
     view->AppendSubMenu(themes, tr("Theme"));
     view->AppendSeparator();
     view->Append(IdBigger, tr("Bigger\tCtrl+="));
@@ -608,12 +623,19 @@ namespace telnetica::app {
     wxString status;
     switch (state_) {
     case SessionState::Connecting:
+      // TRANSLATORS: connection status after the MUD's name, in the window
+      // title and for the screen reader ("Maldorne, connecting"). Lower
+      // case; an adjective or participle that fits any MUD name.
       status = tr("connecting");
       break;
     case SessionState::Connected:
+      // TRANSLATORS: connection status after the MUD's name ("Maldorne,
+      // connected"). Lower case.
       status = tr("connected");
       break;
     case SessionState::Disconnected:
+      // TRANSLATORS: connection status after the MUD's name ("Maldorne,
+      // disconnected"). Lower case.
       status = tr("disconnected");
       break;
     }
