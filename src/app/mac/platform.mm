@@ -9,6 +9,7 @@
 #include <wx/window.h>
 
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 
 namespace telnetica::app {
 
@@ -99,6 +100,38 @@ namespace telnetica::app {
     NSWindow *w = window->GetWXWindow();
     w.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua
                                                       : NSAppearanceNameAqua];
+  }
+
+  void makeFloatingPanel(wxTopLevelWindow *window) {
+    NSWindow *w = window->GetWXWindow();
+    w.styleMask |= NSWindowStyleMaskFullSizeContentView;
+    w.titlebarAppearsTransparent = YES;
+    w.titleVisibility = NSWindowTitleHidden;
+    for (NSWindowButton b : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton})
+      [w standardWindowButton:b].hidden = YES;
+    w.movable = NO;
+    w.hasShadow = YES;
+  }
+
+  bool prefersReducedMotion() {
+    return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+  }
+
+  void showFadingIn(wxTopLevelWindow *window, int ms) {
+    NSWindow *w = window->GetWXWindow();
+    if (prefersReducedMotion() || ms <= 0) {
+      window->Show();
+      window->Raise();
+      return;
+    }
+    w.alphaValue = 0;
+    window->Show();
+    window->Raise();
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+      context.duration = ms / 1000.0;
+      context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+      w.animator.alphaValue = 1;
+    }];
   }
 
   void dragWindow(wxWindow *window) {

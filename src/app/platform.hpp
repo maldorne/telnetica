@@ -49,6 +49,18 @@ namespace telnetica::app {
   // Light or dark window chrome (traffic lights, menus, sheets, panels).
   void setDarkAppearance(wxTopLevelWindow *window, bool dark);
 
+  // macOS: a titled window drawn without its title bar or buttons, with
+  // rounded corners and the system shadow, that can take keyboard focus.
+  // No-op elsewhere.
+  void makeFloatingPanel(wxTopLevelWindow *window);
+
+  // Shows the window fading in over `ms` milliseconds, easing out; at once
+  // when the system asks for reduced motion.
+  void showFadingIn(wxTopLevelWindow *window, int ms);
+
+  // True when the user asked the system to reduce motion.
+  bool prefersReducedMotion();
+
   // Call from a left-button press on a title area: the window follows the
   // mouse.
   void dragWindow(wxWindow *window);

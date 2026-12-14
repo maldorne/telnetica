@@ -3,6 +3,7 @@
 #include <wx/bmpbndl.h>
 #include <wx/filename.h>
 #include <wx/textentry.h>
+#include <wx/toplevel.h>
 #include <wx/utils.h>
 #include <wx/window.h>
 
@@ -23,6 +24,14 @@ namespace telnetica::app {
     return 0;
   }
   void setDarkAppearance(wxTopLevelWindow *, bool) {}
+  void makeFloatingPanel(wxTopLevelWindow *) {}
+  void showFadingIn(wxTopLevelWindow *window, int) {
+    window->Show();
+    window->Raise();
+  }
+  bool prefersReducedMotion() {
+    return false;
+  }
   void dragWindow(wxWindow *) {}
   void titleBarDoubleClicked(wxTopLevelWindow *) {}
 

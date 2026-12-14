@@ -144,7 +144,7 @@ target("a11y-spike")
     if is_plat("macosx") then
         add_files("src/app/mac/platform.mm")
         add_mxflags("-fobjc-arc")
-        add_frameworks("Cocoa")
+        add_frameworks("Cocoa", "QuartzCore")
     else
         add_files("src/app/platform_other.cpp")
     end
@@ -164,6 +164,6 @@ target("telnetica")
         remove_files("src/app/platform_other.cpp")
         add_files("src/app/mac/*.mm")
         add_mxflags("-fobjc-arc")
-        add_frameworks("Cocoa")
+        add_frameworks("Cocoa", "QuartzCore")
         mac_bundle("Telnetica", "telnetica", "org.maldorne.telnetica")
     end
