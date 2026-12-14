@@ -47,6 +47,7 @@ namespace telnetica::app {
     void     cut();
     void     selectAll();
     void     undo();
+    bool     inThisWindow() const;
     void     about();
     void     updateTitle();
     wxString failureText(Failure failure, const std::string &detail) const;

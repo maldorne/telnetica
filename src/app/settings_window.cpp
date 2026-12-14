@@ -12,12 +12,14 @@
 #include <wx/sizer.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
+#include <wx/textctrl.h>
 
 #include "app/output_view.hpp"
 #include "app/platform.hpp"
 #include "app/text.hpp"
 #include "app/theme.hpp"
 #include "core/encoding/encoding.hpp"
+#include "core/model/number_field.hpp"
 #include "core/text/ansi.hpp"
 #include "core/text/line_builder.hpp"
 
@@ -30,6 +32,8 @@ namespace telnetica::app {
     public:
       Page(wxWindow *parent, config::SettingsStore &settings)
           : wxPanel(parent), settings_(settings) {
+        error_ = new wxStaticText(this, wxID_ANY, tr("Could not save settings."));
+        error_->Hide();
         token_ = settings_.subscribe([this](const config::Settings &s) { show(s); });
       }
       ~Page() override {
@@ -40,7 +44,64 @@ namespace telnetica::app {
       virtual void show(const config::Settings &s) = 0;
 
       void change(const std::function<void(config::Settings &)> &f) {
-        settings_.update(f);
+        const bool saved = settings_.update(f);
+        if (saved == !error_->IsShown())
+          return;
+        error_->Show(!saved);
+        Layout();
+        if (!saved)
+          announce(this, error_->GetLabel());
+      }
+
+      // Where "Could not save settings." appears; it keeps its space while
+      // hidden, so the page never has to grow.
+      void addError(wxSizer *sizer, int border) {
+        sizer->Add(error_, wxSizerFlags()
+                               .ReserveSpaceEvenIfHidden()
+                               .Border(wxLEFT | wxRIGHT | wxBOTTOM, border));
+      }
+
+      // A number field: the arrows, typing (applied on Enter or on leaving
+      // the field), paste, cut and undo all reach the store; one digit at a
+      // time never does.
+      void numberField(wxSpinCtrl *spin, const wxString &label,
+                       std::function<void(int)> apply) {
+        setAccessibleLabel(spin, label);
+        wxWindow *field = spin;
+#ifndef wxHAS_NATIVE_SPINCTRL
+        // The generic control (macOS) keeps the focus in a text field of its
+        // own, which is what the screen reader names and what gets the keys.
+        // It only applies a typed value it knows was edited, and paste, cut
+        // and undo do not tell it.
+        wxTextCtrl *text = spin->GetText();
+        setAccessibleLabel(text, label);
+        text->Bind(wxEVT_TEXT, [text](wxCommandEvent &e) {
+          text->MarkDirty();
+          e.Skip();
+        });
+        field = text;
+#endif
+        field->Bind(wxEVT_TEXT_ENTER, [spin, apply](wxCommandEvent &) {
+          const auto value = parseClamped(spin->GetTextValue().utf8_string(),
+                                          spin->GetMin(), spin->GetMax());
+          // Something that is not a number goes back to the value in use.
+          const int n = value ? static_cast<int>(*value) : spin->GetValue();
+          spin->SetValue(n);
+          if (value)
+            apply(n);
+        });
+        spin->Bind(wxEVT_SPINCTRL, [spin, apply](wxSpinEvent &) { apply(spin->GetValue()); });
+      }
+
+      // Puts a value in a number field unless the user is in the middle of
+      // typing one there.
+      static void showNumber(wxSpinCtrl *spin, int value) {
+#ifndef wxHAS_NATIVE_SPINCTRL
+        const wxTextCtrl *text = spin->GetText();
+        if (wxWindow::FindFocus() == text && text->IsModified())
+          return;
+#endif
+        spin->SetValue(value);
       }
 
       // A label and its control in a two-column grid, label right-aligned.
@@ -59,7 +120,8 @@ namespace telnetica::app {
       config::SettingsStore &settings_;
 
     private:
-      int token_ = 0;
+      wxStaticText *error_ = nullptr;
+      int           token_ = 0;
     };
 
     class GeneralPanel final : public Page {
@@ -83,11 +145,13 @@ namespace telnetica::app {
         auto *scrollbackLabel = new wxStaticText(this, wxID_ANY, tr("Scrollback:"));
         scrollback_ = new wxSpinCtrl(
             this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
-            wxSP_ARROW_KEYS, static_cast<int>(config::kMinScrollback),
+            wxSP_ARROW_KEYS | wxTE_PROCESS_ENTER, static_cast<int>(config::kMinScrollback),
             static_cast<int>(config::kMaxScrollback),
             static_cast<int>(config::kDefaultScrollback));
         scrollback_->SetIncrement(1000);
-        setAccessibleLabel(scrollback_, tr("Scrollback lines"));
+        numberField(scrollback_, tr("Scrollback lines"), [this](int n) {
+          change([n](config::Settings &s) { s.scrollbackLines = static_cast<std::size_t>(n); });
+        });
         auto *lines = new wxStaticText(this, wxID_ANY, tr("lines"));
 
         echo_ = new wxCheckBox(this, wxID_ANY, tr("Show sent commands in the output"));
@@ -110,6 +174,7 @@ namespace telnetica::app {
         grid->Add(nextConnection);
         auto *outer = new wxBoxSizer(wxVERTICAL);
         outer->Add(grid, wxSizerFlags().Border(wxALL, 20));
+        addError(outer, 20);
         SetSizerAndFit(outer);
 
         language_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) {
@@ -122,10 +187,6 @@ namespace telnetica::app {
             return;
           const std::string id(encoding::encodings()[static_cast<std::size_t>(i)].id);
           change([&id](config::Settings &s) { s.defaultEncoding = id; });
-        });
-        scrollback_->Bind(wxEVT_SPINCTRL, [this](wxSpinEvent &) {
-          const auto n = static_cast<std::size_t>(scrollback_->GetValue());
-          change([n](config::Settings &s) { s.scrollbackLines = n; });
         });
         echo_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent &) {
           const bool on = echo_->GetValue();
@@ -140,7 +201,7 @@ namespace telnetica::app {
         const auto  all  = encoding::encodings();
         const auto *info = encoding::findEncoding(s.defaultEncoding);
         encoding_->SetSelection(info ? static_cast<int>(info - all.data()) : 0);
-        scrollback_->SetValue(static_cast<int>(s.scrollbackLines));
+        showNumber(scrollback_, static_cast<int>(s.scrollbackLines));
         echo_->SetValue(s.localEcho);
       }
 
@@ -192,9 +253,12 @@ namespace telnetica::app {
 
         auto *sizeLabel = new wxStaticText(this, wxID_ANY, tr("Size:"));
         size_ = new wxSpinCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition,
-                               wxDefaultSize, wxSP_ARROW_KEYS, config::kMinFontSize,
+                               wxDefaultSize, wxSP_ARROW_KEYS | wxTE_PROCESS_ENTER,
+                               config::kMinFontSize,
                                config::kMaxFontSize, config::kDefaultFontSize);
-        setAccessibleLabel(size_, tr("Font size"));
+        numberField(size_, tr("Font size"), [this](int points) {
+          change([points](config::Settings &s) { s.fontSize = points; });
+        });
         auto *points = new wxStaticText(this, wxID_ANY, tr("points"));
 
         const auto &s       = settings_.get();
@@ -202,6 +266,7 @@ namespace telnetica::app {
         preview_ = new OutputView(this, themeFrom(current ? *current : config::defaultPreset(true)),
                                   makeGameFont(s.fontFamily, s.fontSize), tr("Preview"));
         preview_->SetMinSize(FromDIP(wxSize(460, 170)));
+        preview_->setAnnounce(false);  // sample text, never read aloud as news
         preview_->appendLines(sampleLines());
         preview_->appendSystem(tr("Connected."));
 
@@ -216,6 +281,7 @@ namespace telnetica::app {
         auto *outer = new wxBoxSizer(wxVERTICAL);
         outer->Add(grid, wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP, 20));
         outer->Add(preview_, wxSizerFlags(1).Expand().Border(wxALL, 20));
+        addError(outer, 20);
         SetSizerAndFit(outer);
 
         preset_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) {
@@ -231,10 +297,6 @@ namespace telnetica::app {
                                             : faces_[static_cast<std::size_t>(i - 1)].utf8_string();
           change([&family](config::Settings &s) { s.fontFamily = family; });
         });
-        size_->Bind(wxEVT_SPINCTRL, [this](wxSpinEvent &) {
-          const int points = size_->GetValue();
-          change([points](config::Settings &s) { s.fontSize = points; });
-        });
         show(settings_.get());
       }
 
@@ -247,7 +309,7 @@ namespace telnetica::app {
         font_->SetSelection(s.fontFamily.empty() || it == faces_.end()
                                 ? 0
                                 : static_cast<int>(it - faces_.begin()) + 1);
-        size_->SetValue(s.fontSize);
+        showNumber(size_, s.fontSize);
         preview_->setAppearance(themeFrom(p ? *p : config::defaultPreset(true)),
                                 makeGameFont(s.fontFamily, s.fontSize));
       }
@@ -274,6 +336,7 @@ namespace telnetica::app {
         auto *outer = new wxBoxSizer(wxVERTICAL);
         outer->Add(announce_, wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP, 20));
         outer->Add(hint, wxSizerFlags().Border(wxLEFT, 42).Border(wxBOTTOM, 20));
+        addError(outer, 20);
         SetSizerAndFit(outer);
         announce_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent &) {
           const bool on = announce_->GetValue();

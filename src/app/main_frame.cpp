@@ -9,6 +9,7 @@
 #include <wx/sizer.h>
 #include <wx/textctrl.h>
 #include <wx/textentry.h>
+#include <wx/toplevel.h>
 
 #include "app/connect_panel.hpp"
 #include "app/input_line.hpp"
@@ -71,6 +72,20 @@ namespace telnetica::app {
     // Any text field, the input line included.
     bool focusInText() {
       return dynamic_cast<wxTextEntry *>(wxWindow::FindFocus()) != nullptr;
+    }
+
+    // The window the user is working in: the one with the keyboard focus,
+    // else the active one. Our own menu ids reach the main window whichever
+    // window is in front (on macOS the other windows have no menu bar).
+    wxWindow *activeWindow() {
+      if (auto *top = wxGetTopLevelParent(wxWindow::FindFocus()))
+        return top;
+      if (auto *top = wxGetTopLevelParent(wxGetActiveWindow()))
+        return top;
+      for (auto *window : wxTopLevelWindows)
+        if (auto *top = dynamic_cast<wxTopLevelWindow *>(window); top && top->IsActive())
+          return top;
+      return nullptr;
     }
 
     // A secret never reaches the clipboard.
@@ -189,7 +204,11 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { reconnect(); }, IdReconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { disconnect(); }, IdDisconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(); }, wxID_EXIT);
-    Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(); }, wxID_CLOSE);
+    Bind(wxEVT_MENU, [](wxCommandEvent &) {
+      // The window in front, which is not always this one.
+      if (auto *window = activeWindow())
+        window->Close();
+    }, wxID_CLOSE);
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
       e.Enable(state_ != SessionState::Disconnected);
     }, IdDisconnect);
@@ -199,7 +218,7 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { undo(); }, IdUndo);
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
       e.Enable(focusInText() ? focusedTextCanUndo()
-                             : form_->IsShown() && ctx_.muds.canUndo());
+                             : inThisWindow() && form_->IsShown() && ctx_.muds.canUndo());
     }, IdUndo);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { copy(); }, IdCopy);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, IdCut);
@@ -345,7 +364,7 @@ namespace telnetica::app {
       return;
     if (text && !text->GetStringSelection().empty())
       text->Copy();
-    else if (output_->hasSelection())
+    else if (inThisWindow() && output_->hasSelection())
       output_->copySelection();
   }
 
@@ -357,7 +376,7 @@ namespace telnetica::app {
   void MainFrame::selectAll() {
     if (auto *text = focusedText(); text && !text->IsEmpty())
       text->SelectAll();
-    else
+    else if (inThisWindow())
       output_->selectAll();
   }
 
@@ -368,8 +387,14 @@ namespace telnetica::app {
       focusedTextUndo();
       return;
     }
-    if (form_->IsShown())
+    if (inThisWindow() && form_->IsShown())
       form_->undoDelete();
+  }
+
+  // Whether menu commands are meant for this window and not another one in
+  // front (Settings, say).
+  bool MainFrame::inThisWindow() const {
+    return activeWindow() == this;
   }
 
   void MainFrame::about() {
