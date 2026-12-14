@@ -1,0 +1,59 @@
+#pragma once
+
+#include <functional>
+#include <optional>
+
+#include <wx/window.h>
+
+#include "app/theme.hpp"
+#include "core/session/session.hpp"
+
+class wxTopLevelWindow;
+
+namespace telnetica::app {
+
+  struct TitleStatus {
+    SessionState state = SessionState::Disconnected;
+    wxString     name;      // the MUD's name, or its host
+    wxString     encoding;  // e.g. "UTF-8"
+  };
+
+  // The strip under the macOS traffic lights, painted with the preset so the
+  // window reads as one piece. Shows the connection status centred; a click
+  // on it asks for the status menu, a press elsewhere drags the window.
+  // Hidden where the system draws its own title bar.
+  class TitleBand : public wxWindow {
+  public:
+    TitleBand(wxTopLevelWindow *frame, const Theme &theme);
+
+    void setTheme(const Theme &theme);
+    // Nothing is drawn before the first connection.
+    void setStatus(std::optional<TitleStatus> status);
+    // Matches the system title bar's height (0 in full screen).
+    void fitTitleBar();
+
+    std::function<void(wxPoint where)> onStatusClicked;
+
+    bool AcceptsFocus() const override {
+      return false;
+    }
+    bool AcceptsFocusFromKeyboard() const override {
+      return false;
+    }
+
+  private:
+    void onPaint(wxPaintEvent &event);
+    void onLeftDown(wxMouseEvent &event);
+    void onDoubleClick(wxMouseEvent &event);
+
+    wxTopLevelWindow          *frame_;
+    Theme                      theme_;
+    std::optional<TitleStatus> status_;
+    wxRect                     hit_;  // where the status was drawn
+  };
+
+  // ● connected, ◌ connecting, ○ disconnected: the state is never shown by
+  // colour alone.
+  wxString statusSymbol(SessionState state);
+
+}  // namespace telnetica::app

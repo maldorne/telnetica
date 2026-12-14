@@ -33,8 +33,25 @@ namespace telnetica::app {
   bool focusedTextCanUndo();
   void focusedTextUndo();
 
-  // Secondary line under the window title (macOS); no-op elsewhere.
-  void setWindowSubtitle(wxTopLevelWindow *window, const wxString &subtitle);
+  // macOS: content runs under a transparent title bar, title text hidden
+  // (still set, for VoiceOver, the Window menu and Mission Control).
+  // No-op elsewhere.
+  void useUnifiedTitleBar(wxTopLevelWindow *window);
+
+  // Height of the title bar drawn over the content: 0 where the system
+  // draws its own title bar, and in full screen.
+  int titleBarHeight(wxTopLevelWindow *window);
+
+  // Light or dark window chrome (traffic lights, menus, sheets, panels).
+  void setDarkAppearance(wxTopLevelWindow *window, bool dark);
+
+  // Call from a left-button press on a title area: the window follows the
+  // mouse.
+  void dragWindow(wxWindow *window);
+
+  // Zooms or minimises the window, as the system setting for double-clicking
+  // a title bar says.
+  void titleBarDoubleClicked(wxTopLevelWindow *window);
 
   // Shows the file selected in Finder (macOS) or opens its folder elsewhere;
   // when the file does not exist, opens the folder it would be in.

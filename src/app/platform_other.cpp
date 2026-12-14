@@ -17,7 +17,13 @@ namespace telnetica::app {
     return false;
   }
   void setAccessibleLabel(wxWindow *, const wxString &) {}
-  void setWindowSubtitle(wxTopLevelWindow *, const wxString &) {}
+  void useUnifiedTitleBar(wxTopLevelWindow *) {}
+  int  titleBarHeight(wxTopLevelWindow *) {
+    return 0;
+  }
+  void setDarkAppearance(wxTopLevelWindow *, bool) {}
+  void dragWindow(wxWindow *) {}
+  void titleBarDoubleClicked(wxTopLevelWindow *) {}
 
   void revealInFileManager(const wxString &path) {
     wxLaunchDefaultApplication(wxFileName(path).GetPath());

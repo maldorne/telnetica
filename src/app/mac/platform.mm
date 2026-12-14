@@ -1,5 +1,7 @@
 #include "app/platform.hpp"
 
+#include <cmath>
+
 #include <wx/bitmap.h>
 #include <wx/bmpbndl.h>
 #include <wx/string.h>
@@ -72,9 +74,42 @@ namespace telnetica::app {
     [text.undoManager undo];
   }
 
-  void setWindowSubtitle(wxTopLevelWindow *window, const wxString &subtitle) {
-    NSWindow *nsWindow = window->GetWXWindow();
-    nsWindow.subtitle = ns(subtitle);
+  void useUnifiedTitleBar(wxTopLevelWindow *window) {
+    NSWindow *w = window->GetWXWindow();
+    w.styleMask |= NSWindowStyleMaskFullSizeContentView;
+    w.titlebarAppearsTransparent = YES;
+    w.titleVisibility = NSWindowTitleHidden;
+    window->SendSizeEvent();  // the client area now starts at the top edge
+  }
+
+  int titleBarHeight(wxTopLevelWindow *window) {
+    NSWindow *w = window->GetWXWindow();
+    if (!(w.styleMask & NSWindowStyleMaskFullSizeContentView) ||
+        (w.styleMask & NSWindowStyleMaskFullScreen))
+      return 0;
+    return static_cast<int>(std::lround(NSHeight(w.frame) - NSHeight(w.contentLayoutRect)));
+  }
+
+  void setDarkAppearance(wxTopLevelWindow *window, bool dark) {
+    NSWindow *w = window->GetWXWindow();
+    w.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua
+                                                      : NSAppearanceNameAqua];
+  }
+
+  void dragWindow(wxWindow *window) {
+    NSEvent *event = NSApp.currentEvent;
+    NSView  *view  = window->GetHandle();
+    if (event.type == NSEventTypeLeftMouseDown && view.window)
+      [view.window performWindowDragWithEvent:event];
+  }
+
+  void titleBarDoubleClicked(wxTopLevelWindow *window) {
+    NSWindow *w      = window->GetWXWindow();
+    NSString *action = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleActionOnDoubleClick"];
+    if ([action isEqualToString:@"Minimize"])
+      [w performMiniaturize:nil];
+    else if (![action isEqualToString:@"None"])
+      [w performZoom:nil];
   }
 
   void revealInFileManager(const wxString &path) {
