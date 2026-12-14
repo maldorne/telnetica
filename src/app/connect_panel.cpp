@@ -334,9 +334,15 @@ namespace telnetica::app {
   }
 
   bool ConnectPanel::undoDelete() {
-    const auto id = muds_.undoRemove();
-    if (!id)
+    const config::Mud *gone = muds_.lastRemoved();
+    if (!gone)
       return false;
+    const wxString name = fromUtf8(gone->name);
+    const auto     id   = muds_.undoRemove();
+    if (!id) {
+      showNotice(wxString::Format(tr("Could not restore %s."), name));
+      return false;
+    }
     reload(*id);
     focus();
     if (const auto *mud = muds_.find(*id))

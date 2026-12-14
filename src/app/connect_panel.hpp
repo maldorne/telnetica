@@ -48,7 +48,8 @@ namespace telnetica::app {
     // just the default encoding.
     void prefill(const config::Settings &settings);
     void showNotice(const wxString &text);
-    // Restores the last deleted MUD; false when there is none.
+    // Restores the last deleted MUD; false when there is none or it could
+    // not be restored (the notice line says so).
     bool undoDelete();
 
     std::function<void(const ConnectRequest &)> onConnect;

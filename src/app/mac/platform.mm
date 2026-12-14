@@ -12,6 +12,13 @@ namespace telnetica::app {
     NSString *ns(const wxString &text) {
       return [NSString stringWithUTF8String:text.utf8_str()];
     }
+
+    // The text view being typed into in the key window (a field editor for
+    // single-line fields), or nil.
+    NSText *focusedTextView() {
+      NSResponder *responder = NSApp.keyWindow.firstResponder;
+      return [responder isKindOfClass:[NSText class]] ? (NSText *)responder : nil;
+    }
   }  // namespace
 
   void makeAccessibleText(wxWindow *window, const wxString &label) {
@@ -43,6 +50,24 @@ namespace telnetica::app {
   void setAccessibleLabel(wxWindow *window, const wxString &label) {
     NSView *view = window->GetHandle();
     view.accessibilityLabel = ns(label);
+    if ([view isKindOfClass:[NSScrollView class]]) {
+      NSView *inner = ((NSScrollView *)view).documentView;
+      inner.accessibilityLabel = ns(label);
+    }
+  }
+
+  bool focusedTextCanUndo() {
+    NSText *text = focusedTextView();
+    return text && text.undoManager.canUndo;
+  }
+
+  void focusedTextUndo() {
+    NSText *text = focusedTextView();
+    if (!text || !text.undoManager.canUndo)
+      return;
+    if ([text isKindOfClass:[NSTextView class]])
+      [(NSTextView *)text breakUndoCoalescing];
+    [text.undoManager undo];
   }
 
   void setWindowSubtitle(wxTopLevelWindow *window, const wxString &subtitle) {

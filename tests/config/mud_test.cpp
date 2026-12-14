@@ -137,6 +137,8 @@ TEST_CASE("a removed MUD comes back with undo, once") {
   CHECK(lib.muds().empty());
   CHECK_FALSE(fs::exists(dir / "maldorne.toml"));
   CHECK(lib.canUndo());
+  REQUIRE(lib.lastRemoved());
+  CHECK(lib.lastRemoved()->id == "maldorne");
 
   const auto back = lib.undoRemove();
   REQUIRE(back);
@@ -144,6 +146,7 @@ TEST_CASE("a removed MUD comes back with undo, once") {
   CHECK(fs::exists(dir / "maldorne.toml"));
   CHECK(lib.muds().size() == 1);
   CHECK_FALSE(lib.canUndo());
+  CHECK(lib.lastRemoved() == nullptr);
   CHECK(lib.undoRemove().error() == MudError::NotFound);
 }
 
@@ -170,6 +173,7 @@ TEST_CASE("undo is refused when the name has been taken meanwhile") {
   REQUIRE(lib.remove(*id));
   REQUIRE(lib.add(maldorne()));
   CHECK(lib.undoRemove().error() == MudError::DuplicateName);
+  CHECK(lib.lastRemoved() == nullptr);
 }
 
 TEST_CASE("a broken MUD file is reported, left out and never overwritten") {

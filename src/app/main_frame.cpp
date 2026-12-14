@@ -8,6 +8,7 @@
 #include <wx/settings.h>
 #include <wx/sizer.h>
 #include <wx/textctrl.h>
+#include <wx/textentry.h>
 
 #include "app/connect_panel.hpp"
 #include "app/input_line.hpp"
@@ -55,6 +56,11 @@ namespace telnetica::app {
 
     wxTextCtrl *focusedText() {
       return dynamic_cast<wxTextCtrl *>(wxWindow::FindFocus());
+    }
+
+    // Any text field, the input line included.
+    bool focusInText() {
+      return dynamic_cast<wxTextEntry *>(wxWindow::FindFocus()) != nullptr;
     }
 
     // A secret never reaches the clipboard.
@@ -154,6 +160,10 @@ namespace telnetica::app {
       e.Enable(last_.has_value());
     }, IdReconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { undo(); }, IdUndo);
+    Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
+      e.Enable(focusInText() ? focusedTextCanUndo()
+                             : form_->IsShown() && ctx_.muds.canUndo());
+    }, IdUndo);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { copy(); }, IdCopy);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, IdCut);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { selectAll(); }, IdSelectAll);
@@ -184,10 +194,12 @@ namespace telnetica::app {
 
   void MainFrame::connect(const ConnectRequest &request) {
     last_ = request;
-    ctx_.settings.update([&request](config::Settings &s) {
+    const bool saved = ctx_.settings.update([&request](config::Settings &s) {
       s.last = config::LastConnection{request.mudId, request.options.host,
                                       request.options.port, request.options.encoding};
     });
+    if (!saved)
+      output_->appendSystem(tr("Could not save settings."));
     showOutput();
     if (!session_)
       session_ = ctx_.engine.createSession(bridge_);
@@ -254,10 +266,11 @@ namespace telnetica::app {
       output_->selectAll();
   }
 
-  // Cmd+Z: the focused text field's own undo, else the last deleted MUD.
+  // Cmd+Z: in a text field, only that field's own undo, so typing is never
+  // overwritten; elsewhere in the form, the last deleted MUD.
   void MainFrame::undo() {
-    if (auto *text = focusedText(); text && text->CanUndo()) {
-      text->Undo();
+    if (focusInText()) {
+      focusedTextUndo();
       return;
     }
     if (form_->IsShown())

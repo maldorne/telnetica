@@ -22,8 +22,15 @@ namespace telnetica::app {
   bool screenReaderActive();
 
   // Names a control for screen readers (wx names do not reach the native
-  // accessibility label on macOS); no-op elsewhere.
+  // accessibility label on macOS); no-op elsewhere. A scrolled control (a
+  // list or table) gets the name on the view inside too, which is the one
+  // that takes focus.
   void setAccessibleLabel(wxWindow *window, const wxString &label);
+
+  // The focused text field's own undo history. wx single-line fields on
+  // macOS report nothing to undo, so the native one is asked there.
+  bool focusedTextCanUndo();
+  void focusedTextUndo();
 
   // Secondary line under the window title (macOS); no-op elsewhere.
   void setWindowSubtitle(wxTopLevelWindow *window, const wxString &subtitle);

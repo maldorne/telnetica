@@ -90,6 +90,11 @@ namespace telnetica::config {
       return removed_.has_value();
     }
 
+    // The MUD undoRemove would restore, or null.
+    const Mud *lastRemoved() const {
+      return removed_ ? &*removed_ : nullptr;
+    }
+
     // Restores the last removed MUD with its own id (a new one only if a
     // file took it meanwhile); returns the id. Tried once: after a failure
     // there is nothing left to undo.

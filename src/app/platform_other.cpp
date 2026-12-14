@@ -1,5 +1,8 @@
 #include "app/platform.hpp"
 
+#include <wx/textentry.h>
+#include <wx/window.h>
+
 // Windows (UI Automation) and Linux (ATK) bridges come when they can be
 // tested by hand; until then these do nothing.
 namespace telnetica::app {
@@ -12,5 +15,21 @@ namespace telnetica::app {
   }
   void setAccessibleLabel(wxWindow *, const wxString &) {}
   void setWindowSubtitle(wxTopLevelWindow *, const wxString &) {}
+
+  namespace {
+    wxTextEntry *focusedEntry() {
+      return dynamic_cast<wxTextEntry *>(wxWindow::FindFocus());
+    }
+  }  // namespace
+
+  bool focusedTextCanUndo() {
+    const auto *text = focusedEntry();
+    return text && text->CanUndo();
+  }
+
+  void focusedTextUndo() {
+    if (auto *text = focusedEntry(); text && text->CanUndo())
+      text->Undo();
+  }
 
 }  // namespace telnetica::app
