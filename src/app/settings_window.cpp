@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <vector>
 
 #include <wx/checkbox.h>
@@ -38,6 +39,8 @@ namespace telnetica::app {
       }
       ~Page() override {
         settings_.unsubscribe(token_);
+        for (const auto &field : numbers_)
+          field->closed = true;
       }
 
     protected:
@@ -61,47 +64,76 @@ namespace telnetica::app {
                                .Border(wxLEFT | wxRIGHT | wxBOTTOM, border));
       }
 
-      // A number field: the arrows, typing (applied on Enter or on leaving
-      // the field), paste, cut and undo all reach the store; one digit at a
-      // time never does.
-      void numberField(wxSpinCtrl *spin, const wxString &label,
-                       std::function<void(int)> apply) {
+      // A number field and what the user has typed in it.
+      struct NumberField {
+        wxSpinCtrl *spin = nullptr;
+        wxWindow   *text = nullptr;  // where the keys go
+        bool        edited   = false;  // typed, pasted, cut or undone, not yet applied
+        bool        settling = false;  // we are putting a value there ourselves
+        bool        closed   = false;  // the page is going away
+
+        void set(int value) {
+          settling = true;
+          spin->SetValue(value);
+          settling = false;
+        }
+      };
+
+      // A number field: the arrows reach the store at once; a typed value
+      // (also paste, cut and undo) reaches it on Enter or on leaving the
+      // field, never one digit at a time.
+      NumberField *numberField(wxSpinCtrl *spin, const wxString &label,
+                               std::function<void(int)> apply) {
+        // The handlers share the field, so it outlives the page while the
+        // controls are torn down.
+        auto  shared = std::make_shared<NumberField>();
+        auto *field  = shared.get();
+        numbers_.push_back(shared);
+        field->spin = spin;
+        field->text = spin;
         setAccessibleLabel(spin, label);
-        wxWindow *field = spin;
 #ifndef wxHAS_NATIVE_SPINCTRL
         // The generic control (macOS) keeps the focus in a text field of its
         // own, which is what the screen reader names and what gets the keys.
-        // It only applies a typed value it knows was edited, and paste, cut
-        // and undo do not tell it.
-        wxTextCtrl *text = spin->GetText();
-        setAccessibleLabel(text, label);
-        text->Bind(wxEVT_TEXT, [text](wxCommandEvent &e) {
-          text->MarkDirty();
+        field->text = spin->GetText();
+        setAccessibleLabel(field->text, label);
+#endif
+        field->text->Bind(wxEVT_TEXT, [field = shared](wxCommandEvent &e) {
+          if (!field->settling)
+            field->edited = true;
           e.Skip();
         });
-        field = text;
-#endif
-        field->Bind(wxEVT_TEXT_ENTER, [spin, apply](wxCommandEvent &) {
-          const auto value = parseClamped(spin->GetTextValue().utf8_string(),
-                                          spin->GetMin(), spin->GetMax());
-          // Something that is not a number goes back to the value in use.
-          const int n = value ? static_cast<int>(*value) : spin->GetValue();
-          spin->SetValue(n);
+        // Applies what is typed; something that is not a number goes back
+        // to the value in use.
+        auto commit = [field = shared, apply] {
+          wxSpinCtrl *spin  = field->spin;
+          const auto  value = parseClamped(spin->GetTextValue().utf8_string(),
+                                           spin->GetMin(), spin->GetMax());
+          const int   n     = value ? static_cast<int>(*value) : spin->GetValue();
+          field->edited = false;
+          field->set(n);
           if (value)
             apply(n);
+        };
+        field->text->Bind(wxEVT_TEXT_ENTER, [commit](wxCommandEvent &) { commit(); });
+        field->text->Bind(wxEVT_KILL_FOCUS, [field = shared, commit](wxFocusEvent &e) {
+          if (field->edited && !field->closed)
+            commit();
+          e.Skip();
         });
-        spin->Bind(wxEVT_SPINCTRL, [spin, apply](wxSpinEvent &) { apply(spin->GetValue()); });
+        spin->Bind(wxEVT_SPINCTRL, [field = shared, apply](wxSpinEvent &) {
+          field->edited = false;
+          apply(field->spin->GetValue());
+        });
+        return field;
       }
 
       // Puts a value in a number field unless the user is in the middle of
       // typing one there.
-      static void showNumber(wxSpinCtrl *spin, int value) {
-#ifndef wxHAS_NATIVE_SPINCTRL
-        const wxTextCtrl *text = spin->GetText();
-        if (wxWindow::FindFocus() == text && text->IsModified())
+      static void showNumber(NumberField *field, int value) {
+        if (field->edited && wxWindow::FindFocus() == field->text)
           return;
-#endif
-        spin->SetValue(value);
+        field->set(value);
       }
 
       // A label and its control in a two-column grid, label right-aligned.
@@ -120,8 +152,9 @@ namespace telnetica::app {
       config::SettingsStore &settings_;
 
     private:
-      wxStaticText *error_ = nullptr;
-      int           token_ = 0;
+      wxStaticText                              *error_ = nullptr;
+      int                                        token_ = 0;
+      std::vector<std::shared_ptr<NumberField>> numbers_;
     };
 
     class GeneralPanel final : public Page {
@@ -149,7 +182,7 @@ namespace telnetica::app {
             static_cast<int>(config::kMaxScrollback),
             static_cast<int>(config::kDefaultScrollback));
         scrollback_->SetIncrement(1000);
-        numberField(scrollback_, tr("Scrollback lines"), [this](int n) {
+        scrollbackField_ = numberField(scrollback_, tr("Scrollback lines"), [this](int n) {
           change([n](config::Settings &s) { s.scrollbackLines = static_cast<std::size_t>(n); });
         });
         auto *lines = new wxStaticText(this, wxID_ANY, tr("lines"));
@@ -201,14 +234,15 @@ namespace telnetica::app {
         const auto  all  = encoding::encodings();
         const auto *info = encoding::findEncoding(s.defaultEncoding);
         encoding_->SetSelection(info ? static_cast<int>(info - all.data()) : 0);
-        showNumber(scrollback_, static_cast<int>(s.scrollbackLines));
+        showNumber(scrollbackField_, static_cast<int>(s.scrollbackLines));
         echo_->SetValue(s.localEcho);
       }
 
       wxChoice   *language_;
       wxChoice   *encoding_;
-      wxSpinCtrl *scrollback_;
-      wxCheckBox *echo_;
+      wxSpinCtrl  *scrollback_;
+      NumberField *scrollbackField_ = nullptr;
+      wxCheckBox  *echo_;
     };
 
     // A few lines that show every role a preset colours.
@@ -256,7 +290,7 @@ namespace telnetica::app {
                                wxDefaultSize, wxSP_ARROW_KEYS | wxTE_PROCESS_ENTER,
                                config::kMinFontSize,
                                config::kMaxFontSize, config::kDefaultFontSize);
-        numberField(size_, tr("Font size"), [this](int points) {
+        sizeField_ = numberField(size_, tr("Font size"), [this](int points) {
           change([points](config::Settings &s) { s.fontSize = points; });
         });
         auto *points = new wxStaticText(this, wxID_ANY, tr("points"));
@@ -309,7 +343,7 @@ namespace telnetica::app {
         font_->SetSelection(s.fontFamily.empty() || it == faces_.end()
                                 ? 0
                                 : static_cast<int>(it - faces_.begin()) + 1);
-        showNumber(size_, s.fontSize);
+        showNumber(sizeField_, s.fontSize);
         preview_->setAppearance(themeFrom(p ? *p : config::defaultPreset(true)),
                                 makeGameFont(s.fontFamily, s.fontSize));
       }
@@ -318,6 +352,7 @@ namespace telnetica::app {
       wxChoice             *font_;
       std::vector<wxString> faces_;
       wxSpinCtrl           *size_;
+      NumberField          *sizeField_ = nullptr;
       OutputView           *preview_;
     };
 

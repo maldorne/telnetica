@@ -204,10 +204,13 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { reconnect(); }, IdReconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { disconnect(); }, IdDisconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(); }, wxID_EXIT);
-    Bind(wxEVT_MENU, [](wxCommandEvent &) {
-      // The window in front, which is not always this one.
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) {
+      // The window in front, which is not always this one; this one when
+      // none can be told.
       if (auto *window = activeWindow())
         window->Close();
+      else
+        Close();
     }, wxID_CLOSE);
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
       e.Enable(state_ != SessionState::Disconnected);
