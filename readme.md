@@ -8,7 +8,11 @@ now.
 
 ## Build and run
 
-Requires [xmake](https://xmake.io) 3 and the Xcode command line tools.
+Requires [xmake](https://xmake.io) 3, the Xcode command line tools and GNU
+gettext (`brew install gettext`) for the interface translations.
+
+After changing interface text, run `tools/update-translations.sh` and
+translate the new entries in `locale/es.po`.
 
     xmake                                   # first build fetches and builds wxWidgets and Boost
     open build/macosx/arm64/debug/Telnetica.app

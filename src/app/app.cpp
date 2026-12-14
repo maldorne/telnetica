@@ -8,6 +8,7 @@
 
 #include "app/app_context.hpp"
 #include "app/main_frame.hpp"
+#include "app/translations.hpp"
 #include "core/config/mud.hpp"
 #include "core/config/paths.hpp"
 #include "core/config/settings.hpp"
@@ -38,6 +39,7 @@ public:
     settings_ = std::make_unique<config::SettingsStore>(paths->settingsFile());
     for (auto &problem : settings_->load())
       problems.push_back(std::move(problem));
+    telnetica::app::setUpTranslations(settings_->get().language);
     // First launch, or a preset that no longer exists: follow the system.
     if (!config::findPreset(settings_->get().preset)) {
       const bool dark = wxSystemSettings::GetAppearance().IsDark();

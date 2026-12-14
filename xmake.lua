@@ -54,6 +54,29 @@ function mac_bundle(app, exe, bundleId)
         local bundle = path.join(path.directory(target:targetfile()), app .. ".app")
         os.mkdir(path.join(bundle, "Contents", "MacOS"))
         os.mkdir(path.join(bundle, "Contents", "Resources"))
+        -- Interface translations: locale/<lang>.po compiled into the bundle,
+        -- with wxWidgets' own catalog for the same language when it has one.
+        import("lib.detect.find_tool")
+        local msgfmt = find_tool("msgfmt")
+        if not msgfmt then
+            raise("msgfmt not found: install GNU gettext (brew install gettext)")
+        end
+        local resources = path.join(bundle, "Contents", "Resources")
+        -- An .lproj folder per language tells macOS which languages the app
+        -- speaks, so the system's own menu items and panels follow.
+        os.mkdir(path.join(resources, "en.lproj"))
+        local wx = target:pkg("telnetica-wxwidgets")
+        for _, po in ipairs(os.files(path.join(os.projectdir(), "locale", "*.po"))) do
+            local lang = path.basename(po)
+            local dir = path.join(resources, "locale", lang, "LC_MESSAGES")
+            os.mkdir(dir)
+            os.vrunv(msgfmt.program, {"--check", "-o", path.join(dir, "telnetica.mo"), po})
+            local wxstd = path.join(wx:installdir(), "share", "locale", lang, "LC_MESSAGES", "wxstd-3.4.mo")
+            if os.isfile(wxstd) then
+                os.cp(wxstd, dir)
+            end
+            os.mkdir(path.join(resources, lang .. ".lproj"))
+        end
         os.cp(target:targetfile(), path.join(bundle, "Contents", "MacOS", exe))
         io.writefile(path.join(bundle, "Contents", "Info.plist"), format([[
 <?xml version="1.0" encoding="UTF-8"?>
@@ -68,6 +91,7 @@ function mac_bundle(app, exe, bundleId)
   <key>CFBundleShortVersionString</key><string>%s</string>
   <key>CFBundleVersion</key><string>%s</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>es</string></array>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
