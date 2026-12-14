@@ -7,6 +7,10 @@
 #include <iterator>
 #include <optional>
 
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
+
 #include "core/config/files.hpp"
 #include "core/config/mud.hpp"
 #include "core/encoding/utf8.hpp"
@@ -63,6 +67,24 @@ namespace telnetica {
       return hash;
     }
 
+    // Makes an existing history folder, and its hosts/ folder, owner-only:
+    // they may predate private writes. Nothing above them is touched, and
+    // failures are ignored since the write itself still decides the result.
+    void tightenHistoryFolders(const std::filesystem::path &file) {
+#ifndef _WIN32
+      std::filesystem::path dir = file.parent_path();
+      if (dir.filename() == "hosts" &&
+          dir.parent_path().filename() == "history") {
+        ::chmod(dir.c_str(), 0700);
+        dir = dir.parent_path();
+      }
+      if (dir.filename() == "history")
+        ::chmod(dir.c_str(), 0700);
+#else
+      (void)file;
+#endif
+    }
+
   }  // namespace
 
   std::vector<std::string> loadHistory(const std::filesystem::path &file,
@@ -93,6 +115,7 @@ namespace telnetica {
     for (const auto &entry : history.entries())
       if (entry.find_first_of("\r\n") == std::string::npos)
         content += entry + '\n';
+    tightenHistoryFolders(file);
     return config::writeFileAtomic(file, content, nullptr,
                                    config::FileAccess::Private);
   }

@@ -23,7 +23,8 @@ namespace telnetica {
 
   // Writes the history, one command per line (UTF-8, LF), atomically, as a
   // file only the owner can read; missing directories are created the same
-  // way. Entries containing a line break are left out.
+  // way, and an existing history/ and history/hosts/ are made owner-only.
+  // Entries containing a line break are left out.
   bool saveHistory(const std::filesystem::path &file, const History &history);
 
   // Where a connection's history lives, relative to the history directory:

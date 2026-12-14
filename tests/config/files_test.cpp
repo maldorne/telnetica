@@ -126,13 +126,27 @@ TEST_CASE("missing directories for a private file are created for the owner only
         fs::perms::owner_all);
 }
 
-TEST_CASE("an existing file keeps its permissions even when written as private") {
+TEST_CASE("an existing file written as private becomes private") {
+#ifndef _WIN32
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "a.txt", "old"));
+  fs::permissions(dir / "a.txt", fs::perms::owner_read | fs::perms::owner_write |
+                                     fs::perms::group_read |
+                                     fs::perms::others_read);
+  REQUIRE(writeFileAtomic(dir / "a.txt", "new", nullptr, FileAccess::Private));
+  CHECK(readFile(dir / "a.txt") == "new");
+  CHECK((fs::status(dir / "a.txt").permissions() & fs::perms::mask) ==
+        (fs::perms::owner_read | fs::perms::owner_write));
+#endif
+}
+
+TEST_CASE("an existing file written as shared keeps its permissions") {
   test_support::TempDir dir;
   REQUIRE(writeFileAtomic(dir / "a.txt", "old"));
   const auto mode = fs::perms::owner_read | fs::perms::owner_write |
                     fs::perms::group_read | fs::perms::others_read;
   fs::permissions(dir / "a.txt", mode);
-  REQUIRE(writeFileAtomic(dir / "a.txt", "new", nullptr, FileAccess::Private));
+  REQUIRE(writeFileAtomic(dir / "a.txt", "new", nullptr, FileAccess::Shared));
   CHECK((fs::status(dir / "a.txt").permissions() & fs::perms::mask) == mode);
 }
 

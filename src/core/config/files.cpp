@@ -87,7 +87,7 @@ namespace telnetica::config {
       return _close(fd) == 0 ? 0 : errno;
     }
 
-    void keepPermissions(Handle, const fs::path &) {}
+    void setPermissions(Handle, const fs::path &, FileAccess) {}
 
     void syncDirectory(const fs::path &) {}
 
@@ -141,8 +141,13 @@ namespace telnetica::config {
       return ::close(fd) == 0 ? 0 : errno;
     }
 
-    // The replacement gets the permission bits of the file it replaces.
-    void keepPermissions(Handle fd, const fs::path &target) {
+    // A private replacement is always for the owner only; a shared one gets
+    // the permission bits of the file it replaces.
+    void setPermissions(Handle fd, const fs::path &target, FileAccess access) {
+      if (access == FileAccess::Private) {
+        ::fchmod(fd, 0600);
+        return;
+      }
       struct stat st {};
       if (::stat(target.c_str(), &st) == 0)
         ::fchmod(fd, st.st_mode & 07777);
@@ -240,7 +245,7 @@ namespace telnetica::config {
       std::error_code ignored;
       fs::remove(temp, ignored);
     };
-    keepPermissions(fd, target);
+    setPermissions(fd, target, access);
     if (const int e = writeAll(fd, content); e != 0) {
       discard(fd);
       return fail("cannot write " + temp.string() + ": " + errnoText(e));

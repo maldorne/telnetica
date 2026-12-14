@@ -10,9 +10,10 @@ namespace telnetica::config {
 
   // Who may read what a write creates. Shared follows the process umask
   // (0666 files, 0777 directories before it); Private is for the owner only
-  // (0600 files, 0700 directories), for history and the debug log. Only new
-  // files and directories get it: existing ones keep their permissions.
-  // Windows ignores it.
+  // (0600 files, 0700 directories), for history and the debug log. New files
+  // and directories get it; an existing file replaced as Private becomes 0600
+  // too, while existing directories keep their permissions. Windows ignores
+  // it.
   enum class FileAccess : std::uint8_t {
     Shared,
     Private
@@ -24,11 +25,11 @@ namespace telnetica::config {
   // Replaces `file` with `content` in one step: writes a new temporary file
   // with a unique name next to it, flushes it to disk, then renames it over
   // the original, so a crash never leaves half a file. Creates missing
-  // directories. The replacement keeps the old file's permissions, and a
-  // symlink is written through to the file it points at, keeping the link.
-  // On failure the old file is untouched, no temporary file is left, the
-  // result is false and `error`, when given, says why. A new file and the
-  // directories created for it get `access`.
+  // directories. A Shared replacement keeps the old file's permissions; a
+  // Private one is always 0600. A symlink is written through to the file it
+  // points at, keeping the link. On failure the old file is untouched, no
+  // temporary file is left, the result is false and `error`, when given, says
+  // why. The directories created for the file get `access`.
   bool writeFileAtomic(const std::filesystem::path &file,
                        std::string_view content, std::string *error = nullptr,
                        FileAccess access = FileAccess::Shared);

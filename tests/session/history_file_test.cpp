@@ -99,6 +99,33 @@ TEST_CASE("history is saved private to the owner") {
 #endif
 }
 
+TEST_CASE("existing history folders are tightened to the owner") {
+#ifndef _WIN32
+  test_support::TempDir dir;
+  const auto            history = dir.path() / "history";
+  const auto            open    = fs::perms::owner_all | fs::perms::group_read |
+                       fs::perms::group_exec | fs::perms::others_read |
+                       fs::perms::others_exec;
+  fs::create_directories(history / "hosts");
+  fs::permissions(history, open);
+  fs::permissions(history / "hosts", open);
+  fs::permissions(dir.path(), open);
+  History h;
+  h.add("north");
+  REQUIRE(saveHistory(history / "hosts" / "x.txt", h));
+  CHECK((fs::status(history).permissions() & fs::perms::mask) ==
+        fs::perms::owner_all);
+  CHECK((fs::status(history / "hosts").permissions() & fs::perms::mask) ==
+        fs::perms::owner_all);
+  CHECK((fs::status(dir.path()).permissions() & fs::perms::mask) == open);
+
+  fs::permissions(history, open);
+  REQUIRE(saveHistory(history / "maldorne.txt", h));
+  CHECK((fs::status(history).permissions() & fs::perms::mask) ==
+        fs::perms::owner_all);
+#endif
+}
+
 TEST_CASE("entries with a carriage return are not saved") {
   test_support::TempDir dir;
   History               h;
