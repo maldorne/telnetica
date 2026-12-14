@@ -94,6 +94,7 @@ namespace telnetica {
     LineBuilder                             lines_;
     std::vector<telnet::Event>              events_;
     std::string                             decoded_;
+    std::string                             where_;  // "host:port", for the debug log
     SessionState                            state_        = SessionState::Disconnected;
     bool                                    passwordMode_ = false;
     bool                                    localEcho_    = true;

@@ -6,6 +6,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -14,6 +15,7 @@
 #include <boost/asio/ip/address.hpp>
 #include <boost/asio/ip/tcp.hpp>
 
+#include "core/log/debug_log.hpp"
 #include "core/session/engine.hpp"
 #include "testmud/server.hpp"
 
@@ -243,4 +245,50 @@ TEST_CASE("an unknown host is reported") {
   session->connect(o);
   CHECK(recorder->waitFor(
       lastState(SessionState::Disconnected, Failure::HostNotFound), 15s));
+}
+
+namespace {
+
+  class LogCapture final : public telnetica::log::Sink {
+  public:
+    void write(std::string_view line) override {
+      std::lock_guard lock(mutex_);
+      lines_.emplace_back(line);
+    }
+    std::vector<std::string> lines() {
+      std::lock_guard lock(mutex_);
+      return lines_;
+    }
+
+  private:
+    std::mutex               mutex_;
+    std::vector<std::string> lines_;
+  };
+
+}  // namespace
+
+TEST_CASE("the debug log records the connection but never what is typed") {
+  auto sink = std::make_shared<LogCapture>();
+  telnetica::log::setSink(sink);
+  {
+    Fixture f;
+    f.session->sendInput("echo");
+    REQUIRE(f.recorder->waitFor(
+        [](const auto &s) { return !s.echoes.empty() && s.echoes.back(); }));
+    f.session->sendInput("secret;x");
+    REQUIRE(f.recorder->waitFor(has("Password accepted (8 characters).")));
+  }
+  telnetica::log::setSink(nullptr);
+  const auto lines = sink->lines();
+  const auto any   = [&lines](std::string_view part) {
+    for (const auto &l : lines)
+      if (contains(l, part))
+        return true;
+    return false;
+  };
+  CHECK(any("session: connected to 127.0.0.1:"));
+  CHECK(any("telnet: remote option 1 on"));
+  CHECK(any("session: disconnected from 127.0.0.1:"));
+  CHECK_FALSE(any("secret"));
+  CHECK_FALSE(any("Password accepted"));
 }

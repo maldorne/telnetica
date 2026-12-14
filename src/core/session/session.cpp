@@ -1,11 +1,14 @@
 #include "core/session/session.hpp"
 
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include <boost/asio/connect.hpp>
 #include <boost/asio/post.hpp>
 #include <boost/asio/write.hpp>
 
+#include "core/log/debug_log.hpp"
 #include "core/session/commands.hpp"
 
 namespace telnetica {
@@ -29,6 +32,19 @@ namespace telnetica {
           ec == e::not_connected)
         return Failure::ClosedByServer;
       return Failure::Other;
+    }
+
+    std::string_view describe(Failure failure) {
+      switch (failure) {
+      case Failure::None:           return "closed by the user";
+      case Failure::HostNotFound:   return "host not found";
+      case Failure::Refused:        return "refused";
+      case Failure::TimedOut:       return "timed out";
+      case Failure::Unreachable:    return "unreachable";
+      case Failure::ClosedByServer: return "closed by the server";
+      case Failure::Other:          return "lost";
+      }
+      return "lost";
     }
 
   }  // namespace
@@ -73,6 +89,8 @@ namespace telnetica {
     const auto *info = encoding::findEncoding(options.encoding);
     if (!info)
       info = encoding::findEncoding("utf-8");
+    where_ = options.host + ":" + std::to_string(options.port);
+    log::write("session", "connecting to " + where_ + " as " + std::string(info->id));
     decoder_   = encoding::makeDecoder(*info);
     encoder_   = encoding::makeEncoder(*info);
     telnet_    = telnet::Parser(clientPolicy());
@@ -112,6 +130,7 @@ namespace telnetica {
                 }
                 self->timer_.cancel();
                 self->state_ = SessionState::Connected;
+                log::write("session", "connected to " + self->where_);
                 self->listener_->stateChanged(self->state_, Failure::None, {});
                 self->startRead();
               });
@@ -148,10 +167,17 @@ namespace telnetica {
         if (c->command == telnet::cmd::Ga || c->command == telnet::cmd::Eor)
           lines_.endPrompt();
       } else if (const auto *o = std::get_if<telnet::OptionEvent>(&event)) {
+        log::write("telnet", std::string(o->side == telnet::Side::Remote ? "remote" : "local") +
+                                 " option " + std::to_string(o->option) +
+                                 (o->enabled ? " on" : " off"));
         if (o->option == telnet::opt::Echo && o->side == telnet::Side::Remote) {
           publish();  // text before the change is shown before it
           setPasswordMode(o->enabled);
         }
+      } else if (const auto *s = std::get_if<telnet::SubnegotiationEvent>(&event)) {
+        log::write("telnet", "ignored subnegotiation for option " +
+                                 std::to_string(s->option) + " (" +
+                                 std::to_string(s->data.size()) + " bytes)");
       }
     }
     if (!reply.empty())
@@ -209,6 +235,9 @@ namespace telnetica {
       return;
     close();
     state_ = SessionState::Disconnected;
+    log::write("session", "disconnected from " + where_ + ": " +
+                              std::string(describe(failure)) +
+                              (detail.empty() ? "" : " (" + detail + ")"));
     std::string tail;
     decoder_->flush(tail);
     ansi_.feed(tail, lines_);
