@@ -95,7 +95,7 @@ namespace telnetica::config {
             .selection = rgb(0x0000AA),
             .cursor = rgb(0xAAAAAA),
             .accent = rgb(0x55FFFF),
-            .muted = rgb(0xAAAAAA),
+            .muted = rgb(0x808080),
             .bold = BoldRendering::BrightColour,
         },
         {
@@ -129,8 +129,8 @@ namespace telnetica::config {
                 rgb(0x5DD475), rgb(0x62D97A), rgb(0x70E686), rgb(0xACEDB5),
             },
             .selection = rgb(0x1A4824),
-            .cursor = rgb(0x64ED81),
-            .accent = rgb(0x64ED81),
+            .cursor = rgb(0xA8F7B8),
+            .accent = rgb(0xA8F7B8),
             .muted = rgb(0x578D5F),
             .bold = BoldRendering::Both,
         },
@@ -168,6 +168,26 @@ namespace telnetica::config {
     if (la < lb)
       std::swap(la, lb);
     return (la + 0.05) / (lb + 0.05);
+  }
+
+  double requiredContrast(const ThemePreset &p) {
+    return p.id == "high-contrast" ? 7.0 : 4.5;
+  }
+
+  Rgb readableOn(Rgb text, Rgb background, Rgb fallback, double need) {
+    return contrastRatio(text, background) >= need ? text : fallback;
+  }
+
+  Oklab oklab(Rgb c) {
+    const double r = linear(c.r);
+    const double g = linear(c.g);
+    const double b = linear(c.b);
+    const double l = std::cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const double m = std::cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const double s = std::cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return {0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s};
   }
 
   Rgb mix(Rgb a, Rgb b, double t) {

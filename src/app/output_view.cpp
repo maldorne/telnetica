@@ -484,8 +484,14 @@ namespace telnetica::app {
       const std::string_view piece(line.text.data() + from, to - from);
       const int              width = displayWidth(piece);
       auto [fg, bg]                = colours(run);
-      if (selFrom < selTo && from >= selFrom && to <= selTo)
+      if (selFrom < selTo && from >= selFrom && to <= selTo) {
         bg = theme_.selection;
+        // Concealed text stays hidden; anything else keeps its colour only
+        // while it is readable on the selection.
+        fg = (run.style.attrs & attr::Conceal) && run.source == RunSource::Server
+                 ? bg
+                 : theme_.selectedText(fg);
+      }
       const int x = marginX + static_cast<int>(std::lround(column * cellWidth_));
       const int right =
           marginX + static_cast<int>(std::lround((column + width) * cellWidth_));

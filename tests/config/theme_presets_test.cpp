@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <set>
 #include <string_view>
@@ -25,7 +26,16 @@ namespace {
   }
 
   double required(const ThemePreset &p) {
-    return p.id == "high-contrast" ? 7.0 : 4.5;  // WCAG AAA : AA
+    return requiredContrast(p);
+  }
+
+  double lightness(Rgb c) {
+    return oklab(c).l;
+  }
+
+  double chroma(Rgb c) {
+    const Oklab o = oklab(c);
+    return std::hypot(o.a, o.b);
   }
 
 }  // namespace
@@ -67,6 +77,65 @@ TEST_CASE("every text colour meets WCAG contrast against its background") {
         CHECK(contrastRatio(p.ansi[i], p.background) >= need);
     }
   }
+}
+
+TEST_CASE("High Contrast asks for WCAG AAA, the rest for AA") {
+  for (const auto &p : themePresets()) {
+    CAPTURE(p.id);
+    CHECK(requiredContrast(p) == (p.id == "high-contrast" ? 7.0 : 4.5));
+  }
+}
+
+TEST_CASE("selected text keeps its colour only while it stays readable") {
+  const Rgb selection = rgb(0x0000AA);
+  const Rgb fallback  = rgb(0xFFFFFF);
+  // Light grey on dark blue is above 4.5:1, so it stays.
+  CHECK(readableOn(rgb(0xAAAAAA), selection, fallback, 4.5) == rgb(0xAAAAAA));
+  // Dark red on dark blue is not, so the fallback is drawn instead.
+  CHECK(readableOn(rgb(0xAA0000), selection, fallback, 4.5) == fallback);
+  // The same grey is below 7:1 there.
+  CHECK(readableOn(rgb(0xAAAAAA), selection, fallback, 7.0) == fallback);
+}
+
+TEST_CASE("every text colour stays readable on the selection") {
+  for (const auto &p : themePresets()) {
+    CAPTURE(p.id);
+    const double need = required(p);
+    const auto   onSelection = [&](Rgb c) {
+      return contrastRatio(readableOn(c, p.selection, p.foreground, need), p.selection);
+    };
+    CHECK(onSelection(p.foreground) >= need);
+    CHECK(onSelection(p.muted) >= need);
+    CHECK(onSelection(p.accent) >= need);
+    for (std::size_t i = 0; i < p.ansi.size(); ++i) {
+      CAPTURE(i);
+      if (!exempt(p, i))
+        CHECK(onSelection(p.ansi[i]) >= need);
+    }
+  }
+}
+
+// Distinct means a visible step in OKLCH from the foreground. Muted text
+// must differ in lightness by at least 0.08 (it reads as dimmer, never as
+// a different hue at the same weight). The accent must differ by at least
+// 0.08 in lightness or 0.05 in chroma: either brighter/darker, or clearly
+// more or less colourful.
+TEST_CASE("muted and accent colours are distinct from the foreground") {
+  for (const auto &p : themePresets()) {
+    CAPTURE(p.id);
+    CHECK(std::abs(lightness(p.muted) - lightness(p.foreground)) >= 0.08);
+    const bool accentDistinct =
+        std::abs(lightness(p.accent) - lightness(p.foreground)) >= 0.08 ||
+        std::abs(chroma(p.accent) - chroma(p.foreground)) >= 0.05;
+    CHECK(accentDistinct);
+  }
+}
+
+TEST_CASE("OKLab lightness runs from black to white") {
+  CHECK(oklab(rgb(0x000000)).l < 1e-9);
+  CHECK(oklab(rgb(0xFFFFFF)).l == doctest::Approx(1.0).epsilon(0.001));
+  CHECK(chroma(rgb(0x808080)) < 1e-3);  // greys have no chroma
+  CHECK(oklab(rgb(0xFF0000)).l == doctest::Approx(0.628).epsilon(0.001));
 }
 
 TEST_CASE("neutrals are tinted, never pure black or white") {

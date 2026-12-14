@@ -25,6 +25,7 @@ namespace telnetica::app {
     wxColour                 muted;
     wxColour                 cursor;
     std::array<wxColour, 16> ansi;
+    double                   minContrast = 4.5;  // the preset's required text contrast
     config::BoldRendering    bold = config::BoldRendering::Both;
     bool                     dark = true;
 
@@ -38,6 +39,10 @@ namespace telnetica::app {
     // The colour to draw for an ANSI colour: the theme's own for defaults
     // and the 16 base colours, the standard xterm values for 16..255.
     wxColour resolve(const Color &color, bool foreground, bool bold) const;
+
+    // The colour to draw text in over the selection: its own while it
+    // keeps the required contrast there, otherwise the foreground.
+    wxColour selectedText(const wxColour &text) const;
   };
 
   Theme themeFrom(const config::ThemePreset &preset);

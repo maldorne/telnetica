@@ -61,6 +61,22 @@ namespace telnetica::config {
   double relativeLuminance(Rgb colour);
   double contrastRatio(Rgb a, Rgb b);
 
+  // The contrast every text colour of the preset must reach: 7:1 (WCAG AAA)
+  // for High Contrast, 4.5:1 (AA) for the rest.
+  double requiredContrast(const ThemePreset &preset);
+
+  // The colour to draw `text` in over `background`: itself while it reaches
+  // `need`, otherwise `fallback` (the preset's foreground, which the preset
+  // test proves readable on the selection).
+  Rgb readableOn(Rgb text, Rgb background, Rgb fallback, double need);
+
+  // OKLab coordinates of an sRGB colour: lightness 0..1 and the a/b axes
+  // (chroma is their hypotenuse).
+  struct Oklab {
+    double l = 0, a = 0, b = 0;
+  };
+  Oklab oklab(Rgb colour);
+
   // `a` moved toward `b` by `t` (0..1), per channel.
   Rgb mix(Rgb a, Rgb b, double t);
 

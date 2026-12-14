@@ -33,7 +33,16 @@ namespace telnetica::app {
     wxColour wx(config::Rgb c) {
       return wxColour(c.r, c.g, c.b);
     }
+
+    config::Rgb rgbOf(const wxColour &c) {
+      return {c.Red(), c.Green(), c.Blue()};
+    }
   }  // namespace
+
+  wxColour Theme::selectedText(const wxColour &text) const {
+    return wx(config::readableOn(rgbOf(text), rgbOf(selection), rgbOf(foreground),
+                                 minContrast));
+  }
 
   Theme themeFrom(const config::ThemePreset &p) {
     Theme t;
@@ -50,6 +59,7 @@ namespace telnetica::app {
     t.cursor           = wx(p.cursor);
     for (std::size_t i = 0; i < t.ansi.size(); ++i)
       t.ansi[i] = wx(p.ansi[i]);
+    t.minContrast = config::requiredContrast(p);
     t.bold = p.bold;
     t.dark = p.dark;
     return t;
