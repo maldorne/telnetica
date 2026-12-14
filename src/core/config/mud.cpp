@@ -26,11 +26,14 @@ namespace telnetica::config {
       Mud m;
       m.id            = file.stem().string();
       const auto host = t["host"].value<std::string>();
-      if (!host || trimAscii(*host).empty())
-        return problem(t.get("host"), "host is missing");
       const auto port = t["port"].value<std::int64_t>();
-      if (!port || *port < 1 || *port > 65535)
+      if (const auto ok =
+              checkAddress(host.value_or(std::string{}), port.value_or(0));
+          !ok) {
+        if (ok.error() == MudError::MissingHost)
+          return problem(t.get("host"), "host is missing");
         return problem(t.get("port"), "port must be a number from 1 to 65535");
+      }
       m.host = std::string(trimAscii(*host));
       m.port = static_cast<std::uint16_t>(*port);
       m.name = std::string(trimAscii(t["name"].value_or(std::string{})));
@@ -42,6 +45,15 @@ namespace telnetica::config {
       m.preset = t["preset"].value_or(std::string{});
       m.notes  = t["notes"].value_or(std::string{});
       return m;
+    }
+
+    // Trims the name and host and checks them as loading would.
+    std::expected<void, MudError> normalize(Mud &mud) {
+      mud.name = std::string(trimAscii(mud.name));
+      if (mud.name.empty())
+        return std::unexpected(MudError::EmptyName);
+      mud.host = std::string(trimAscii(mud.host));
+      return checkAddress(mud.host, mud.port);
     }
 
     std::string formatMud(const Mud &m) {
@@ -57,6 +69,27 @@ namespace telnetica::config {
     }
 
   }  // namespace
+
+  std::expected<void, MudError> checkAddress(std::string_view host,
+                                             std::int64_t     port) {
+    if (trimAscii(host).empty())
+      return std::unexpected(MudError::MissingHost);
+    if (port < 1 || port > 65535)
+      return std::unexpected(MudError::BadPort);
+    return {};
+  }
+
+  bool isReservedDeviceName(std::string_view id) {
+    std::string lower(id);
+    for (char &c : lower)
+      if (c >= 'A' && c <= 'Z')
+        c = static_cast<char>(c + 32);
+    if (lower == "con" || lower == "prn" || lower == "aux" || lower == "nul")
+      return true;
+    return lower.size() == 4 &&
+           (lower.starts_with("com") || lower.starts_with("lpt")) &&
+           lower[3] >= '1' && lower[3] <= '9';
+  }
 
   std::string slugify(std::string_view text) {
     std::string out;
@@ -80,7 +113,7 @@ namespace telnetica::config {
     if (base.empty())
       base = "mud";
     std::string id = base;
-    for (int n = 2; taken(id); ++n)
+    for (int n = 2; isReservedDeviceName(id) || taken(id); ++n)
       id = base + "-" + std::to_string(n);
     return id;
   }
@@ -92,25 +125,48 @@ namespace telnetica::config {
     reserved_.clear();
     removed_.reset();
     std::vector<ConfigProblem> problems;
-    std::error_code            ec;
-    for (const auto &entry : fs::directory_iterator(dir_, ec)) {
-      if (!entry.is_regular_file(ec) || entry.path().extension() != ".toml")
-        continue;
-      const auto parsed = readToml(entry.path());
+    const auto listingFailed = [&](const std::error_code &ec) {
+      problems.push_back(
+          {dir_, 0, "the folder cannot be read: " + ec.message()});
+    };
+    std::vector<fs::path>  files;
+    std::error_code        ec;
+    fs::directory_iterator it(dir_, ec);
+    if (ec == std::errc::no_such_file_or_directory)
+      ec.clear();  // nothing saved yet
+    for (; !ec && it != fs::directory_iterator(); it.increment(ec)) {
+      std::error_code typeEc;
+      if (it->is_regular_file(typeEc) && it->path().extension() == ".toml")
+        files.push_back(it->path());
+    }
+    if (ec)
+      listingFailed(ec);
+    // Sorted, so the same file wins every time two share a name.
+    std::ranges::sort(files);
+    for (const auto &file : files) {
+      const auto parsed = readToml(file);
       if (parsed && !*parsed)
         continue;  // removed between listing and reading
-      auto mud = parsed ? mudFrom(**parsed, entry.path())
+      auto mud = parsed ? mudFrom(**parsed, file)
                         : std::expected<Mud, ConfigProblem>(
                               std::unexpected(parsed.error()));
+      if (mud) {
+        if (const Mud *same = findByName(mud->name)) {
+          const toml::node *name = (**parsed).get("name");
+          const int line = name ? static_cast<int>(name->source().begin.line) : 1;
+          mud = std::unexpected(ConfigProblem{
+              file, line, "a MUD named " + same->name + " already exists"});
+        }
+      }
       if (!mud) {
         problems.push_back(mud.error());
-        reserved_.insert(entry.path().stem().string());
+        reserved_.insert(file.stem().string());
         continue;
       }
       muds_.push_back(std::move(*mud));
     }
     sort();
-    std::ranges::sort(problems, {}, &ConfigProblem::file);
+    std::ranges::stable_sort(problems, {}, &ConfigProblem::file);
     return problems;
   }
 
@@ -135,9 +191,8 @@ namespace telnetica::config {
   }
 
   std::expected<std::string, MudError> MudLibrary::add(Mud mud) {
-    mud.name = std::string(trimAscii(mud.name));
-    if (mud.name.empty())
-      return std::unexpected(MudError::EmptyName);
+    if (const auto ok = normalize(mud); !ok)
+      return std::unexpected(ok.error());
     if (nameTaken(mud.name, {}))
       return std::unexpected(MudError::DuplicateName);
     mud.id = makeMudId(mud.name, [this](std::string_view id) { return taken(id); });
@@ -154,10 +209,9 @@ namespace telnetica::config {
         muds_, [&mud](const Mud &m) { return m.id == mud.id; });
     if (it == muds_.end())
       return std::unexpected(MudError::NotFound);
-    Mud next  = mud;
-    next.name = std::string(trimAscii(next.name));
-    if (next.name.empty())
-      return std::unexpected(MudError::EmptyName);
+    Mud next = mud;
+    if (const auto ok = normalize(next); !ok)
+      return std::unexpected(ok.error());
     if (nameTaken(next.name, next.id))
       return std::unexpected(MudError::DuplicateName);
     if (!write(next))
@@ -184,14 +238,15 @@ namespace telnetica::config {
   std::expected<std::string, MudError> MudLibrary::undoRemove() {
     if (!removed_)
       return std::unexpected(MudError::NotFound);
-    if (nameTaken(removed_->name, {}))
+    // One try: a failed undo is not kept, so its id is free again.
+    Mud mud = std::move(*removed_);
+    removed_.reset();
+    if (nameTaken(mud.name, {}))
       return std::unexpected(MudError::DuplicateName);
-    Mud mud = *removed_;
     if (taken(mud.id))
       mud.id = makeMudId(mud.name, [this](std::string_view id) { return taken(id); });
     if (!write(mud))
       return std::unexpected(MudError::WriteFailed);
-    removed_.reset();
     std::string id = mud.id;
     muds_.push_back(std::move(mud));
     sort();
@@ -205,6 +260,8 @@ namespace telnetica::config {
   bool MudLibrary::taken(std::string_view id) const {
     if (find(id) || reserved_.contains(id))
       return true;
+    if (removed_ && removed_->id == id)
+      return true;  // kept for undo
     std::error_code ec;
     return fs::exists(fileFor(id), ec);
   }

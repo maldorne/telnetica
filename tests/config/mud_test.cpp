@@ -1,7 +1,9 @@
 #include <doctest/doctest.h>
 
 #include <filesystem>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/config/files.hpp"
 #include "core/config/mud.hpp"
@@ -216,4 +218,187 @@ TEST_CASE("a missing directory is an empty library") {
   CHECK(lib.load().empty());
   REQUIRE(lib.add(maldorne()));
   CHECK(fs::exists(dir.path() / "muds" / "maldorne.toml"));
+}
+
+TEST_CASE("names that are not file names become safe slugs") {
+  CHECK(slugify("..") == "");
+  CHECK(slugify("/") == "");
+  CHECK(slugify("../etc/passwd") == "etc-passwd");
+  CHECK(makeMudId("..", [](std::string_view) { return false; }) == "mud");
+  const std::string longName(200, 'x');
+  CHECK(slugify(longName) == std::string(40, 'x'));
+  const std::string slug = slugify(std::string(39, 'a') + " bcd");
+  CHECK(slug == std::string(39, 'a'));
+}
+
+TEST_CASE("decomposed accents slugify like composed ones") {
+  CHECK(slugify("N\xCC\x83" "andu\xCC\x81") == "nandu");
+}
+
+TEST_CASE("Windows device names are never ids") {
+  const auto never = [](std::string_view) { return false; };
+  CHECK(makeMudId("CON", never) == "con-2");
+  CHECK(makeMudId("prn", never) == "prn-2");
+  CHECK(makeMudId("Aux", never) == "aux-2");
+  CHECK(makeMudId("nul", never) == "nul-2");
+  CHECK(makeMudId("COM1", never) == "com1-2");
+  CHECK(makeMudId("lpt9", never) == "lpt9-2");
+  CHECK(makeMudId("com10", never) == "com10");
+  CHECK(makeMudId("console", never) == "console");
+  CHECK(isReservedDeviceName("LpT3"));
+  CHECK_FALSE(isReservedDeviceName("com0"));
+}
+
+TEST_CASE("adding checks the host and port like loading does") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  Mud noHost = maldorne();
+  noHost.host = "   ";
+  CHECK(lib.add(noHost).error() == MudError::MissingHost);
+  Mud noPort = maldorne();
+  noPort.port = 0;
+  CHECK(lib.add(noPort).error() == MudError::BadPort);
+  CHECK(lib.muds().empty());
+  CHECK(fs::is_empty(dir.path()));
+
+  Mud spaced = maldorne();
+  spaced.host = "  mud.maldorne.org ";
+  const auto id = lib.add(spaced);
+  REQUIRE(id);
+  CHECK(lib.find(*id)->host == "mud.maldorne.org");
+}
+
+TEST_CASE("the address rules are the ones loading uses") {
+  CHECK(checkAddress("h", 1));
+  CHECK(checkAddress("h", 65535));
+  CHECK(checkAddress(" \t", 4000).error() == MudError::MissingHost);
+  CHECK(checkAddress("h", 0).error() == MudError::BadPort);
+  CHECK(checkAddress("h", 65536).error() == MudError::BadPort);
+  CHECK(checkAddress("", 0).error() == MudError::MissingHost);
+}
+
+TEST_CASE("updating checks the host and port and keeps the file") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  const auto id = lib.add(maldorne());
+  REQUIRE(id);
+  const std::string before = *readFile(dir / "maldorne.toml");
+  Mud changed  = *lib.find(*id);
+  changed.host = "";
+  CHECK(lib.update(changed).error() == MudError::MissingHost);
+  changed      = *lib.find(*id);
+  changed.port = 0;
+  CHECK(lib.update(changed).error() == MudError::BadPort);
+  CHECK(readFile(dir / "maldorne.toml") == before);
+  CHECK(lib.find(*id)->port == 4000);
+}
+
+TEST_CASE("updating to an empty name is refused") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  const auto id = lib.add(maldorne());
+  REQUIRE(id);
+  Mud changed  = *lib.find(*id);
+  changed.name = " \t ";
+  CHECK(lib.update(changed).error() == MudError::EmptyName);
+  CHECK(lib.find(*id)->name == "Maldorne");
+}
+
+TEST_CASE("removing an unknown MUD is refused") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  REQUIRE(lib.add(maldorne()));
+  CHECK(lib.remove("nope").error() == MudError::NotFound);
+  CHECK(lib.muds().size() == 1);
+  CHECK_FALSE(lib.canUndo());
+}
+
+TEST_CASE("a file with the name of a loaded MUD is a problem") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "a.toml",
+                          "name = \"Ñu\"\nhost = \"h\"\nport = 1\n"));
+  REQUIRE(writeFileAtomic(dir / "b.toml",
+                          "host = \"h\"\nname = \"NU\"\nport = 2\n"));
+  MudLibrary lib(dir.path());
+  const auto problems = lib.load();
+  REQUIRE(problems.size() == 1);
+  CHECK(problems[0].file == dir / "b.toml");
+  CHECK(problems[0].line == 2);
+  CHECK(problems[0].message == "a MUD named Ñu already exists");
+  REQUIRE(lib.muds().size() == 1);
+  CHECK(lib.muds()[0].id == "a");
+
+  const auto id = lib.add(named("b"));
+  REQUIRE(id);
+  CHECK(*id == "b-2");
+  CHECK(readFile(dir / "b.toml") == "host = \"h\"\nname = \"NU\"\nport = 2\n");
+}
+
+TEST_CASE("a removed MUD keeps its id while it can be undone") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  const auto id = lib.add(maldorne());
+  REQUIRE(id);
+  REQUIRE(lib.remove(*id));
+  const auto other = lib.add(named("maldorne!"));
+  REQUIRE(other);
+  CHECK(*other == "maldorne-2");
+  REQUIRE(lib.remove(*other));
+  // The first removal can no longer be undone: its id is free again.
+  const auto third = lib.add(named("Maldorne"));
+  REQUIRE(third);
+  CHECK(*third == "maldorne");
+  CHECK(lib.undoRemove() == "maldorne-2");
+}
+
+TEST_CASE("undo gives back the original id") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  const auto id = lib.add(maldorne());
+  REQUIRE(id);
+  REQUIRE(lib.remove(*id));
+  const auto other = lib.add(named("Maldorne!"));
+  REQUIRE(other);
+  CHECK(*other == "maldorne-2");
+  CHECK(lib.undoRemove() == "maldorne");
+  REQUIRE(lib.find("maldorne"));
+  CHECK(lib.find("maldorne")->name == "Maldorne");
+}
+
+TEST_CASE("a failed undo cannot be tried again") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  const auto id = lib.add(maldorne());
+  REQUIRE(id);
+  REQUIRE(lib.remove(*id));
+  const auto again = lib.add(maldorne());
+  REQUIRE(again);
+  CHECK(*again == "maldorne-2");
+  CHECK(lib.undoRemove().error() == MudError::DuplicateName);
+  CHECK_FALSE(lib.canUndo());
+  CHECK(lib.undoRemove().error() == MudError::NotFound);
+}
+
+TEST_CASE("a directory that cannot be listed is a problem") {
+  test_support::TempDir dir;
+  const auto            muds = dir.path() / "muds";
+  fs::create_directories(muds);
+  REQUIRE(writeFileAtomic(muds / "a.toml",
+                          "name = \"A\"\nhost = \"h\"\nport = 1\n"));
+  fs::permissions(muds, fs::perms::none);
+  MudLibrary lib(muds);
+  std::vector<ConfigProblem> problems;
+  CHECK_NOTHROW(problems = lib.load());
+  fs::permissions(muds, fs::perms::owner_all);
+  REQUIRE(problems.size() == 1);
+  CHECK(problems[0].file == muds);
+  CHECK(problems[0].line == 0);
+  CHECK(lib.muds().empty());
 }

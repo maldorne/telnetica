@@ -29,29 +29,44 @@ namespace telnetica::config {
 
   enum class MudError : std::uint8_t {
     EmptyName,
+    MissingHost,
+    BadPort,
     DuplicateName,
     NotFound,
     WriteFailed
   };
+
+  // The rules a MUD's address must meet, the same when loading and saving:
+  // a host that is not blank and a port from 1 to 65535.
+  std::expected<void, MudError> checkAddress(std::string_view host,
+                                             std::int64_t     port);
+
+  // True for names Windows keeps for devices (con, prn, aux, nul, com1-9,
+  // lpt1-9), ignoring case. They are never used as ids, on any platform.
+  bool isReservedDeviceName(std::string_view id);
 
   // Lower-case ASCII letters, digits and single dashes, from any name:
   // "Ñandú MUD!" -> "nandu-mud". May be empty.
   std::string slugify(std::string_view text);
 
   // A file name for a new MUD called `name`: its slug ("mud" when empty),
-  // with -2, -3, ... added until `taken` says no.
+  // with -2, -3, ... added until `taken` says no and it is not a Windows
+  // device name.
   std::string makeMudId(std::string_view                             name,
                         const std::function<bool(std::string_view)> &taken);
 
   // The saved MUDs in one directory, sorted by name ignoring case and
   // accents. Names are unique the same way. The last removed MUD can be
-  // restored until the next removal.
+  // restored until the next removal, and its id stays reserved until then.
   class MudLibrary {
   public:
     explicit MudLibrary(std::filesystem::path dir);
 
-    // Reads every *.toml file. Files that cannot be used are reported, left
-    // out of the list, and their ids kept so nothing overwrites them.
+    // Reads every *.toml file, in file name order. Files that cannot be used,
+    // or whose name is already used by an earlier file, are reported, left
+    // out of the list, and their ids kept so nothing overwrites them. A
+    // folder that cannot be listed is reported too (line 0); a missing one
+    // is an empty library.
     std::vector<ConfigProblem> load();
 
     const std::vector<Mud> &muds() const {
@@ -62,9 +77,11 @@ namespace telnetica::config {
     const Mud *findByName(std::string_view name) const;
 
     // Saves a new MUD (its `id` is ignored) and returns the id given to it.
+    // Name and host are trimmed; name, host and port are checked as loading
+    // checks them, and nothing is written when they fail.
     std::expected<std::string, MudError> add(Mud mud);
 
-    // Saves changes to the MUD with the same id.
+    // Saves changes to the MUD with the same id, checked as `add` does.
     std::expected<void, MudError> update(const Mud &mud);
 
     std::expected<void, MudError> remove(std::string_view id);
@@ -73,7 +90,9 @@ namespace telnetica::config {
       return removed_.has_value();
     }
 
-    // Restores the last removed MUD; returns its id.
+    // Restores the last removed MUD with its own id (a new one only if a
+    // file took it meanwhile); returns the id. Tried once: after a failure
+    // there is nothing left to undo.
     std::expected<std::string, MudError> undoRemove();
 
   private:
