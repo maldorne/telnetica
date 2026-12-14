@@ -90,6 +90,14 @@ namespace telnetica {
     }
   }
 
+  void Scrollback::setCapacity(std::size_t lines) {
+    capacity_ = std::max<std::size_t>(lines, 1);
+    while (lines_.size() > capacity_) {
+      lines_.pop_front();
+      ++firstSeq_;
+    }
+  }
+
   void Scrollback::setPartial(StyledLine line) {
     if (line.text.empty() && line.flags == 0) {
       partial_.reset();

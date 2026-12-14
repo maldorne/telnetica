@@ -216,3 +216,19 @@ TEST_CASE("columns below one are clamped") {
   CHECK(s.columns() == 1);
   CHECK(s.endRow() == 2);
 }
+
+TEST_CASE("lowering the capacity drops the oldest lines") {
+  Scrollback sb(10, 80);
+  for (int i = 0; i < 5; ++i)
+    sb.append(line(std::to_string(i)));
+  sb.setCapacity(2);
+  CHECK(sb.lineCount() == 2);
+  CHECK(sb.firstSeq() == 3);
+  CHECK(sb.line(3).text == "3");
+  CHECK(sb.firstRow() == 3);
+  sb.setCapacity(0);  // at least one line is kept
+  CHECK(sb.lineCount() == 1);
+  sb.setCapacity(100);
+  sb.append(line("5"));
+  CHECK(sb.lineCount() == 2);
+}

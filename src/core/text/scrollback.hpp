@@ -45,6 +45,10 @@ namespace telnetica {
 
     void setColumns(int columns);
 
+    // Keeps at most `lines` committed lines (at least one), dropping the
+    // oldest at once.
+    void setCapacity(std::size_t lines);
+
     int columns() const {
       return columns_;
     }
