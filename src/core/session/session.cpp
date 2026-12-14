@@ -57,6 +57,13 @@ namespace telnetica {
     return Failure::Other;
   }
 
+  NetworkError networkErrorFor(const error_code &ec) {
+    if (!ec)
+      return {};
+    return {.code   = ec.value(),
+            .system = ec.category() == boost::system::system_category()};
+  }
+
   telnet::Policy clientPolicy() {
     telnet::Policy p;
     p.allow(telnet::Side::Remote, telnet::opt::Echo)
@@ -108,7 +115,7 @@ namespace telnetica {
     localEcho_ = options.localEcho;
 
     state_ = SessionState::Connecting;
-    listener_->stateChanged(state_, Failure::None, 0);
+    listener_->stateChanged(state_, Failure::None, {});
 
     const auto gen  = generation_;
     auto       self = shared_from_this();
@@ -139,7 +146,7 @@ namespace telnetica {
                 self->timer_.cancel();
                 self->state_ = SessionState::Connected;
                 log::write("session", "connected to " + self->where_);
-                self->listener_->stateChanged(self->state_, Failure::None, 0);
+                self->listener_->stateChanged(self->state_, Failure::None, {});
                 self->startRead();
               });
         });
@@ -245,15 +252,16 @@ namespace telnetica {
     state_ = SessionState::Disconnected;
     log::write("session", "disconnected from " + where_ + ": " +
                               std::string(describe(failure)) +
-                              (ec ? " (" + ec.message() + ", " +
-                                        std::to_string(ec.value()) + ")"
+                              (ec ? " (" + std::string(ec.category().name()) +
+                                        " " + std::to_string(ec.value()) +
+                                        ": " + ec.message() + ")"
                                   : std::string()));
     std::string tail;
     decoder_->flush(tail);
     ansi_.feed(tail, lines_);
     publish();
     setPasswordMode(false);
-    listener_->stateChanged(state_, failure, ec.value());
+    listener_->stateChanged(state_, failure, networkErrorFor(ec));
   }
 
   void Session::close() {

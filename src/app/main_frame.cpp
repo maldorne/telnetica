@@ -133,13 +133,39 @@ namespace telnetica::app {
       return text->HasFlag(wxTE_PASSWORD);
     }
 
-    // Why a line of a file was not used, to follow "Could not read FILE,
-    // line N: ".
+    // Why a value of the wrong type was ignored.
+    wxString typeReason(const config::ConfigProblem &p) {
+      switch (p.expected) {
+      case config::ValueType::Boolean:
+        return wxString::Format(tr("%s must be true or false, so it was ignored"),
+                                fromUtf8(p.detail));
+      case config::ValueType::Integer:
+        return wxString::Format(tr("%s must be a whole number, so it was ignored"),
+                                fromUtf8(p.detail));
+      case config::ValueType::String:
+        return wxString::Format(tr("%s must be text in quotes, so it was ignored"),
+                                fromUtf8(p.detail));
+      }
+      return wxString::Format(tr("%s has the wrong type, so it was ignored"),
+                              fromUtf8(p.detail));
+    }
+
+    // Why a file, or a line of it, was not used, to follow "Could not read
+    // FILE, line N: ". The parser's own message is English and goes to the
+    // debug log only.
     wxString problemReason(const config::ConfigProblem &p) {
       using config::ProblemCode;
-      switch (p.code) {
+      switch (ProblemCode{p.code}) {
+      case ProblemCode::NoHomeDirectory:
+        return tr("your home folder could not be found");
+      case ProblemCode::FolderUnreadable:
+        return tr("the folder cannot be opened");
+      case ProblemCode::FileUnchecked:
+        return tr("the file cannot be checked");
+      case ProblemCode::FileUnreadable:
+        return tr("the file cannot be read");
       case ProblemCode::Parse:
-        return fromUtf8(p.detail);  // the parser's own words, in English
+        return tr("the file is not valid TOML");
       case ProblemCode::MissingHost:
         return tr("the host is missing");
       case ProblemCode::BadHost:
@@ -149,28 +175,21 @@ namespace telnetica::app {
       case ProblemCode::DuplicateName:
         return wxString::Format(tr("a MUD named %s already exists"), fromUtf8(p.detail));
       case ProblemCode::WrongType:
-        switch (p.expected) {
-        case config::ValueType::Boolean:
-          return wxString::Format(tr("%s must be true or false, so it was ignored"),
-                                  fromUtf8(p.detail));
-        case config::ValueType::Integer:
-          return wxString::Format(tr("%s must be a whole number, so it was ignored"),
-                                  fromUtf8(p.detail));
-        case config::ValueType::String:
-          return wxString::Format(tr("%s must be text in quotes, so it was ignored"),
-                                  fromUtf8(p.detail));
-        }
-        break;
-      default:
-        break;
+        return typeReason(p);
       }
-      return {};
+      return tr("the file cannot be used");
     }
 
     wxString problemText(const config::ConfigProblem &p) {
       using config::ProblemCode;
       const wxString file = wxString::FromUTF8(p.file.string());
-      switch (p.code) {
+      const auto inLine = [&p, &file] {
+        if (p.line > 0)
+          return wxString::Format(tr("Could not read %s, line %d: %s"), file,
+                                  p.line, problemReason(p));
+        return wxString::Format(tr("Could not read %s: %s"), file, problemReason(p));
+      };
+      switch (ProblemCode{p.code}) {
       case ProblemCode::NoHomeDirectory:
         return wxString::Format(
             tr("Your home folder could not be found, so settings are kept in %s for now."),
@@ -181,13 +200,15 @@ namespace telnetica::app {
         return wxString::Format(tr("Could not check %s."), file);
       case ProblemCode::FileUnreadable:
         return wxString::Format(tr("Could not read %s."), file);
-      default:
-        break;
+      case ProblemCode::Parse:
+      case ProblemCode::MissingHost:
+      case ProblemCode::BadHost:
+      case ProblemCode::BadPort:
+      case ProblemCode::DuplicateName:
+      case ProblemCode::WrongType:
+        return inLine();
       }
-      if (p.line > 0)
-        return wxString::Format(tr("Could not read %s, line %d: %s"), file,
-                                p.line, problemReason(p));
-      return wxString::Format(tr("Could not read %s: %s"), file, problemReason(p));
+      return inLine();
     }
 
   }  // namespace
@@ -554,7 +575,7 @@ namespace telnetica::app {
     input_->setPasswordMode(hidden);
   }
 
-  void MainFrame::onState(SessionState state, Failure failure, int errorCode) {
+  void MainFrame::onState(SessionState state, Failure failure, NetworkError error) {
     const bool wasConnected = state_ == SessionState::Connected;
     state_ = state;
     switch (state) {
@@ -571,7 +592,7 @@ namespace telnetica::app {
       storeHistory();
       if (reconnecting_ && failure == Failure::None)
         break;
-      output_->appendSystem(failureText(failure, errorCode, wasConnected) + " " +
+      output_->appendSystem(failureText(failure, error, wasConnected) + " " +
                             reconnectHint());
       input_->setPasswordMode(false);
       break;
@@ -579,7 +600,7 @@ namespace telnetica::app {
     updateTitle();
   }
 
-  wxString MainFrame::failureText(Failure failure, int errorCode,
+  wxString MainFrame::failureText(Failure failure, NetworkError error,
                                   bool wasConnected) const {
     const wxString host = last_ ? fromUtf8(last_->options.host) : wxString();
     const wxString where =
@@ -604,8 +625,10 @@ namespace telnetica::app {
       return wxString::Format(tr("The connection to %s was interrupted."), where);
     case Failure::Other: {
       // The system's own text for the error is English: it goes to the
-      // debug log, and the user gets its number.
-      const wxString reason = wxString::Format(tr("network error %d"), errorCode);
+      // debug log, and the user gets its number when the system gave one.
+      const wxString reason = error.system
+                                  ? wxString::Format(tr("network error %d"), error.code)
+                                  : tr("a network error");
       if (wasConnected)
         return wxString::Format(tr("Connection lost: %s."), reason);
       return wxString::Format(tr("Could not connect to %s: %s."), where, reason);

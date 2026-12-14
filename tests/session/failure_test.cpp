@@ -6,6 +6,8 @@
 
 using telnetica::Failure;
 using telnetica::failureFor;
+using telnetica::NetworkError;
+using telnetica::networkErrorFor;
 namespace e = boost::asio::error;
 
 TEST_CASE("network errors map to the failures the interface words") {
@@ -22,4 +24,13 @@ TEST_CASE("network errors map to the failures the interface words") {
   CHECK(failureFor(e::connection_aborted) == Failure::Reset);
   CHECK(failureFor(e::broken_pipe) == Failure::Reset);
   CHECK(failureFor(e::no_buffer_space) == Failure::Other);
+}
+
+TEST_CASE("only the system's error numbers are meant for the user") {
+  const boost::system::error_code refused = e::connection_refused;
+  CHECK(networkErrorFor(refused) == NetworkError{.code = refused.value(), .system = true});
+  CHECK_FALSE(networkErrorFor(e::eof).system);
+  CHECK_FALSE(networkErrorFor(e::host_not_found).system);
+  CHECK_FALSE(networkErrorFor(e::already_open).system);
+  CHECK(networkErrorFor({}) == NetworkError{});
 }

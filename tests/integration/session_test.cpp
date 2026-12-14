@@ -34,6 +34,7 @@ namespace {
       std::string                                     text;  // committed lines
       StyledLine                                      partial;
       std::vector<std::pair<SessionState, Failure>>   states;
+      std::vector<telnetica::NetworkError>            errors;
       std::vector<bool>                               echoes;
     };
 
@@ -48,8 +49,12 @@ namespace {
       update([&](Seen &s) { s.partial = std::move(line); });
     }
 
-    void stateChanged(SessionState state, Failure failure, int) override {
-      update([&](Seen &s) { s.states.emplace_back(state, failure); });
+    void stateChanged(SessionState state, Failure failure,
+                      telnetica::NetworkError error) override {
+      update([&](Seen &s) {
+        s.states.emplace_back(state, failure);
+        s.errors.push_back(error);
+      });
     }
 
     void echoModeChanged(bool hidden) override {
@@ -230,8 +235,11 @@ TEST_CASE("a refused connection is reported") {
   o.host = "127.0.0.1";
   o.port = port;
   session->connect(o);
-  CHECK(recorder->waitFor(
+  REQUIRE(recorder->waitFor(
       lastState(SessionState::Disconnected, Failure::Refused)));
+  const auto error = recorder->snapshot().errors.back();
+  CHECK(error.system);
+  CHECK(error.code != 0);
 }
 
 TEST_CASE("an unknown host is reported") {

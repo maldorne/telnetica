@@ -33,9 +33,9 @@ namespace telnetica::app {
     }
 
     void stateChanged(SessionState state, Failure failure,
-                      int errorCode) override {
-      post([state, failure, errorCode](Target &t) {
-        t.onState(state, failure, errorCode);
+                      NetworkError error) override {
+      post([state, failure, error](Target &t) {
+        t.onState(state, failure, error);
       });
     }
 

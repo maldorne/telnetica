@@ -29,12 +29,21 @@ namespace telnetica::config {
     String
   };
 
+  // A value that has to be given: it has no default, so leaving it out of
+  // an initializer does not compile.
+  template <typename T> struct Required {
+    Required(T v) : value(v) {}
+    operator T() const { return value; }
+    T value;
+  };
+
   // A configuration file that could not be used. `line` is 1-based; 0 when
-  // the problem is not tied to a line (an unreadable file).
+  // the problem is not tied to a line (an unreadable file). `code` must be
+  // given.
   struct ConfigProblem {
     std::filesystem::path file;
     int                   line = 0;
-    ProblemCode           code = ProblemCode::FileUnreadable;
+    Required<ProblemCode> code;
     std::string           detail;
     ValueType             expected = ValueType::String;
     std::error_code       error;

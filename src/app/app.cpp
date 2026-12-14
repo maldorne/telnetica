@@ -79,15 +79,19 @@ private:
   std::unique_ptr<telnetica::app::AppContext> context_;
 };
 
+#ifdef __WXOSX__
 wxIMPLEMENT_APP_NO_MAIN(TelneticaApp);
 
 int main(int argc, char **argv) {
-  // The system's own text follows the language setting only if it is set
-  // before the toolkit starts, so the setting is read here once; OnInit
-  // reads it again and reports any problem with the file.
+  // On macOS the system's own text follows the language setting only if it
+  // is set before the toolkit starts, so the setting is read here once;
+  // OnInit reads it again and reports any problem with the file.
   std::string language;
   if (const auto paths = config::defaultPaths())
     language = config::loadSettings(paths->settingsFile()).settings.language;
   telnetica::app::setSystemLanguage(language);
   return wxEntry(argc, argv);
 }
+#else
+wxIMPLEMENT_APP(TelneticaApp);
+#endif

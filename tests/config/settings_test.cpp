@@ -1,3 +1,5 @@
+#include <type_traits>
+
 #include <doctest/doctest.h>
 
 #include "core/config/files.hpp"
@@ -5,6 +7,9 @@
 #include "support/temp_dir.hpp"
 
 using namespace telnetica::config;
+
+// A problem always says what went wrong: its code cannot be left out.
+static_assert(!std::is_default_constructible_v<ConfigProblem>);
 
 TEST_CASE("a missing settings file gives the defaults and no problem") {
   test_support::TempDir dir;

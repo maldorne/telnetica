@@ -37,7 +37,7 @@ namespace telnetica::app {
     // Session events, on the UI thread (see SessionBridge).
     void onLines(std::vector<StyledLine> lines);
     void onPartial(StyledLine line);
-    void onState(SessionState state, Failure failure, int errorCode);
+    void onState(SessionState state, Failure failure, NetworkError error);
     void onEcho(bool hidden);
 
   private:
@@ -56,7 +56,7 @@ namespace telnetica::app {
     void     about();
     void     updateTitle();
     // `wasConnected`: the session had connected before it failed.
-    wxString failureText(Failure failure, int errorCode, bool wasConnected) const;
+    wxString failureText(Failure failure, NetworkError error, bool wasConnected) const;
     void     onClose(wxCloseEvent &event);
     void     applySettings(const config::Settings &settings);
     void     choosePreset(std::string_view id);

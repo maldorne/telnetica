@@ -42,6 +42,17 @@ namespace telnetica {
   // The failure a network error stands for.
   Failure failureFor(const boost::system::error_code &ec);
 
+  // The network error behind a failure, as the UI may show it. `code` is a
+  // number the user can look up only when `system` is set (it comes from
+  // the operating system); other numbers mean nothing outside the library.
+  struct NetworkError {
+    int  code   = 0;
+    bool system = false;
+    bool operator==(const NetworkError &) const = default;
+  };
+
+  NetworkError networkErrorFor(const boost::system::error_code &ec);
+
   struct ConnectOptions {
     std::string               host;
     std::uint16_t             port      = 23;
@@ -56,10 +67,10 @@ namespace telnetica {
     virtual ~SessionListener() = default;
     virtual void linesAppended(std::vector<StyledLine> lines) = 0;
     virtual void partialLineChanged(StyledLine line) = 0;
-    // `errorCode` is the system's number for the network error behind a
-    // failure, 0 when there was none; its text goes to the debug log only.
+    // `error` is the network error behind a failure, empty when there was
+    // none; its text goes to the debug log only.
     virtual void stateChanged(SessionState state, Failure failure,
-                              int errorCode) = 0;
+                              NetworkError error) = 0;
     virtual void echoModeChanged(bool hidden) = 0;
   };
 

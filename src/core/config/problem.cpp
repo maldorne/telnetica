@@ -6,7 +6,7 @@ namespace telnetica::config {
     const auto withError = [&p](std::string text) {
       return p.error ? text + ": " + p.error.message() : text;
     };
-    switch (p.code) {
+    switch (ProblemCode{p.code}) {
     case ProblemCode::NoHomeDirectory:
       return "no home directory; using a temporary one";
     case ProblemCode::FolderUnreadable:
@@ -34,7 +34,7 @@ namespace telnetica::config {
       case ValueType::String:
         return p.detail + " must be a string; ignored";
       }
-      break;
+      return p.detail + " has the wrong type; ignored";
     }
     return "unknown problem";
   }
