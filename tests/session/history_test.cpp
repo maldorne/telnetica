@@ -38,3 +38,12 @@ TEST_CASE("adding resets the cursor") {
   h.add("b");
   CHECK(h.previous("") == "b");
 }
+
+TEST_CASE("replace keeps the newest entries and resets the cursor") {
+  telnetica::History h(2);
+  h.add("old");
+  h.replace({"a", "", "b", "c"});
+  REQUIRE(h.entries().size() == 2);
+  CHECK(h.entries().front() == "b");
+  CHECK(h.previous("") == "c");
+}

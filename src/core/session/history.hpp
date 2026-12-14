@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace telnetica {
 
@@ -15,6 +16,10 @@ namespace telnetica {
 
     // Stores a command; ignores empty ones and a repeat of the newest.
     void add(std::string entry);
+
+    // Replaces every entry (oldest first), e.g. with a saved history. Empty
+    // entries are skipped; only the newest `capacity` are kept.
+    void replace(std::vector<std::string> entries);
 
     // Up: the entry before the cursor. `current` is the text being edited,
     // kept so Down past the newest entry gives it back.

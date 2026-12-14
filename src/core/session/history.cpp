@@ -16,6 +16,17 @@ namespace telnetica {
     draft_.clear();
   }
 
+  void History::replace(std::vector<std::string> entries) {
+    entries_.clear();
+    for (auto &entry : entries)
+      if (!entry.empty())
+        entries_.push_back(std::move(entry));
+    while (entries_.size() > capacity_)
+      entries_.pop_front();
+    cursor_ = entries_.size();
+    draft_.clear();
+  }
+
   std::optional<std::string> History::previous(std::string_view current) {
     if (cursor_ == entries_.size())
       draft_ = std::string(current);
