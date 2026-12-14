@@ -24,6 +24,7 @@ namespace telnetica::app {
       IdNewConnection = wxID_HIGHEST + 1,
       IdReconnect,
       IdDisconnect,
+      IdUndo,
       // Own ids for the Edit menu: on macOS wx maps the stock ids to the
       // native copy:/cut:/paste:/selectAll: actions, which go to the focused
       // input field and never reach the output view's selection.
@@ -61,18 +62,26 @@ namespace telnetica::app {
       return text->HasFlag(wxTE_PASSWORD);
     }
 
+    wxString problemText(const config::ConfigProblem &p) {
+      const wxString file = wxString::FromUTF8(p.file.string());
+      if (p.line > 0)
+        return wxString::Format(tr("Could not read %s, line %d: %s"), file,
+                                p.line, fromUtf8(p.message));
+      return wxString::Format(tr("Could not read %s: %s"), file, fromUtf8(p.message));
+    }
+
   }  // namespace
 
-  MainFrame::MainFrame(Engine &engine)
+  MainFrame::MainFrame(AppContext &context)
       : wxFrame(nullptr, wxID_ANY, "Telnetica", wxDefaultPosition,
                 wxSize(920, 640)),
-        engine_(engine),
+        ctx_(context),
         theme_(themeFrom(config::defaultPreset(
             wxSystemSettings::GetAppearance().IsDark()))) {
     SetMinClientSize(wxSize(480, 320));
     bridge_ = std::make_shared<SessionBridge<MainFrame>>(this, alive_);
 
-    form_      = new ConnectPanel(this);
+    form_      = new ConnectPanel(this, ctx_.muds);
     output_    = new OutputView(this, theme_);
     separator_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
     separator_->SetBackgroundColour(theme_.separator);
@@ -85,7 +94,17 @@ namespace telnetica::app {
     sizer->Add(input_, wxSizerFlags().Expand());
     SetSizer(sizer);
 
-    form_->onConnect = [this](const ConnectOptions &o) { connect(o); };
+    form_->onConnect = [this](const ConnectRequest &r) { connect(r); };
+    form_->prefill(ctx_.settings.get());
+    if (!ctx_.problems.empty()) {
+      wxString text;
+      for (const auto &p : ctx_.problems) {
+        const wxString line = problemText(p);
+        output_->appendSystem(line);  // shown when the output first appears
+        text += (text.empty() ? "" : "\n") + line;
+      }
+      form_->showNotice(text);
+    }
     input_->onSubmit = [this](const std::string &line) { submit(line); };
     input_->onPage   = [this](int pages) { output_->scrollByPages(pages); };
 
@@ -106,6 +125,8 @@ namespace telnetica::app {
     connection->Append(wxID_EXIT);  // macOS moves it to the application menu
 
     auto *edit = new wxMenu;
+    edit->Append(IdUndo, tr("Undo\tCtrl+Z"));
+    edit->AppendSeparator();
     edit->Append(IdCut, tr("Cut\tCtrl+X"));
     edit->Append(IdCopy, tr("Copy\tCtrl+C"));
     edit->Append(IdPaste, tr("Paste\tCtrl+V"));
@@ -132,6 +153,7 @@ namespace telnetica::app {
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
       e.Enable(last_.has_value());
     }, IdReconnect);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { undo(); }, IdUndo);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { copy(); }, IdCopy);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, IdCut);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { selectAll(); }, IdSelectAll);
@@ -160,12 +182,16 @@ namespace telnetica::app {
     input_->focus();
   }
 
-  void MainFrame::connect(const ConnectOptions &options) {
-    last_ = options;
+  void MainFrame::connect(const ConnectRequest &request) {
+    last_ = request;
+    ctx_.settings.update([&request](config::Settings &s) {
+      s.last = config::LastConnection{request.mudId, request.options.host,
+                                      request.options.port, request.options.encoding};
+    });
     showOutput();
     if (!session_)
-      session_ = engine_.createSession(bridge_);
-    session_->connect(options);
+      session_ = ctx_.engine.createSession(bridge_);
+    session_->connect(request.options);
   }
 
   void MainFrame::reconnect() {
@@ -182,8 +208,8 @@ namespace telnetica::app {
         reconnectAsked_ = now;
         output_->appendSystem(
             wxString::Format(tr("Still connected to %s:%u."),
-                             fromUtf8(last_->host),
-                             static_cast<unsigned>(last_->port)) +
+                             fromUtf8(last_->options.host),
+                             static_cast<unsigned>(last_->options.port)) +
             " " + reconnectAgainHint());
         return;
       }
@@ -228,6 +254,16 @@ namespace telnetica::app {
       output_->selectAll();
   }
 
+  // Cmd+Z: the focused text field's own undo, else the last deleted MUD.
+  void MainFrame::undo() {
+    if (auto *text = focusedText(); text && text->CanUndo()) {
+      text->Undo();
+      return;
+    }
+    if (form_->IsShown())
+      form_->undoDelete();
+  }
+
   void MainFrame::about() {
     wxAboutDialogInfo info;
     info.SetName("Telnetica");
@@ -256,8 +292,8 @@ namespace telnetica::app {
     case SessionState::Connecting:
       reconnecting_ = false;
       output_->appendSystem(wxString::Format(tr("Connecting to %s:%u…"),
-                                             fromUtf8(last_->host),
-                                             static_cast<unsigned>(last_->port)));
+                                             fromUtf8(last_->options.host),
+                                             static_cast<unsigned>(last_->options.port)));
       break;
     case SessionState::Connected:
       output_->appendSystem(tr("Connected."));
@@ -275,9 +311,9 @@ namespace telnetica::app {
 
   wxString MainFrame::failureText(Failure failure,
                                   const std::string &detail) const {
-    const wxString host = last_ ? fromUtf8(last_->host) : wxString();
+    const wxString host = last_ ? fromUtf8(last_->options.host) : wxString();
     const wxString where =
-        last_ ? wxString::Format("%s:%u", host, static_cast<unsigned>(last_->port))
+        last_ ? wxString::Format("%s:%u", host, static_cast<unsigned>(last_->options.port))
               : wxString();
     switch (failure) {
     case Failure::None:
@@ -316,10 +352,10 @@ namespace telnetica::app {
       status = tr("disconnected");
       break;
     }
-    const wxString host = fromUtf8(last_->host);
+    const wxString host = fromUtf8(last_->name);
     const wxString dot  = wxString::FromUTF8(" · ");
 #ifdef __WXOSX__
-    const auto *info = encoding::findEncoding(last_->encoding);
+    const auto *info = encoding::findEncoding(last_->options.encoding);
     SetTitle(host);
     setWindowSubtitle(this, status + dot +
                                 (info ? fromUtf8(info->id).Upper() : wxString()));

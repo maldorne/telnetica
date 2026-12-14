@@ -10,11 +10,11 @@
 
 #include "app/session_bridge.hpp"
 #include "app/theme.hpp"
-#include "core/session/engine.hpp"
+#include "app/app_context.hpp"
+#include "app/connect_panel.hpp"
 
 namespace telnetica::app {
 
-  class ConnectPanel;
   class InputLine;
   class OutputView;
 
@@ -22,7 +22,7 @@ namespace telnetica::app {
   // No toolbar, no status bar; state shows in the title and as system lines.
   class MainFrame : public wxFrame {
   public:
-    explicit MainFrame(Engine &engine);
+    explicit MainFrame(AppContext &context);
 
     // Session events, on the UI thread (see SessionBridge).
     void onLines(std::vector<StyledLine> lines);
@@ -34,24 +34,25 @@ namespace telnetica::app {
     void     buildMenus();
     void     showForm();
     void     showOutput();
-    void     connect(const ConnectOptions &options);
+    void     connect(const ConnectRequest &request);
     void     reconnect();
     void     disconnect();
     void     submit(const std::string &line);
     void     copy();
     void     cut();
     void     selectAll();
+    void     undo();
     void     about();
     void     updateTitle();
     wxString failureText(Failure failure, const std::string &detail) const;
     void     onClose(wxCloseEvent &event);
 
-    Engine                                    &engine_;
+    AppContext                                &ctx_;
     Theme                                      theme_;
     std::shared_ptr<int>                       alive_ = std::make_shared<int>(0);
     std::shared_ptr<SessionBridge<MainFrame>>  bridge_;
     std::shared_ptr<Session>                   session_;
-    std::optional<ConnectOptions>              last_;
+    std::optional<ConnectRequest>              last_;
     SessionState   state_     = SessionState::Disconnected;
     bool           reconnecting_ = false;
     std::optional<std::chrono::steady_clock::time_point> reconnectAsked_;

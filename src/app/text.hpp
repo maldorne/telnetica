@@ -2,6 +2,8 @@
 
 #include <string_view>
 
+#include <wx/colour.h>
+#include <wx/settings.h>
 #include <wx/string.h>
 #include <wx/translation.h>
 
@@ -21,6 +23,31 @@ namespace telnetica::app {
   // Text from the core, which is always UTF-8.
   inline wxString fromUtf8(std::string_view text) {
     return wxString::FromUTF8(text.data(), text.size());
+  }
+
+  // Secondary text on a list or panel: 60% of the way from the background to
+  // the text colour, which keeps WCAG AA on both system appearances
+  // (wx's "grey text" is the disabled colour, too faint to read).
+  inline wxColour secondaryText() {
+    const wxColour fg = wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOXTEXT);
+    const wxColour bg = wxSystemSettings::GetColour(wxSYS_COLOUR_LISTBOX);
+    const auto     m  = [](unsigned char a, unsigned char b) {
+      return static_cast<unsigned char>((a * 6 + b * 4) / 10);
+    };
+    return wxColour(m(fg.Red(), bg.Red()), m(fg.Green(), bg.Green()),
+                    m(fg.Blue(), bg.Blue()));
+  }
+
+  // Markup for a list cell in the secondary colour (the column's renderer
+  // must have markup enabled).
+  inline wxString dimMarkup(const wxString &text) {
+    wxString escaped = text;
+    escaped.Replace("&", "&amp;");
+    escaped.Replace("<", "&lt;");
+    escaped.Replace(">", "&gt;");
+    return "<span foreground=\"" +
+           secondaryText().GetAsString(wxC2S_HTML_SYNTAX) + "\">" + escaped +
+           "</span>";
   }
 
 }  // namespace telnetica::app
