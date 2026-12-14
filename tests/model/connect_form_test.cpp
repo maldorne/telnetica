@@ -1,0 +1,68 @@
+#include <doctest/doctest.h>
+
+#include "core/model/connect_form.hpp"
+
+using namespace telnetica;
+
+TEST_CASE("connect options come from trimmed fields") {
+  const FormFields f{" Maldorne ", " mud.maldorne.org ", " 4000 ", "iso-8859-1"};
+  const auto       o = connectOptionsFrom(f);
+  REQUIRE(o);
+  CHECK(o->host == "mud.maldorne.org");
+  CHECK(o->port == 4000);
+  CHECK(o->encoding == "iso-8859-1");
+}
+
+TEST_CASE("an empty port means the default port") {
+  const auto o = connectOptionsFrom({"", "localhost", "", "utf-8"});
+  REQUIRE(o);
+  CHECK(o->port == kDefaultPort);
+}
+
+TEST_CASE("a host is required") {
+  CHECK(connectOptionsFrom({"Name", "   ", "23", "utf-8"}).error() ==
+        FormError::MissingHost);
+}
+
+TEST_CASE("ports are whole numbers from 1 to 65535") {
+  for (const char *bad : {"0", "65536", "12a", "-1", "+23", "123456", "4 000"}) {
+    CAPTURE(bad);
+    CHECK(connectOptionsFrom({"", "h", bad, "utf-8"}).error() == FormError::BadPort);
+  }
+  CHECK(connectOptionsFrom({"", "h", "1", "utf-8"})->port == 1);
+  CHECK(connectOptionsFrom({"", "h", "65535", "utf-8"})->port == 65535);
+}
+
+TEST_CASE("encodings are canonical, and unknown ones fall back to UTF-8") {
+  CHECK(connectOptionsFrom({"", "h", "", "latin1"})->encoding == "iso-8859-1");
+  CHECK(connectOptionsFrom({"", "h", "", ""})->encoding == "utf-8");
+  CHECK(connectOptionsFrom({"", "h", "", "nope"})->encoding == "utf-8");
+}
+
+TEST_CASE("saving needs a name") {
+  CHECK(mudFrom({"  ", "h", "23", "utf-8"}).error() == FormError::MissingName);
+  const auto m = mudFrom({" Maldorne ", "mud.maldorne.org", "4000", "iso-8859-1"});
+  REQUIRE(m);
+  CHECK(m->id.empty());
+  CHECK(m->name == "Maldorne");
+  CHECK(m->host == "mud.maldorne.org");
+  CHECK(m->port == 4000);
+  CHECK(m->encoding == "iso-8859-1");
+}
+
+TEST_CASE("fields differ from a MUD only when saving would change it") {
+  config::Mud m;
+  m.id       = "maldorne";
+  m.name     = "Maldorne";
+  m.host     = "mud.maldorne.org";
+  m.port     = 4000;
+  m.encoding = "iso-8859-1";
+  const FormFields same = fieldsFrom(m);
+  CHECK(same.port == "4000");
+  CHECK_FALSE(differs(same, m));
+  CHECK_FALSE(differs({"Maldorne ", "mud.maldorne.org", "4000 ", "iso-8859-1"}, m));
+  CHECK(differs({"Maldorne ES", "mud.maldorne.org", "4000", "iso-8859-1"}, m));
+  CHECK(differs({"Maldorne", "mud.maldorne.org", "5000", "iso-8859-1"}, m));
+  CHECK(differs({"Maldorne", "mud.maldorne.org", "4000", "utf-8"}, m));
+  CHECK(differs({"Maldorne", "mud.maldorne.org", "x", "iso-8859-1"}, m));
+}
