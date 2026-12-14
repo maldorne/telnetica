@@ -175,4 +175,32 @@ TEST_CASE("ensureFile creates a missing private file and leaves an existing one 
   CHECK(readFile(file) == "kept");
 }
 
+TEST_CASE("ensureFile tightens an existing private file to 0600") {
+  test_support::TempDir dir;
+  const auto            file = dir.path() / "t.log";
+  REQUIRE(writeFileAtomic(file, "kept"));
+  fs::permissions(file, fs::perms::owner_read | fs::perms::owner_write |
+                            fs::perms::group_read | fs::perms::others_read);
+  REQUIRE(ensureFile(file, FileAccess::Private));
+  CHECK((fs::status(file).permissions() & fs::perms::mask) ==
+        (fs::perms::owner_read | fs::perms::owner_write));
+  CHECK(readFile(file) == "kept");
+}
+
+TEST_CASE("ensureFile refuses a private file that is a symlink") {
+  test_support::TempDir dir;
+  const auto            target = dir.path() / "elsewhere.txt";
+  const auto            link   = dir.path() / "t.log";
+  REQUIRE(writeFileAtomic(target, "secret"));
+  fs::permissions(target, fs::perms::owner_read | fs::perms::owner_write |
+                              fs::perms::group_read);
+  fs::create_symlink(target, link);
+  std::string error;
+  CHECK_FALSE(ensureFile(link, FileAccess::Private, &error));
+  CHECK_FALSE(error.empty());
+  CHECK((fs::status(target).permissions() & fs::perms::mask) ==
+        (fs::perms::owner_read | fs::perms::owner_write |
+         fs::perms::group_read));
+}
+
 #endif

@@ -91,6 +91,11 @@ namespace telnetica::config {
 
     void syncDirectory(const fs::path &) {}
 
+    std::expected<void, std::string> checkExisting(const fs::path &,
+                                                   FileAccess) {
+      return {};
+    }
+
     int makeDirectory(const fs::path &dir, FileAccess) {
       std::error_code ec;
       if (fs::create_directory(dir, ec) || !ec)
@@ -174,6 +179,26 @@ namespace telnetica::config {
           return 0;
       }
       return errno;
+    }
+
+    // An existing file about to be opened for appending: a Private one must
+    // be a regular file, not a symlink that the append would follow, and is
+    // tightened to 0600 when it is looser.
+    std::expected<void, std::string> checkExisting(const fs::path &file,
+                                                   FileAccess      access) {
+      if (access != FileAccess::Private)
+        return {};
+      struct stat st {};
+      if (::lstat(file.c_str(), &st) != 0)
+        return std::unexpected(file.string() + ": " + errnoText(errno));
+      if (S_ISLNK(st.st_mode))
+        return std::unexpected(file.string() + " is a symbolic link");
+      if (!S_ISREG(st.st_mode))
+        return std::unexpected(file.string() + " is not a regular file");
+      if ((st.st_mode & 07777) != 0600 && ::chmod(file.c_str(), 0600) != 0)
+        return std::unexpected("cannot make " + file.string() +
+                               " private: " + errnoText(errno));
+      return {};
     }
 
 #endif
@@ -277,8 +302,11 @@ namespace telnetica::config {
       return fail(made.error());
     Handle    fd   = -1;
     const int code = createExclusive(file, fd, access);
-    if (code == EEXIST)
+    if (code == EEXIST) {
+      if (const auto ok = checkExisting(file, access); !ok)
+        return fail(ok.error());
       return true;
+    }
     if (code != 0)
       return fail("cannot create " + file.string() + ": " + errnoText(code));
     if (const int e = closeFile(fd); e != 0)

@@ -32,6 +32,10 @@ namespace telnetica::config {
           !ok) {
         if (ok.error() == MudError::MissingHost)
           return problem(t.get("host"), "host is missing");
+        if (ok.error() == MudError::BadHost)
+          return problem(t.get("host"),
+                         "host must be a name or address, without a user "
+                         "name or path");
         return problem(t.get("port"), "port must be a number from 1 to 65535");
       }
       m.host = std::string(trimAscii(*host));
@@ -72,8 +76,18 @@ namespace telnetica::config {
 
   std::expected<void, MudError> checkAddress(std::string_view host,
                                              std::int64_t     port) {
-    if (trimAscii(host).empty())
+    host = trimAscii(host);
+    if (host.empty())
       return std::unexpected(MudError::MissingHost);
+    for (std::size_t i = 0; i < host.size(); ++i) {
+      const auto c = static_cast<unsigned char>(host[i]);
+      // U+0080 to U+00A0 (C1 controls and no-break space) in UTF-8.
+      const bool c1 = c == 0xC2 && i + 1 < host.size() &&
+                      static_cast<unsigned char>(host[i + 1]) >= 0x80 &&
+                      static_cast<unsigned char>(host[i + 1]) <= 0xA0;
+      if (c <= 0x20 || c == 0x7F || c == '@' || c == '/' || c == '\\' || c1)
+        return std::unexpected(MudError::BadHost);
+    }
     if (port < 1 || port > 65535)
       return std::unexpected(MudError::BadPort);
     return {};

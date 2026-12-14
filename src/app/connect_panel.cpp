@@ -379,6 +379,10 @@ namespace telnetica::app {
     case FormError::MissingHost:
       showError(tr("Enter the host name or address of the MUD."), host_, error_);
       return;
+    case FormError::BadHost:
+      showError(tr("Enter a host name or address, without a user name or path."),
+                host_, error_);
+      return;
     case FormError::BadPort:
       showError(tr("Enter a port between 1 and 65535."), port_, error_);
       return;
@@ -399,6 +403,9 @@ namespace telnetica::app {
       return;
     case config::MudError::MissingHost:
       showFormError(FormError::MissingHost);
+      return;
+    case config::MudError::BadHost:
+      showFormError(FormError::BadHost);
       return;
     case config::MudError::BadPort:
       showFormError(FormError::BadPort);

@@ -35,7 +35,8 @@ namespace telnetica::app {
   // Secondary line under the window title (macOS); no-op elsewhere.
   void setWindowSubtitle(wxTopLevelWindow *window, const wxString &subtitle);
 
-  // Shows the file selected in Finder (macOS) or opens its folder elsewhere.
+  // Shows the file selected in Finder (macOS) or opens its folder elsewhere;
+  // when the file does not exist, opens the folder it would be in.
   void revealInFileManager(const wxString &path);
 
 }  // namespace telnetica::app

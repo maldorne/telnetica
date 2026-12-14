@@ -36,10 +36,20 @@ namespace telnetica {
   std::expected<ConnectOptions, FormError> connectOptionsFrom(const FormFields &f) {
     const std::string_view host = trimAscii(f.host);
     const std::int64_t     port = parsePort(f.port);
-    if (const auto ok = config::checkAddress(host, port); !ok)
-      return std::unexpected(ok.error() == config::MudError::MissingHost
-                                 ? FormError::MissingHost
-                                 : FormError::BadPort);
+    if (const auto ok = config::checkAddress(host, port); !ok) {
+      switch (ok.error()) {
+      case config::MudError::MissingHost:
+        return std::unexpected(FormError::MissingHost);
+      case config::MudError::BadHost:
+        return std::unexpected(FormError::BadHost);
+      case config::MudError::BadPort:
+      case config::MudError::EmptyName:
+      case config::MudError::DuplicateName:
+      case config::MudError::NotFound:
+      case config::MudError::WriteFailed:
+        return std::unexpected(FormError::BadPort);
+      }
+    }
     ConnectOptions o;
     o.host     = std::string(host);
     o.port     = static_cast<std::uint16_t>(port);

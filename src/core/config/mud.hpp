@@ -30,6 +30,7 @@ namespace telnetica::config {
   enum class MudError : std::uint8_t {
     EmptyName,
     MissingHost,
+    BadHost,
     BadPort,
     DuplicateName,
     NotFound,
@@ -37,7 +38,10 @@ namespace telnetica::config {
   };
 
   // The rules a MUD's address must meet, the same when loading and saving:
-  // a host that is not blank and a port from 1 to 65535.
+  // a host that is not blank and a port from 1 to 65535. Surrounding spaces
+  // are ignored; a host with spaces, control characters, '@', '/' or '\\'
+  // inside (a user name, a path or a URL) is BadHost. IPv6 literals, with or
+  // without brackets, and non-ASCII names are accepted.
   std::expected<void, MudError> checkAddress(std::string_view host,
                                              std::int64_t     port);
 

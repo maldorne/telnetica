@@ -77,6 +77,11 @@ namespace telnetica::app {
 
   void revealInFileManager(const wxString &path) {
     NSURL *url = [NSURL fileURLWithPath:ns(path)];
+    if (![url checkResourceIsReachableAndReturnError:nil]) {
+      // Nothing to select yet: open the folder it would be in.
+      [NSWorkspace.sharedWorkspace openURL:url.URLByDeletingLastPathComponent];
+      return;
+    }
     [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ url ]];
   }
 

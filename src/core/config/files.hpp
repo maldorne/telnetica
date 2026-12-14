@@ -35,9 +35,11 @@ namespace telnetica::config {
                        FileAccess access = FileAccess::Shared);
 
   // Creates `file` empty, and its missing directories, with `access` when it
-  // does not exist yet; an existing file is left as it is. For files that are
-  // then opened for appending, such as the debug log. False, with `error`
-  // when given, when it cannot be created.
+  // does not exist yet; an existing file keeps its content. For files that
+  // are then opened for appending, such as the debug log. With Private (not
+  // on Windows) an existing file must be a regular file, never a symlink,
+  // and is made 0600 when its permissions are looser. False, with `error`
+  // when given, when it cannot be created or is refused.
   bool ensureFile(const std::filesystem::path &file, FileAccess access,
                   std::string *error = nullptr);
 

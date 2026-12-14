@@ -24,6 +24,14 @@ TEST_CASE("a host is required") {
         FormError::MissingHost);
 }
 
+TEST_CASE("a host with a user name or path is refused") {
+  CHECK(connectOptionsFrom({"", "me@mud.org", "23", "utf-8"}).error() ==
+        FormError::BadHost);
+  CHECK(connectOptionsFrom({"", "mud.org/x", "23", "utf-8"}).error() ==
+        FormError::BadHost);
+  CHECK(connectOptionsFrom({"", "[::1]", "23", "utf-8"})->host == "[::1]");
+}
+
 TEST_CASE("ports are whole numbers from 1 to 65535") {
   for (const char *bad : {"0", "65536", "12a", "-1", "+23", "123456", "4 000"}) {
     CAPTURE(bad);

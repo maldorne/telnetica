@@ -193,6 +193,18 @@ TEST_CASE("a broken MUD file is reported, left out and never overwritten") {
   CHECK(readFile(dir / "maldorne.toml") == broken);
 }
 
+TEST_CASE("a MUD file whose host has a user name is a problem") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "a.toml",
+                          "name = \"A\"\nport = 4000\nhost = \"me@h\"\n"));
+  MudLibrary lib(dir.path());
+  const auto problems = lib.load();
+  REQUIRE(problems.size() == 1);
+  CHECK(problems[0].line == 3);
+  CHECK(problems[0].message.find("host") != std::string::npos);
+  CHECK(lib.muds().empty());
+}
+
 TEST_CASE("a MUD file without a host or with a bad port is a problem") {
   test_support::TempDir dir;
   REQUIRE(writeFileAtomic(dir / "a.toml", "name = \"A\"\nport = 4000\n"));
@@ -280,6 +292,21 @@ TEST_CASE("the address rules are the ones loading uses") {
   CHECK(checkAddress("h", 0).error() == MudError::BadPort);
   CHECK(checkAddress("h", 65536).error() == MudError::BadPort);
   CHECK(checkAddress("", 0).error() == MudError::MissingHost);
+}
+
+TEST_CASE("a host has no user name, path, spaces or control characters") {
+  for (const char *bad : {"user@mud.org", "mud.org/path", "mud\\org", "mud org",
+                          "mud\torg", "mud\x01org", "mud\x7Forg",
+                          "mud\xC2\x85org", "http://mud.org"}) {
+    CAPTURE(bad);
+    CHECK(checkAddress(bad, 4000).error() == MudError::BadHost);
+  }
+  for (const char *good : {"mud.maldorne.org", " padded.org ", "127.0.0.1", "::1",
+                           "[::1]", "fe80::1%en0", "2001:db8::ff",
+                           "\xC3\xB1" "and\xC3\xBA.es", "xn--and-6ma2c.es"}) {
+    CAPTURE(good);
+    CHECK(checkAddress(good, 4000));
+  }
 }
 
 TEST_CASE("updating checks the host and port and keeps the file") {

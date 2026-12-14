@@ -23,6 +23,7 @@ namespace telnetica {
 
   enum class FormError : std::uint8_t {
     MissingHost,
+    BadHost,
     BadPort,
     MissingName
   };
