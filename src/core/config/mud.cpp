@@ -19,9 +19,10 @@ namespace telnetica::config {
 
     std::expected<Mud, ConfigProblem> mudFrom(const toml::table &t,
                                               const fs::path    &file) {
-      const auto problem = [&file](const toml::node *node, std::string message) {
+      const auto problem = [&file](const toml::node *node, ProblemCode code) {
         const int line = node ? static_cast<int>(node->source().begin.line) : 1;
-        return std::unexpected(ConfigProblem{file, line, std::move(message)});
+        return std::unexpected(
+            ConfigProblem{.file = file, .line = line, .code = code});
       };
       Mud m;
       m.id            = file.stem().string();
@@ -31,12 +32,10 @@ namespace telnetica::config {
               checkAddress(host.value_or(std::string{}), port.value_or(0));
           !ok) {
         if (ok.error() == MudError::MissingHost)
-          return problem(t.get("host"), "host is missing");
+          return problem(t.get("host"), ProblemCode::MissingHost);
         if (ok.error() == MudError::BadHost)
-          return problem(t.get("host"),
-                         "host must be a name or address, without a user "
-                         "name or path");
-        return problem(t.get("port"), "port must be a number from 1 to 65535");
+          return problem(t.get("host"), ProblemCode::BadHost);
+        return problem(t.get("port"), ProblemCode::BadPort);
       }
       m.host = std::string(trimAscii(*host));
       m.port = static_cast<std::uint16_t>(*port);
@@ -140,8 +139,9 @@ namespace telnetica::config {
     removed_.reset();
     std::vector<ConfigProblem> problems;
     const auto listingFailed = [&](const std::error_code &ec) {
-      problems.push_back(
-          {dir_, 0, "the folder cannot be read: " + ec.message()});
+      problems.push_back({.file  = dir_,
+                          .code  = ProblemCode::FolderUnreadable,
+                          .error = ec});
     };
     std::vector<fs::path>  files;
     std::error_code        ec;
@@ -168,8 +168,10 @@ namespace telnetica::config {
         if (const Mud *same = findByName(mud->name)) {
           const toml::node *name = (**parsed).get("name");
           const int line = name ? static_cast<int>(name->source().begin.line) : 1;
-          mud = std::unexpected(ConfigProblem{
-              file, line, "a MUD named " + same->name + " already exists"});
+          mud = std::unexpected(ConfigProblem{.file   = file,
+                                              .line   = line,
+                                              .code   = ProblemCode::DuplicateName,
+                                              .detail = same->name});
         }
       }
       if (!mud) {

@@ -33,9 +33,9 @@ namespace telnetica::app {
     }
 
     void stateChanged(SessionState state, Failure failure,
-                      std::string detail) override {
-      post([state, failure, detail = std::move(detail)](Target &t) {
-        t.onState(state, failure, detail);
+                      int errorCode) override {
+      post([state, failure, errorCode](Target &t) {
+        t.onState(state, failure, errorCode);
       });
     }
 

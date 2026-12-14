@@ -13,18 +13,21 @@ namespace telnetica::config {
     const bool      exists = std::filesystem::exists(file, ec);
     if (ec)
       return std::unexpected(ConfigProblem{
-          file, 0, "the file cannot be checked: " + ec.message()});
+          .file = file, .code = ProblemCode::FileUnchecked, .error = ec});
     if (!exists)
       return std::optional<toml::table>{};
     const auto content = readFile(file);
     if (!content)
-      return std::unexpected(ConfigProblem{file, 0, "the file cannot be read"});
+      return std::unexpected(
+          ConfigProblem{.file = file, .code = ProblemCode::FileUnreadable});
     try {
       return std::optional<toml::table>{toml::parse(*content, file.string())};
     } catch (const toml::parse_error &e) {
       return std::unexpected(
-          ConfigProblem{file, static_cast<int>(e.source().begin.line),
-                        std::string(e.description())});
+          ConfigProblem{.file   = file,
+                        .line   = static_cast<int>(e.source().begin.line),
+                        .code   = ProblemCode::Parse,
+                        .detail = std::string(e.description())});
     }
   }
 

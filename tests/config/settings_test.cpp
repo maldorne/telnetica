@@ -40,7 +40,8 @@ TEST_CASE("a broken settings file reports its line and gives the defaults") {
   REQUIRE(load.problems.size() == 1);
   CHECK(load.problems[0].file == dir / "settings.toml");
   CHECK(load.problems[0].line == 3);
-  CHECK_FALSE(load.problems[0].message.empty());
+  CHECK(load.problems[0].code == ProblemCode::Parse);
+  CHECK_FALSE(load.problems[0].detail.empty());
 }
 
 TEST_CASE("out-of-range values are clamped and wrong ones ignored") {
@@ -87,15 +88,18 @@ TEST_CASE("each value of the wrong type is ignored and reported") {
   REQUIRE(load.problems.size() == 3);
   CHECK(load.problems[0].file == dir / "settings.toml");
   CHECK(load.problems[0].line == 2);
-  CHECK(load.problems[0].message.find("appearance.size") != std::string::npos);
-  CHECK(load.problems[0].message.find("integer") != std::string::npos);
+  CHECK(load.problems[0].code == ProblemCode::WrongType);
+  CHECK(load.problems[0].detail == "appearance.size");
+  CHECK(load.problems[0].expected == ValueType::Integer);
   CHECK(load.problems[1].line == 4);
-  CHECK(load.problems[1].message.find("general.local_echo") !=
-        std::string::npos);
-  CHECK(load.problems[1].message.find("boolean") != std::string::npos);
+  CHECK(load.problems[1].code == ProblemCode::WrongType);
+  CHECK(load.problems[1].detail == "general.local_echo");
+  CHECK(load.problems[1].expected == ValueType::Boolean);
   CHECK(load.problems[2].line == 7);
-  CHECK(load.problems[2].message.find("last.port") != std::string::npos);
-  CHECK(load.problems[2].message.find("integer") != std::string::npos);
+  CHECK(load.problems[2].code == ProblemCode::WrongType);
+  CHECK(load.problems[2].detail == "last.port");
+  CHECK(load.problems[2].expected == ValueType::Integer);
+  CHECK(describe(load.problems[2]).find("last.port") != std::string::npos);
 }
 
 TEST_CASE("values of the right type are not reported") {

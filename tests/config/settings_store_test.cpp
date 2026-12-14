@@ -54,6 +54,7 @@ TEST_CASE("a broken settings file is never overwritten") {
   const auto    problems = store.load();
   REQUIRE(problems.size() == 1);
   CHECK(problems[0].line == 1);
+  CHECK(problems[0].code == ProblemCode::Parse);
   CHECK(store.update([](Settings &s) { s.fontSize = 20; }));
   CHECK(store.get().fontSize == 20);
   CHECK(readFile(dir / "settings.toml") == "size = = 1\n");
@@ -116,7 +117,8 @@ TEST_CASE("an uncheckable settings file is a problem and never written") {
   std::filesystem::permissions(locked, std::filesystem::perms::owner_all);
   REQUIRE(problems.size() == 1);
   CHECK(problems[0].file == locked / "settings.toml");
-  CHECK_FALSE(problems[0].message.empty());
+  CHECK(problems[0].code == ProblemCode::FileUnchecked);
+  CHECK(problems[0].error);
   CHECK(saved);
   CHECK(store.get().fontSize == 20);
   CHECK(readFile(locked / "settings.toml") == "[appearance]\nsize = 15\n");

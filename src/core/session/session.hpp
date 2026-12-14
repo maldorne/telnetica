@@ -11,6 +11,7 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/steady_timer.hpp>
+#include <boost/system/error_code.hpp>
 
 #include "core/encoding/encoding.hpp"
 #include "core/text/ansi.hpp"
@@ -31,10 +32,15 @@ namespace telnetica {
     HostNotFound,
     Refused,
     TimedOut,
-    Unreachable,
-    ClosedByServer,
-    Other
+    HostUnreachable,
+    NetworkUnreachable,
+    ClosedByServer,  // the server ended the connection in an orderly way
+    Reset,           // the connection broke off (reset, aborted, broken pipe)
+    Other            // see the error code
   };
+
+  // The failure a network error stands for.
+  Failure failureFor(const boost::system::error_code &ec);
 
   struct ConnectOptions {
     std::string               host;
@@ -50,8 +56,10 @@ namespace telnetica {
     virtual ~SessionListener() = default;
     virtual void linesAppended(std::vector<StyledLine> lines) = 0;
     virtual void partialLineChanged(StyledLine line) = 0;
+    // `errorCode` is the system's number for the network error behind a
+    // failure, 0 when there was none; its text goes to the debug log only.
     virtual void stateChanged(SessionState state, Failure failure,
-                              std::string detail) = 0;
+                              int errorCode) = 0;
     virtual void echoModeChanged(bool hidden) = 0;
   };
 
@@ -75,7 +83,7 @@ namespace telnetica {
     void receive(std::string_view bytes);
     void write(std::string bytes);
     void startWrite();
-    void fail(Failure failure, std::string detail);
+    void fail(Failure failure, const boost::system::error_code &ec = {});
     void close();
     void publish();
     void setPasswordMode(bool on);

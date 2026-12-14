@@ -31,7 +31,8 @@ public:
     if (!paths) {
       const auto dir = std::filesystem::temp_directory_path() / "Telnetica";
       paths          = config::Paths{dir, dir};
-      problems.push_back({dir, 0, "no home directory; using a temporary one"});
+      problems.push_back(
+          {.file = dir, .code = config::ProblemCode::NoHomeDirectory});
     }
     telnetica::log::setSink(
         std::make_shared<telnetica::log::RotatingFile>(paths->logFile()));
@@ -52,7 +53,7 @@ public:
       problems.push_back(std::move(problem));
     for (const auto &p : problems)
       telnetica::log::write("config", p.file.string() + ":" + std::to_string(p.line) +
-                                          ": " + p.message);
+                                          ": " + config::describe(p));
 
     engine_  = std::make_unique<telnetica::Engine>();
     context_ = std::make_unique<telnetica::app::AppContext>(telnetica::app::AppContext{

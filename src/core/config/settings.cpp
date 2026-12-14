@@ -47,8 +47,11 @@ namespace telnetica::config {
         if (auto v = node->value<T>())
           return v;
         problems_.push_back(ConfigProblem{
-            file_, static_cast<int>(node->source().begin.line),
-            std::string(key) + " must be " + typeName<T>() + "; ignored"});
+            .file     = file_,
+            .line     = static_cast<int>(node->source().begin.line),
+            .code     = ProblemCode::WrongType,
+            .detail   = std::string(key),
+            .expected = valueType<T>()});
         return std::nullopt;
       }
 
@@ -57,13 +60,13 @@ namespace telnetica::config {
       }
 
     private:
-      template <typename T> static std::string typeName() {
+      template <typename T> static ValueType valueType() {
         if constexpr (std::is_same_v<T, bool>)
-          return "a boolean (true or false)";
+          return ValueType::Boolean;
         else if constexpr (std::is_same_v<T, std::int64_t>)
-          return "an integer";
+          return ValueType::Integer;
         else
-          return "a string";
+          return ValueType::String;
       }
 
       const toml::table           &table_;

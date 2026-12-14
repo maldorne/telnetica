@@ -120,12 +120,61 @@ namespace telnetica::app {
       return text->HasFlag(wxTE_PASSWORD);
     }
 
+    // Why a line of a file was not used, to follow "Could not read FILE,
+    // line N: ".
+    wxString problemReason(const config::ConfigProblem &p) {
+      using config::ProblemCode;
+      switch (p.code) {
+      case ProblemCode::Parse:
+        return fromUtf8(p.detail);  // the parser's own words, in English
+      case ProblemCode::MissingHost:
+        return tr("the host is missing");
+      case ProblemCode::BadHost:
+        return tr("the host must be a name or address, without a user name or path");
+      case ProblemCode::BadPort:
+        return tr("the port must be a number from 1 to 65535");
+      case ProblemCode::DuplicateName:
+        return wxString::Format(tr("a MUD named %s already exists"), fromUtf8(p.detail));
+      case ProblemCode::WrongType:
+        switch (p.expected) {
+        case config::ValueType::Boolean:
+          return wxString::Format(tr("%s must be true or false, so it was ignored"),
+                                  fromUtf8(p.detail));
+        case config::ValueType::Integer:
+          return wxString::Format(tr("%s must be a whole number, so it was ignored"),
+                                  fromUtf8(p.detail));
+        case config::ValueType::String:
+          return wxString::Format(tr("%s must be text in quotes, so it was ignored"),
+                                  fromUtf8(p.detail));
+        }
+        break;
+      default:
+        break;
+      }
+      return {};
+    }
+
     wxString problemText(const config::ConfigProblem &p) {
+      using config::ProblemCode;
       const wxString file = wxString::FromUTF8(p.file.string());
+      switch (p.code) {
+      case ProblemCode::NoHomeDirectory:
+        return wxString::Format(
+            tr("Your home folder could not be found, so settings are kept in %s for now."),
+            file);
+      case ProblemCode::FolderUnreadable:
+        return wxString::Format(tr("Could not open the folder %s."), file);
+      case ProblemCode::FileUnchecked:
+        return wxString::Format(tr("Could not check %s."), file);
+      case ProblemCode::FileUnreadable:
+        return wxString::Format(tr("Could not read %s."), file);
+      default:
+        break;
+      }
       if (p.line > 0)
         return wxString::Format(tr("Could not read %s, line %d: %s"), file,
-                                p.line, fromUtf8(p.message));
-      return wxString::Format(tr("Could not read %s: %s"), file, fromUtf8(p.message));
+                                p.line, problemReason(p));
+      return wxString::Format(tr("Could not read %s: %s"), file, problemReason(p));
     }
 
   }  // namespace
@@ -490,8 +539,8 @@ namespace telnetica::app {
     input_->setPasswordMode(hidden);
   }
 
-  void MainFrame::onState(SessionState state, Failure failure,
-                          const std::string &detail) {
+  void MainFrame::onState(SessionState state, Failure failure, int errorCode) {
+    const bool wasConnected = state_ == SessionState::Connected;
     state_ = state;
     switch (state) {
     case SessionState::Connecting:
@@ -507,7 +556,7 @@ namespace telnetica::app {
       storeHistory();
       if (reconnecting_ && failure == Failure::None)
         break;
-      output_->appendSystem(failureText(failure, detail) + " " +
+      output_->appendSystem(failureText(failure, errorCode, wasConnected) + " " +
                             reconnectHint());
       input_->setPasswordMode(false);
       break;
@@ -515,8 +564,8 @@ namespace telnetica::app {
     updateTitle();
   }
 
-  wxString MainFrame::failureText(Failure failure,
-                                  const std::string &detail) const {
+  wxString MainFrame::failureText(Failure failure, int errorCode,
+                                  bool wasConnected) const {
     const wxString host = last_ ? fromUtf8(last_->options.host) : wxString();
     const wxString where =
         last_ ? wxString::Format("%s:%u", host, static_cast<unsigned>(last_->options.port))
@@ -530,12 +579,22 @@ namespace telnetica::app {
       return wxString::Format(tr("Connection refused by %s."), where);
     case Failure::TimedOut:
       return wxString::Format(tr("No answer from %s."), where);
-    case Failure::Unreachable:
+    case Failure::HostUnreachable:
       return wxString::Format(tr("%s is unreachable."), where);
+    case Failure::NetworkUnreachable:
+      return tr("The network is not available.");
     case Failure::ClosedByServer:
       return tr("The server closed the connection.");
-    case Failure::Other:
-      return wxString::Format(tr("Connection lost: %s."), fromUtf8(detail));
+    case Failure::Reset:
+      return wxString::Format(tr("The connection to %s was interrupted."), where);
+    case Failure::Other: {
+      // The system's own text for the error is English: it goes to the
+      // debug log, and the user gets its number.
+      const wxString reason = wxString::Format(tr("network error %d"), errorCode);
+      if (wasConnected)
+        return wxString::Format(tr("Connection lost: %s."), reason);
+      return wxString::Format(tr("Could not connect to %s: %s."), where, reason);
+    }
     }
     return {};
   }

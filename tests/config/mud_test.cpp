@@ -185,6 +185,7 @@ TEST_CASE("a broken MUD file is reported, left out and never overwritten") {
   REQUIRE(problems.size() == 1);
   CHECK(problems[0].file == dir / "maldorne.toml");
   CHECK(problems[0].line == 2);
+  CHECK(problems[0].code == ProblemCode::Parse);
   CHECK(lib.muds().empty());
 
   const auto id = lib.add(maldorne());
@@ -201,7 +202,7 @@ TEST_CASE("a MUD file whose host has a user name is a problem") {
   const auto problems = lib.load();
   REQUIRE(problems.size() == 1);
   CHECK(problems[0].line == 3);
-  CHECK(problems[0].message.find("host") != std::string::npos);
+  CHECK(problems[0].code == ProblemCode::BadHost);
   CHECK(lib.muds().empty());
 }
 
@@ -214,9 +215,10 @@ TEST_CASE("a MUD file without a host or with a bad port is a problem") {
   const auto problems = lib.load();
   REQUIRE(problems.size() == 2);
   CHECK(problems[0].file == dir / "a.toml");
-  CHECK(problems[0].message.find("host") != std::string::npos);
+  CHECK(problems[0].code == ProblemCode::MissingHost);
   CHECK(problems[1].file == dir / "b.toml");
   CHECK(problems[1].line == 3);
+  CHECK(problems[1].code == ProblemCode::BadPort);
   CHECK(lib.muds().empty());
 }
 
@@ -359,7 +361,9 @@ TEST_CASE("a file with the name of a loaded MUD is a problem") {
   REQUIRE(problems.size() == 1);
   CHECK(problems[0].file == dir / "b.toml");
   CHECK(problems[0].line == 2);
-  CHECK(problems[0].message == "a MUD named Ñu already exists");
+  CHECK(problems[0].code == ProblemCode::DuplicateName);
+  CHECK(problems[0].detail == "Ñu");
+  CHECK(describe(problems[0]) == "a MUD named Ñu already exists");
   REQUIRE(lib.muds().size() == 1);
   CHECK(lib.muds()[0].id == "a");
 
@@ -431,5 +435,7 @@ TEST_CASE("a directory that cannot be listed is a problem") {
   REQUIRE(problems.size() == 1);
   CHECK(problems[0].file == muds);
   CHECK(problems[0].line == 0);
+  CHECK(problems[0].code == ProblemCode::FolderUnreadable);
+  CHECK(problems[0].error);
   CHECK(lib.muds().empty());
 }

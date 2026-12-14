@@ -48,8 +48,7 @@ namespace {
       update([&](Seen &s) { s.partial = std::move(line); });
     }
 
-    void stateChanged(SessionState state, Failure failure,
-                      std::string) override {
+    void stateChanged(SessionState state, Failure failure, int) override {
       update([&](Seen &s) { s.states.emplace_back(state, failure); });
     }
 

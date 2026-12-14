@@ -19,35 +19,43 @@ namespace telnetica {
 
   namespace {
 
-    Failure failureFor(const error_code &ec) {
-      namespace e = asio::error;
-      if (ec == e::connection_refused)
-        return Failure::Refused;
-      if (ec == e::host_unreachable || ec == e::network_unreachable)
-        return Failure::Unreachable;
-      if (ec == e::timed_out)
-        return Failure::TimedOut;
-      if (ec == e::eof || ec == e::connection_reset ||
-          ec == e::broken_pipe || ec == e::connection_aborted ||
-          ec == e::not_connected)
-        return Failure::ClosedByServer;
-      return Failure::Other;
-    }
-
     std::string_view describe(Failure failure) {
       switch (failure) {
       case Failure::None:           return "closed by the user";
       case Failure::HostNotFound:   return "host not found";
       case Failure::Refused:        return "refused";
       case Failure::TimedOut:       return "timed out";
-      case Failure::Unreachable:    return "unreachable";
+      case Failure::HostUnreachable:    return "host unreachable";
+      case Failure::NetworkUnreachable: return "network unreachable";
       case Failure::ClosedByServer: return "closed by the server";
+      case Failure::Reset:          return "reset";
       case Failure::Other:          return "lost";
       }
       return "lost";
     }
 
   }  // namespace
+
+  Failure failureFor(const error_code &ec) {
+    namespace e = asio::error;
+    if (ec == e::connection_refused)
+      return Failure::Refused;
+    if (ec == e::host_unreachable)
+      return Failure::HostUnreachable;
+    if (ec == e::network_unreachable || ec == e::network_down)
+      return Failure::NetworkUnreachable;
+    if (ec == e::timed_out)
+      return Failure::TimedOut;
+    if (ec == e::host_not_found || ec == e::host_not_found_try_again ||
+        ec == e::no_data)
+      return Failure::HostNotFound;
+    if (ec == e::eof || ec == e::not_connected)
+      return Failure::ClosedByServer;
+    if (ec == e::connection_reset || ec == e::connection_aborted ||
+        ec == e::broken_pipe)
+      return Failure::Reset;
+    return Failure::Other;
+  }
 
   telnet::Policy clientPolicy() {
     telnet::Policy p;
@@ -77,13 +85,13 @@ namespace telnetica {
 
   void Session::disconnect() {
     asio::post(io_, [self = shared_from_this()] {
-      self->fail(Failure::None, {});
+      self->fail(Failure::None);
     });
   }
 
   void Session::doConnect(ConnectOptions options) {
     if (state_ != SessionState::Disconnected)
-      fail(Failure::None, {});
+      fail(Failure::None);
     close();
 
     const auto *info = encoding::findEncoding(options.encoding);
@@ -100,7 +108,7 @@ namespace telnetica {
     localEcho_ = options.localEcho;
 
     state_ = SessionState::Connecting;
-    listener_->stateChanged(state_, Failure::None, {});
+    listener_->stateChanged(state_, Failure::None, 0);
 
     const auto gen  = generation_;
     auto       self = shared_from_this();
@@ -108,7 +116,7 @@ namespace telnetica {
     timer_.async_wait([self, gen](const error_code &ec) {
       if (!ec && gen == self->generation_ &&
           self->state_ == SessionState::Connecting)
-        self->fail(Failure::TimedOut, {});
+        self->fail(Failure::TimedOut);
     });
     resolver_.async_resolve(
         options.host, std::to_string(options.port),
@@ -116,7 +124,7 @@ namespace telnetica {
           if (gen != self->generation_)
             return;
           if (ec) {
-            self->fail(Failure::HostNotFound, ec.message());
+            self->fail(Failure::HostNotFound, ec);
             return;
           }
           asio::async_connect(
@@ -125,13 +133,13 @@ namespace telnetica {
                 if (gen != self->generation_)
                   return;
                 if (ec) {
-                  self->fail(failureFor(ec), ec.message());
+                  self->fail(failureFor(ec), ec);
                   return;
                 }
                 self->timer_.cancel();
                 self->state_ = SessionState::Connected;
                 log::write("session", "connected to " + self->where_);
-                self->listener_->stateChanged(self->state_, Failure::None, {});
+                self->listener_->stateChanged(self->state_, Failure::None, 0);
                 self->startRead();
               });
         });
@@ -145,7 +153,7 @@ namespace telnetica {
           if (gen != self->generation_)
             return;
           if (ec) {
-            self->fail(failureFor(ec), ec.message());
+            self->fail(failureFor(ec), ec);
             return;
           }
           self->receive({self->readBuffer_.data(), n});
@@ -221,7 +229,7 @@ namespace telnetica {
           if (gen != self->generation_)
             return;
           if (ec) {
-            self->fail(failureFor(ec), ec.message());
+            self->fail(failureFor(ec), ec);
             return;
           }
           self->writeQueue_.pop_front();
@@ -230,20 +238,22 @@ namespace telnetica {
         });
   }
 
-  void Session::fail(Failure failure, std::string detail) {
+  void Session::fail(Failure failure, const error_code &ec) {
     if (state_ == SessionState::Disconnected)
       return;
     close();
     state_ = SessionState::Disconnected;
     log::write("session", "disconnected from " + where_ + ": " +
                               std::string(describe(failure)) +
-                              (detail.empty() ? "" : " (" + detail + ")"));
+                              (ec ? " (" + ec.message() + ", " +
+                                        std::to_string(ec.value()) + ")"
+                                  : std::string()));
     std::string tail;
     decoder_->flush(tail);
     ansi_.feed(tail, lines_);
     publish();
     setPasswordMode(false);
-    listener_->stateChanged(state_, failure, std::move(detail));
+    listener_->stateChanged(state_, failure, ec.value());
   }
 
   void Session::close() {
