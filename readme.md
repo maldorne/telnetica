@@ -9,7 +9,10 @@ now.
 ## Build and run
 
 Requires [xmake](https://xmake.io) 3, the Xcode command line tools and GNU
-gettext (`brew install gettext`) for the interface translations.
+gettext (`brew install gettext`) for the interface translations. The build
+compiles `locale/*.po` into the app bundle with gettext's `msgfmt` and stops
+with an error if `msgfmt` is not found; compiled `.mo` files are not kept in
+the repository.
 
 After changing interface text, run `tools/update-translations.sh` and
 translate the new entries in `locale/es.po`.
