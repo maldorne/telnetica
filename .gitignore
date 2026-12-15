@@ -23,6 +23,9 @@ docs/dist/
 coverage/
 *.profraw
 
+# Local design notes, mirrored to Nottario, never versioned
+/docs/design/
+
 # Throwaway artefacts (screenshots, probe dumps)
 /.scratch/
 tmp-*.png
