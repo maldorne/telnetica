@@ -50,6 +50,7 @@ namespace telnetica::app {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
     SetBackgroundColour(theme_.background);
     SetFont(wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT));
+    SetCursor(wxCursor(wxCURSOR_IBEAM));
 
     measure();
 
@@ -334,7 +335,19 @@ namespace telnetica::app {
     Refresh();
   }
 
+  // Text shows the I-beam, as in any selectable text on macOS; the
+  // new-lines notice is a button and keeps the arrow.
+  void OutputView::updatePointer(const wxPoint &at) {
+    const bool overNotice = !follow_ && unseen_ > 0 && noticeRect().Contains(at);
+    if (overNotice == pointerOverNotice_)
+      return;
+    pointerOverNotice_ = overNotice;
+    SetCursor(wxCursor(overNotice ? wxCURSOR_ARROW : wxCURSOR_IBEAM));
+  }
+
   void OutputView::onMotion(wxMouseEvent &event) {
+    if (!selecting_)
+      updatePointer(event.GetPosition());
     if (!selecting_ || !event.LeftIsDown())
       return;
     dragTo(event.GetPosition());

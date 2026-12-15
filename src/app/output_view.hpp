@@ -91,6 +91,7 @@ namespace telnetica::app {
     std::optional<Position> positionAt(wxPoint point) const;
     wxString                noticeText() const;
     wxRect                  noticeRect() const;
+    void                    updatePointer(const wxPoint &at);
     std::pair<wxColour, wxColour> colours(const StyleRun &run) const;
     const wxFont           &fontFor(std::uint16_t attrs);
     void drawRow(wxDC &dc, const Scrollback::Row &row, int y);
@@ -109,6 +110,7 @@ namespace telnetica::app {
     std::optional<Position> anchor_;
     std::optional<Position> caret_;
     bool                    selecting_ = false;
+    bool                    pointerOverNotice_ = false;
     wxTimer                 accessibilityTimer_;
     wxTimer                 dragTimer_;
     wxWindow               *topLevel_ = nullptr;
