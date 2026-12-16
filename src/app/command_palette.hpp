@@ -47,6 +47,7 @@ namespace telnetica::app {
 
   private:
     void filter();
+    void styleField(bool editing);
     void move(int delta);
     void select(int row);
     void showShortcuts();
@@ -64,6 +65,7 @@ namespace telnetica::app {
     wxColour                    dim_;
     bool                        closing_ = false;
     bool                        rebuilding_ = false;  // rows and shown_ disagree
+    wxColour                    fieldBackground_, fieldText_, fieldCaret_;
   };
 
 }  // namespace telnetica::app

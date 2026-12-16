@@ -4,6 +4,7 @@
 #include <string>
 
 class wxBitmapBundle;
+class wxColour;
 class wxString;
 class wxTopLevelWindow;
 class wxWindow;
@@ -19,9 +20,13 @@ namespace telnetica::app {
   // (until makeAccessibleText is called once more).
   void hideFromAccessibility(wxWindow *window);
 
-  // Drops the system focus ring around a text field; the caller shows
-  // focus some other way.
-  void hideFocusRing(wxWindow *window);
+  // Draws a single-line text field as bare text on the theme: no bezel, no
+  // focus ring, the theme's background, text colour and caret. Call again
+  // when the field gains focus (the caret lives in the shared field editor)
+  // and with `editing` false when it loses focus, to give the caret back.
+  void styleBareTextField(wxWindow *field, const wxColour &background,
+                          const wxColour &text, const wxColour &caret,
+                          bool editing);
 
   // Replaces the text a screen reader reads for the window.
   void setAccessibleText(wxWindow *window, const wxString &text);

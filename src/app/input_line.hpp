@@ -36,12 +36,14 @@ namespace telnetica::app {
     void submit();
     void onKey(wxKeyEvent &event);
     void show(const std::string &text);
+    void styleField(wxTextCtrl *ctrl, bool editing);
 
     wxStaticText *lock_;
     wxTextCtrl   *text_;
     wxTextCtrl   *secret_;
     History       history_;
     bool          password_ = false;
+    wxColour      background_, foreground_, caret_;
   };
 
 }  // namespace telnetica::app

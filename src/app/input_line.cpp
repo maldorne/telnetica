@@ -27,20 +27,26 @@ namespace telnetica::app {
     for (wxTextCtrl *ctrl : {text_, secret_}) {
       ctrl->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent &) { submit(); });
       ctrl->Bind(wxEVT_KEY_DOWN, &InputLine::onKey, this);
-      // The blue system ring is too loud for the one field that almost
-      // always has focus; the main window marks it with the accent instead.
-      hideFocusRing(ctrl);
-      ctrl->Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent &event) {
+      // The field is bare text on the theme, with no bezel and no blue
+      // ring: the whole strip under the separator reads as the input, and
+      // the separator takes the accent while it has focus.
+      ctrl->Bind(wxEVT_SET_FOCUS, [this, ctrl](wxFocusEvent &event) {
         if (onFocusChanged)
           onFocusChanged(true);
+        // AppKit attaches the field editor after the focus event.
+        CallAfter([this, ctrl] { styleField(ctrl, ctrl->HasFocus()); });
         event.Skip();
       });
-      ctrl->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent &event) {
+      ctrl->Bind(wxEVT_KILL_FOCUS, [this, ctrl](wxFocusEvent &event) {
         if (onFocusChanged)
           onFocusChanged(false);
+        styleField(ctrl, false);
         event.Skip();
       });
     }
+    // A click anywhere in the strip puts the caret in the field.
+    Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent &) { focus(); });
+    lock_->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent &) { focus(); });
     secret_->Hide();
     lock_->Hide();
 
@@ -59,13 +65,21 @@ namespace telnetica::app {
     SetBackgroundColour(theme.background);
     lock_->SetForegroundColour(theme.muted);
     lock_->SetBackgroundColour(theme.background);
+    background_ = theme.background;
+    foreground_ = theme.foreground;
+    caret_      = theme.cursor;
     for (wxTextCtrl *ctrl : {text_, secret_}) {
       ctrl->SetFont(font);
       ctrl->SetBackgroundColour(theme.background);
       ctrl->SetForegroundColour(theme.foreground);
+      styleField(ctrl, ctrl->HasFocus());
     }
     Layout();
     Refresh();
+  }
+
+  void InputLine::styleField(wxTextCtrl *ctrl, bool editing) {
+    styleBareTextField(ctrl, background_, foreground_, caret_, editing);
   }
 
   wxTextCtrl *InputLine::activeControl() const {

@@ -64,9 +64,42 @@ namespace telnetica::app {
     view.accessibilityElement = NO;
   }
 
-  void hideFocusRing(wxWindow *window) {
-    NSView *view = window->GetHandle();
-    view.focusRingType = NSFocusRingTypeNone;
+  namespace {
+    NSColor *nsColour(const wxColour &c) {
+      return [NSColor colorWithSRGBRed:c.Red() / 255.0
+                                 green:c.Green() / 255.0
+                                  blue:c.Blue() / 255.0
+                                 alpha:c.Alpha() / 255.0];
+    }
+  }  // namespace
+
+  void styleBareTextField(wxWindow *field, const wxColour &background,
+                          const wxColour &text, const wxColour &caret,
+                          bool editing) {
+    NSView *view = field->GetHandle();
+    if (![view isKindOfClass:[NSTextField class]])
+      return;
+    NSTextField *f    = (NSTextField *)view;
+    f.bezeled         = NO;
+    f.bordered        = NO;
+    f.focusRingType   = NSFocusRingTypeNone;
+    f.drawsBackground = YES;
+    f.backgroundColor = nsColour(background);
+    f.textColor       = nsColour(text);
+    // While editing, AppKit draws the text through the window's shared field
+    // editor, which keeps its own background and caret.
+    NSText *editor = f.currentEditor;
+    if (![editor isKindOfClass:[NSTextView class]])
+      return;
+    NSTextView *tv = (NSTextView *)editor;
+    if (editing) {
+      tv.drawsBackground    = YES;
+      tv.backgroundColor    = nsColour(background);
+      tv.textColor          = nsColour(text);
+      tv.insertionPointColor = nsColour(caret);
+    } else {
+      tv.insertionPointColor = NSColor.textInsertionPointColor;
+    }
   }
 
   void setAccessibleText(wxWindow *window, const wxString &text) {

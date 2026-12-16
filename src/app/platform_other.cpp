@@ -1,6 +1,7 @@
 #include "app/platform.hpp"
 
 #include <wx/bmpbndl.h>
+#include <wx/colour.h>
 #include <wx/filename.h>
 #include <wx/textentry.h>
 #include <wx/toplevel.h>
@@ -14,7 +15,11 @@ namespace telnetica::app {
   void setSystemLanguage(const std::string &) {}
   void makeAccessibleText(wxWindow *, const wxString &) {}
   void hideFromAccessibility(wxWindow *) {}
-  void hideFocusRing(wxWindow *) {}
+  void styleBareTextField(wxWindow *field, const wxColour &background,
+                          const wxColour &text, const wxColour &, bool) {
+    field->SetBackgroundColour(background);
+    field->SetForegroundColour(text);
+  }
   void setAccessibleText(wxWindow *, const wxString &) {}
   void announce(wxWindow *, const wxString &) {}
   bool screenReaderActive() {

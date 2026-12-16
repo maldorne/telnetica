@@ -45,6 +45,15 @@ namespace telnetica::app {
     field_->SetFont(field_->GetFont().Scaled(1.25f));
     field_->SetHint(tr("Type a command"));
     setAccessibleLabel(field_, tr("Command palette"));
+    // Bare text on the panel, like the command line: no bezel, no blue ring.
+    field_->Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent &event) {
+      CallAfter([this] { styleField(field_->HasFocus()); });
+      event.Skip();
+    });
+    field_->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent &event) {
+      styleField(false);
+      event.Skip();
+    });
 
     list_ = new wxDataViewListCtrl(panel_, wxID_ANY, wxDefaultPosition,
                                    wxDefaultSize, wxDV_NO_HEADER | wxDV_SINGLE);
@@ -122,11 +131,19 @@ namespace telnetica::app {
     SetBackgroundColour(theme.background);
     panel_->SetBackgroundColour(theme.background);
     list_->SetBackgroundColour(theme.background);
+    fieldBackground_ = theme.background;
+    fieldText_       = theme.foreground;
+    fieldCaret_      = theme.cursor;
+    styleField(field_->HasFocus());
     dim_ = theme.readableOn(theme.muted, theme.background);
     empty_->SetForegroundColour(dim_);
     showShortcuts();
     list_->Refresh();
     Refresh();
+  }
+
+  void CommandPalette::styleField(bool editing) {
+    styleBareTextField(field_, fieldBackground_, fieldText_, fieldCaret_, editing);
   }
 
   void CommandPalette::filter() {
