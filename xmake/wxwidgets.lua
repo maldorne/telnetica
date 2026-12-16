@@ -68,7 +68,24 @@ package("telnetica-wxwidgets")
         table.insert(configs, "-DCMAKE_BUILD_TYPE=Release")
         import("package.tools.cmake").install(package, configs)
         if package:is_plat("windows") then
-            -- Task 11.
+            -- MSVC builds install no wx-config: libraries and defines by
+            -- hand. The library folder is named after compiler and
+            -- architecture (vc_x64_lib, vc_arm64_lib), which depend on the
+            -- CMake generator: found rather than guessed.
+            local found = os.dirs(path.join(package:installdir(), "lib", "*_lib"))
+            assert(#found == 1, "expected one wx library folder, found " .. #found)
+            local libdir = path.relative(found[1], package:installdir())
+            package:add("includedirs", "include", path.join(libdir, "mswu"))
+            package:add("defines", "__WXMSW__", "_UNICODE", "UNICODE")
+            package:add("linkdirs", libdir)
+            -- Order does not matter to the MSVC linker.
+            for _, lib in ipairs(os.files(path.join(found[1], "*.lib"))) do
+                package:add("links", path.basename(lib))
+            end
+            package:add("syslinks", "kernel32", "user32", "gdi32", "gdiplus", "msimg32",
+                        "comdlg32", "winspool", "winmm", "shell32", "shlwapi", "comctl32",
+                        "ole32", "oleaut32", "uuid", "rpcrt4", "advapi32", "version",
+                        "ws2_32", "wininet", "oleacc", "uxtheme", "dwmapi", "imm32")
             return
         end
 

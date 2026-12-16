@@ -42,6 +42,10 @@ namespace {
 class TelneticaApp : public wxApp {
 public:
   bool OnInit() override {
+#ifdef __WXMSW__
+    // Native controls follow the system's dark mode.
+    MSWEnableDarkMode(DarkMode_Auto);
+#endif
     // Options are read here instead of by wxWidgets, whose parser rejects
     // anything it does not know.
     std::vector<std::string> owned;

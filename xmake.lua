@@ -32,6 +32,12 @@ if is_plat("macosx") then
 end
 if is_plat("windows") then
     add_cxflags("/utf-8")
+    -- Windows 10 APIs for Asio; no min/max macros; lean windows.h so
+    -- winsock2 and wx agree.
+    add_defines("_WIN32_WINNT=0x0A00", "WIN32_LEAN_AND_MEAN", "NOMINMAX")
+    -- The release C runtime in every mode: wxWidgets is built in release,
+    -- and mixing runtimes does not link.
+    set_runtimes("MD")
 end
 
 add_requires("doctest 2.5.3")
@@ -60,6 +66,10 @@ end
 
 -- Asio only; header-only, nothing of Boost is linked.
 add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
+
+if is_plat("windows") then
+    add_requireconfs("*", {configs = {runtimes = "MD"}})
+end
 
 -- AddressSanitizer and UndefinedBehaviorSanitizer for the tests:
 --   xmake f -m debug --sanitize=y && xmake build telnetica-tests && xmake run telnetica-tests
@@ -267,6 +277,11 @@ target("telnetica")
         add_mxflags("-fobjc-arc")
         add_frameworks("Cocoa", "QuartzCore")
         mac_bundle("Telnetica", "telnetica", "org.maldorne.telnetica")
+    end
+    if is_plat("windows") then
+        add_files("src/app/windows/telnetica.rc")
+        -- A window app: wxIMPLEMENT_APP provides WinMain.
+        add_ldflags("/SUBSYSTEM:WINDOWS", {force = true})
     end
 
 end
