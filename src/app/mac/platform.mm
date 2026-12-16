@@ -77,6 +77,21 @@ namespace telnetica::app {
     }
   }
 
+  bool captureWindow(wxTopLevelWindow *window, const wxString &pngFile) {
+    NSWindow *w = window->GetWXWindow();
+    // The frame view draws the title bar as well as the content.
+    NSView *frame = w.contentView.superview;
+    if (!frame)
+      return false;
+    [frame displayIfNeeded];
+    NSBitmapImageRep *rep = [frame bitmapImageRepForCachingDisplayInRect:frame.bounds];
+    if (!rep)
+      return false;
+    [frame cacheDisplayInRect:frame.bounds toBitmapImageRep:rep];
+    NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    return png && [png writeToFile:ns(pngFile) atomically:YES];
+  }
+
   namespace {
     NSColor *nsColour(const wxColour &c) {
       return [NSColor colorWithSRGBRed:c.Red() / 255.0

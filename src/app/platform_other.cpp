@@ -18,6 +18,9 @@ namespace telnetica::app {
   int mouseClickCount() {
     return 0;
   }
+  bool captureWindow(wxTopLevelWindow *, const wxString &) {
+    return false;
+  }
   void styleBareTextField(wxWindow *field, const wxColour &background,
                           const wxColour &text, const wxColour &, bool) {
     field->SetBackgroundColour(background);

@@ -24,6 +24,10 @@ namespace telnetica::app {
   // click of a double click), or 0 where the system does not say.
   int mouseClickCount();
 
+  // Saves a PNG of the window as it is on screen, title bar included.
+  // False where the platform cannot (everywhere but macOS for now).
+  bool captureWindow(wxTopLevelWindow *window, const wxString &pngFile);
+
   // Draws a single-line text field as bare text on the theme: no bezel, no
   // focus ring, the theme's background, text colour and caret. Call again
   // when the field gains focus (the caret lives in the shared field editor)
