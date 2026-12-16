@@ -130,6 +130,10 @@ namespace telnetica::app {
   }
 
   void CommandPalette::filter() {
+    // Clearing the list reloads the table, and AppKit reports the lost
+    // selection while the rows no longer match shown_: ignore it until the
+    // rows are rebuilt.
+    rebuilding_ = true;
     shown_ = filterPalette(titles_, field_->GetValue().utf8_string());
     list_->DeleteAllItems();
     for (const std::size_t i : shown_) {
@@ -138,6 +142,7 @@ namespace telnetica::app {
       row.push_back(wxVariant(dimMarkup(commands_[i].shortcut, dim_)));
       list_->AppendItem(row);
     }
+    rebuilding_ = false;
     const bool none = shown_.empty();
     list_->Show(!none);
     empty_->Show(none);
@@ -181,8 +186,11 @@ namespace telnetica::app {
   // Dimmed on the panel's background; on the selected row in the row's own
   // text colour, since the dimmed colour is not readable on the highlight.
   void CommandPalette::showShortcuts() {
-    const int selected = list_->GetSelectedRow();
-    for (std::size_t row = 0; row < shown_.size(); ++row) {
+    if (rebuilding_)
+      return;
+    const int         selected = list_->GetSelectedRow();
+    const std::size_t rows     = std::min<std::size_t>(shown_.size(), list_->GetItemCount());
+    for (std::size_t row = 0; row < rows; ++row) {
       const wxString &shortcut = commands_[shown_[row]].shortcut;
       const wxString  text     = static_cast<int>(row) == selected ? plainMarkup(shortcut)
                                                                     : dimMarkup(shortcut, dim_);

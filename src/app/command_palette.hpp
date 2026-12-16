@@ -63,6 +63,7 @@ namespace telnetica::app {
     wxStaticText               *empty_;
     wxColour                    dim_;
     bool                        closing_ = false;
+    bool                        rebuilding_ = false;  // rows and shown_ disagree
   };
 
 }  // namespace telnetica::app
