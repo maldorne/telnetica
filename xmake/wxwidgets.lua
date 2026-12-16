@@ -3,7 +3,7 @@
 -- Own recipe instead of xrepo's: xrepo carries only the 3.2 series, and on
 -- Windows only prebuilt DLLs. Telnetica uses 3.4 (native dark mode on
 -- Windows) and links it statically with only the parts it uses, which keeps
--- the app small. macOS only for now; Linux and Windows join with CI.
+-- the app small. macOS, Linux (GTK3) and Windows (MSVC).
 package("telnetica-wxwidgets")
     set_homepage("https://www.wxwidgets.org/")
     set_description("Cross-platform GUI library with native controls")
@@ -14,7 +14,7 @@ package("telnetica-wxwidgets")
 
     add_deps("cmake")
 
-    on_install("macosx", function (package)
+    on_install("macosx", "linux", "windows", function (package)
         local configs = {
             "-DwxBUILD_SHARED=OFF",
             "-DwxBUILD_MONOLITHIC=OFF",
@@ -39,19 +39,38 @@ package("telnetica-wxwidgets")
             "-DwxUSE_SOUND=OFF",
             "-DwxUSE_LIBTIFF=OFF",
             "-DwxUSE_LIBWEBP=OFF",
-            -- Image and regex libraries bundled with wx; zlib and expat come
-            -- from macOS itself.
+            -- Image and regex libraries bundled with wx.
             "-DwxUSE_LIBPNG=builtin",
             "-DwxUSE_LIBJPEG=builtin",
             "-DwxUSE_REGEX=builtin",
             "-DwxUSE_NANOSVG=builtin",
-            "-DwxUSE_ZLIB=sys",
-            "-DwxUSE_EXPAT=sys",
-            "-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0",
-            "-DCMAKE_OSX_ARCHITECTURES=arm64",
-            "-DCMAKE_BUILD_TYPE=Release",
         }
+        if package:is_plat("macosx") then
+            -- zlib and expat come from macOS itself.
+            table.insert(configs, "-DwxUSE_ZLIB=sys")
+            table.insert(configs, "-DwxUSE_EXPAT=sys")
+            table.insert(configs, "-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0")
+            table.insert(configs, "-DCMAKE_OSX_ARCHITECTURES=arm64")
+        else
+            table.insert(configs, "-DwxUSE_ZLIB=builtin")
+            table.insert(configs, "-DwxUSE_EXPAT=builtin")
+        end
+        if package:is_plat("linux") then
+            table.insert(configs, "-DwxBUILD_TOOLKIT=gtk3")
+            -- Secrets go through libsecret directly when Telnetica needs
+            -- them (Phase 2), not through wx.
+            table.insert(configs, "-DwxUSE_SECRETSTORE=OFF")
+            table.insert(configs, "-DCMAKE_POSITION_INDEPENDENT_CODE=ON")
+        end
+        if package:is_plat("windows") then
+            table.insert(configs, "-DwxBUILD_USE_STATIC_RUNTIME=OFF")
+        end
+        table.insert(configs, "-DCMAKE_BUILD_TYPE=Release")
         import("package.tools.cmake").install(package, configs)
+        if package:is_plat("windows") then
+            -- Task 11.
+            return
+        end
 
         -- Take compile and link flags from wx-config, which knows the exact
         -- static libraries and their order.
@@ -59,7 +78,11 @@ package("telnetica-wxwidgets")
         local cxxflags = os.iorunv(wxconfig, {"--static", "--cxxflags", "core,base"})
         for _, flag in ipairs(cxxflags:split("%s+")) do
             if flag:startswith("-I") then
-                package:add("includedirs", path.relative(flag:sub(3), package:installdir()))
+                -- Only wx's own folders; system ones are searched anyway.
+                local dir = flag:sub(3)
+                if dir:startswith(package:installdir()) then
+                    package:add("includedirs", path.relative(dir, package:installdir()))
+                end
             elseif flag:startswith("-D") then
                 package:add("defines", flag:sub(3))
             end
@@ -72,8 +95,18 @@ package("telnetica-wxwidgets")
             if flag == "-framework" then
                 package:add("frameworks", words[i + 1])
                 i = i + 1
+            elseif flag == "-pthread" then
+                package:add("syslinks", "pthread")
+            elseif flag:startswith("-L") then
+                -- wx's own folder; system folders are searched anyway.
+                local dir = flag:sub(3)
+                if dir:startswith(package:installdir()) then
+                    package:add("linkdirs", path.relative(dir, package:installdir()))
+                end
             elseif flag:startswith("-l") then
-                package:add("links", flag:sub(3))
+                -- System libraries (GTK, X11 on Linux; iconv, z on macOS),
+                -- linked after wx's own.
+                package:add("syslinks", flag:sub(3))
             elseif flag:endswith(".a") then
                 local name = path.basename(flag):gsub("^lib", "")
                 package:add("links", name)
