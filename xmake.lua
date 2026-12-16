@@ -87,6 +87,24 @@ if has_config("sanitize") then
     add_ldflags("-fno-sanitize-recover=undefined")
 end
 
+-- Windows and Linux: compiled catalogs in <exe dir>/locale/<lang>/LC_MESSAGES,
+-- where the app looks first. Without msgfmt the app runs in English.
+function stage_locale()
+    after_build(function (target)
+        import("lib.detect.find_tool")
+        local msgfmt = find_tool("msgfmt")
+        if not msgfmt then
+            cprint("${yellow}msgfmt not found: translations not staged")
+            return
+        end
+        for _, po in ipairs(os.files(path.join(os.projectdir(), "locale", "*.po"))) do
+            local dir = path.join(target:targetdir(), "locale", path.basename(po), "LC_MESSAGES")
+            os.mkdir(dir)
+            os.vrunv(msgfmt.program, {"--check", "-o", path.join(dir, "telnetica.mo"), po})
+        end
+    end)
+end
+
 -- macOS application bundle: wraps the binary after each build and signs it
 -- ad hoc, enough to run on this Mac. Release signing and notarization come
 -- in a later phase.
@@ -277,6 +295,8 @@ target("telnetica")
         add_mxflags("-fobjc-arc")
         add_frameworks("Cocoa", "QuartzCore")
         mac_bundle("Telnetica", "telnetica", "org.maldorne.telnetica")
+    else
+        stage_locale()
     end
     if is_plat("windows") then
         add_files("src/app/windows/telnetica.rc")

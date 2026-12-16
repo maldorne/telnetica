@@ -1,5 +1,6 @@
 #include "app/translations.hpp"
 
+#include <wx/filename.h>
 #include <wx/stdpaths.h>
 #include <wx/translation.h>
 #include <wx/uilocale.h>
@@ -13,6 +14,9 @@ namespace telnetica::app {
     // Inside the bundle: Contents/Resources/locale/<lang>/LC_MESSAGES/.
     wxFileTranslationsLoader::AddCatalogLookupPathPrefix(
         wxStandardPaths::Get().GetResourcesDir() + "/locale");
+    // Windows and Linux builds: beside the executable.
+    wxFileTranslationsLoader::AddCatalogLookupPathPrefix(
+        wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath() + "/locale");
     auto *translations = new wxTranslations;
     wxTranslations::Set(translations);  // takes ownership
     if (!language.empty())
