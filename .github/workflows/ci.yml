@@ -53,3 +53,112 @@ jobs:
       - run: xmake build -y
       - run: xmake build -y telnetica-tests
       - run: xmake run telnetica-tests
+
+  sanitizers:
+    name: sanitizers (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      XMAKE_PKG_INSTALLDIR: ${{ github.workspace }}/.ci-packages
+      UBSAN_OPTIONS: print_stacktrace=1
+      # LeakSanitizer exists on Linux only.
+      ASAN_OPTIONS: ${{ matrix.os == 'ubuntu-24.04' && 'detect_leaks=1' || 'detect_leaks=0' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev gettext
+      - name: gettext
+        if: runner.os == 'macOS'
+        run: brew install gettext
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: ${{ env.XMAKE_VERSION }}
+      - uses: actions/cache@v6
+        with:
+          path: .ci-packages
+          key: packages-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+      - run: xmake f -m debug --sanitize=y -y
+      - run: xmake build -y telnetica-tests
+      - run: xmake run telnetica-tests
+
+  fuzz:
+    name: fuzz (60 s per target)
+    runs-on: ubuntu-24.04
+    env:
+      XMAKE_PKG_INSTALLDIR: ${{ github.workspace }}/.ci-packages
+    steps:
+      - uses: actions/checkout@v7
+      - name: clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang llvm
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: ${{ env.XMAKE_VERSION }}
+      - uses: actions/cache@v6
+        with:
+          path: .ci-packages
+          key: packages-fuzz-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+      - run: xmake f -m debug --toolchain=clang --fuzz=y -y
+      - run: xmake build -y fuzz-telnet fuzz-utf8 fuzz-single-byte fuzz-ansi
+      - name: run
+        run: |
+          mkdir -p "$RUNNER_TEMP/crashes"
+          cp -r fuzz/corpus "$RUNNER_TEMP/corpus"
+          for t in telnet utf8 single-byte ansi; do
+            xmake run fuzz-$t -max_total_time=60 \
+              -artifact_prefix="$RUNNER_TEMP/crashes/$t-" "$RUNNER_TEMP/corpus/$t"
+          done
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crashes
+          path: ${{ runner.temp }}/crashes
+
+  # The app starts under xvfb with an empty configuration (the connection
+  # form, open until killed) and the screen is captured: it must start, stay
+  # up and paint.
+  smoke:
+    name: Linux UI smoke test
+    needs: build
+    runs-on: ubuntu-24.04
+    env:
+      XMAKE_PKG_INSTALLDIR: ${{ github.workspace }}/.ci-packages
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev gettext xvfb imagemagick
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: ${{ env.XMAKE_VERSION }}
+      - uses: actions/cache@v6
+        with:
+          path: .ci-packages
+          key: packages-ubuntu-24.04-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+      - run: xmake f -m releasedbg -y && xmake build -y telnetica
+      - name: start, paint, capture
+        run: |
+          app=$PWD/build/linux/x86_64/releasedbg/telnetica
+          cfg=$(mktemp -d)
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c "
+            '$app' --config-dir '$cfg' &
+            pid=\$!
+            sleep 5
+            kill -0 \$pid
+            import -window root smoke.png
+            kill \$pid
+          "
+          # A blank screen compresses to almost nothing.
+          test "$(stat -c %s smoke.png)" -gt 20000
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-smoke
+          path: smoke.png
