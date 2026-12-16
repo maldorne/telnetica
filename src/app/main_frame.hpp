@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -16,6 +17,7 @@
 #include "app/app_context.hpp"
 #include "app/command_palette.hpp"
 #include "app/connect_panel.hpp"
+#include "core/model/launch_options.hpp"
 
 class wxMenu;
 
@@ -39,6 +41,10 @@ namespace telnetica::app {
     void onPartial(StyledLine line);
     void onState(SessionState state, Failure failure, NetworkError error);
     void onEcho(bool hidden);
+
+    // Drives a demo scene (see LaunchOptions), saves the screenshot when one
+    // is asked for, then calls `done` with whether everything worked.
+    void playDemo(const LaunchOptions &options, std::function<void(bool)> done);
 
   private:
     void     buildMenus();

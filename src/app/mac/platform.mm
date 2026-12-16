@@ -77,6 +77,32 @@ namespace telnetica::app {
     }
   }
 
+  void moveToSideDisplay(wxTopLevelWindow *window) {
+    NSArray<NSScreen *> *screens = NSScreen.screens;
+    if (screens.count < 2)
+      return;
+    // The first screen is the one with the menu bar.
+    NSScreen *target = nil;
+    for (NSScreen *screen in screens) {
+      if (screen == screens.firstObject)
+        continue;
+      const auto display = static_cast<CGDirectDisplayID>(
+          [screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue]);
+      if (CGDisplayIsBuiltin(display)) {
+        target = screen;
+        break;
+      }
+      if (!target)
+        target = screen;
+    }
+    NSWindow    *w     = window->GetWXWindow();
+    const NSRect area  = target.visibleFrame;
+    NSRect       frame = w.frame;
+    frame.origin.x     = NSMidX(area) - frame.size.width / 2;
+    frame.origin.y     = NSMidY(area) - frame.size.height / 2;
+    [w setFrame:frame display:NO];
+  }
+
   bool captureWindow(wxTopLevelWindow *window, const wxString &pngFile) {
     NSWindow *w = window->GetWXWindow();
     // The frame view draws the title bar as well as the content.
@@ -88,6 +114,30 @@ namespace telnetica::app {
     if (!rep)
       return false;
     [frame cacheDisplayInRect:frame.bounds toBitmapImageRep:rep];
+    // Windows floating on this one (the command palette) are drawn on top,
+    // where they are on screen. Both frames are in screen points.
+    NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+    for (wxWindow *wxChild : window->GetChildren()) {
+      auto *top = wxDynamicCast(wxChild, wxTopLevelWindow);
+      if (!top || !top->IsShown())
+        continue;
+      NSWindow *child      = top->GetWXWindow();
+      NSView   *childFrame = child.contentView.superview;
+      if (!childFrame)
+        continue;
+      NSBitmapImageRep *childRep =
+          [childFrame bitmapImageRepForCachingDisplayInRect:childFrame.bounds];
+      if (!childRep)
+        continue;
+      [childFrame cacheDisplayInRect:childFrame.bounds toBitmapImageRep:childRep];
+      const NSRect at = NSMakeRect(child.frame.origin.x - w.frame.origin.x,
+                                   child.frame.origin.y - w.frame.origin.y,
+                                   child.frame.size.width, child.frame.size.height);
+      [NSGraphicsContext saveGraphicsState];
+      NSGraphicsContext.currentContext = context;
+      [childRep drawInRect:at];
+      [NSGraphicsContext restoreGraphicsState];
+    }
     NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
     return png && [png writeToFile:ns(pngFile) atomically:YES];
   }

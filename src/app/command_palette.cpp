@@ -171,6 +171,11 @@ namespace telnetica::app {
     styleBareTextField(field_, fieldBackground_, fieldText_, fieldCaret_, editing);
   }
 
+  void CommandPalette::type(const wxString &text) {
+    field_->SetValue(text);  // sends wxEVT_TEXT, which filters
+    field_->SetInsertionPointEnd();
+  }
+
   void CommandPalette::filter() {
     shown_ = filterPalette(titles_, field_->GetValue().utf8_string());
     list_->DeleteAllItems();

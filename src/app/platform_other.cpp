@@ -18,6 +18,7 @@ namespace telnetica::app {
   int mouseClickCount() {
     return 0;
   }
+  void moveToSideDisplay(wxTopLevelWindow *) {}
   bool captureWindow(wxTopLevelWindow *, const wxString &) {
     return false;
   }

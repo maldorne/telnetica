@@ -1,0 +1,97 @@
+#include <filesystem>
+#include <functional>
+#include <string>
+
+#include <wx/timer.h>
+#include <wx/toplevel.h>
+
+#include "app/command_palette.hpp"
+#include "app/main_frame.hpp"
+#include "app/platform.hpp"
+#include "app/text.hpp"
+#include "core/config/paths.hpp"
+#include "core/log/debug_log.hpp"
+
+namespace telnetica::app {
+
+  namespace {
+    // Runs `step` once, `ms` from now. The timer deletes itself.
+    void after(wxEvtHandler *owner, int ms, std::function<void()> step) {
+      auto *timer = new wxTimer(owner);
+      owner->Bind(wxEVT_TIMER, [timer, step = std::move(step)](wxTimerEvent &event) {
+        if (event.GetTimer().GetId() != timer->GetId()) {
+          event.Skip();
+          return;
+        }
+        step();
+        delete timer;
+      });
+      timer->StartOnce(ms);
+    }
+
+    // The shown top-level window other than `main`: the settings window,
+    // which wxPreferencesEditor does not hand out.
+    wxTopLevelWindow *otherWindow(wxWindow *main) {
+      for (wxWindow *w : wxTopLevelWindows)
+        if (w != main && w->IsShown())
+          if (auto *top = wxDynamicCast(w, wxTopLevelWindow))
+            return top;
+      return nullptr;
+    }
+  }  // namespace
+
+  void MainFrame::playDemo(const LaunchOptions &options, std::function<void(bool)> done) {
+    const std::string scene = options.demoScene;
+    const auto        port  = options.demoPort;
+    const auto        png   = options.screenshot.empty()
+                                  ? std::filesystem::path()
+                                  : std::filesystem::absolute(options.screenshot);
+
+    const std::function<void(wxTopLevelWindow *)> finish = [png, done](wxTopLevelWindow *window) {
+      bool ok = window != nullptr;
+      if (ok && !png.empty()) {
+        ok = captureWindow(window, fromUtf8(config::pathToUtf8(png)));
+        log::write("demo", (ok ? "saved " : "could not save ") + config::pathToUtf8(png));
+      }
+      done(ok);
+    };
+
+    if (scene == "connect-form") {
+      std::string id;
+      if (const auto *mud = ctx_.muds.findByName("Test MUD"))
+        id = mud->id;
+      else if (auto added = ctx_.muds.add({.name = "Test MUD", .host = "127.0.0.1", .port = port}))
+        id = *added;
+      form_->reload(id);
+      rebuildConnectTo();
+      showForm();
+      after(this, 600, [this, finish] { finish(this); });
+      return;
+    }
+    if (scene == "settings") {
+      openSettings();
+      after(this, 600, [this, finish] { finish(otherWindow(this)); });
+      return;
+    }
+
+    ConnectRequest request;
+    request.options.host = "127.0.0.1";
+    request.options.port = port;
+    request.name         = "Test MUD";
+    connect(request);
+    const std::string command = scene == "password" ? "echo"
+                                : scene == "flood"  ? "flood 10000"
+                                                    : "ansi";
+    after(this, 800, [this, command] { submit(command); });
+    if (scene == "flood")
+      return;  // stays open, idle, for measuring; quit by signal
+    if (scene == "palette")
+      after(this, 1400, [this] {
+        openPalette();
+        if (palette_)
+          palette_->type("the");
+      });
+    after(this, 2000, [this, finish] { finish(this); });
+  }
+
+}  // namespace telnetica::app

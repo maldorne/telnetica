@@ -24,7 +24,13 @@ namespace telnetica::app {
   // click of a double click), or 0 where the system does not say.
   int mouseClickCount();
 
-  // Saves a PNG of the window as it is on screen, title bar included.
+  // Moves the window, centred, to a display other than the main one (the
+  // built-in display first), when there is one: demo scenes and
+  // measurements stay out of the way of whoever is working on the main one.
+  void moveToSideDisplay(wxTopLevelWindow *window);
+
+  // Saves a PNG of the window as it is on screen, title bar included, with
+  // the windows floating on it (the command palette).
   // False where the platform cannot (everywhere but macOS for now).
   bool captureWindow(wxTopLevelWindow *window, const wxString &pngFile);
 

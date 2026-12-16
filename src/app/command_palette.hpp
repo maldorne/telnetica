@@ -37,6 +37,9 @@ namespace telnetica::app {
     // shows it with the field focused.
     void popup();
 
+    // Puts `text` in the field as if typed (demo scenes).
+    void type(const wxString &text);
+
     // The preset's colours, kept readable on its background.
     void applyTheme(const Theme &theme);
 
