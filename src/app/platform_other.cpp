@@ -15,6 +15,9 @@ namespace telnetica::app {
   void setSystemLanguage(const std::string &) {}
   void makeAccessibleText(wxWindow *, const wxString &) {}
   void hideFromAccessibility(wxWindow *) {}
+  int mouseClickCount() {
+    return 0;
+  }
   void styleBareTextField(wxWindow *field, const wxColour &background,
                           const wxColour &text, const wxColour &, bool) {
     field->SetBackgroundColour(background);

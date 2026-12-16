@@ -33,7 +33,7 @@ namespace telnetica {
     inline constexpr std::uint16_t Dim       = 1 << 1;
     inline constexpr std::uint16_t Italic    = 1 << 2;
     inline constexpr std::uint16_t Underline = 1 << 3;
-    inline constexpr std::uint16_t Blink     = 1 << 4;  // stored, never animated
+    inline constexpr std::uint16_t Blink     = 1 << 4;
     inline constexpr std::uint16_t Reverse   = 1 << 5;
     inline constexpr std::uint16_t Conceal   = 1 << 6;
     inline constexpr std::uint16_t Strike    = 1 << 7;

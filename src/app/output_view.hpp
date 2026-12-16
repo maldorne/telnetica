@@ -61,6 +61,9 @@ namespace telnetica::app {
       auto          operator<=>(const Position &) const = default;
     };
     using Range = std::pair<Position, Position>;
+    // What a click and drag select by: characters, words (double click) or
+    // whole lines (triple click).
+    enum class Unit { Character, Word, Line };
 
     void onPaint(wxPaintEvent &event);
     void onSize(wxSizeEvent &event);
@@ -81,6 +84,7 @@ namespace telnetica::app {
     void                    followIfAtEnd();
     void                    dragTo(wxPoint point);
     void                    stopDrag();
+    void                    onBlinkTimer(wxTimerEvent &event);
     void                    dropPartialSelection();
     void                    scheduleAccessibility();
     void                    scrollRows(std::int64_t delta);
@@ -89,6 +93,8 @@ namespace telnetica::app {
     int                     visibleRows() const;
     std::optional<Range>    selection() const;
     std::optional<Position> positionAt(wxPoint point) const;
+    Range                   unitAround(Position at) const;
+    int                     clickCount(const wxMouseEvent &event);
     wxString                noticeText() const;
     wxRect                  noticeRect() const;
     void                    updatePointer(const wxPoint &at);
@@ -110,9 +116,17 @@ namespace telnetica::app {
     std::optional<Position> anchor_;
     std::optional<Position> caret_;
     bool                    selecting_ = false;
+    Unit                    unit_      = Unit::Character;
+    Range                   unitRange_;  // the word or line first clicked
+    int                     clicks_    = 0;
+    wxLongLong              lastClick_ = 0;
+    wxPoint                 lastClickAt_;
     bool                    pointerOverNotice_ = false;
     wxTimer                 accessibilityTimer_;
     wxTimer                 dragTimer_;
+    wxTimer                 blinkTimer_;
+    bool                    blinkHidden_ = false;  // blinking text off now
+    bool                    blinkShown_  = false;  // the last paint drew some
     wxWindow               *topLevel_ = nullptr;
     std::deque<std::string> pendingSpeech_;
     bool                    announce_ = true;

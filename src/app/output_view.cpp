@@ -16,6 +16,7 @@
 #include "core/config/settings.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/encoding/utf8.hpp"
+#include "core/text/words.hpp"
 
 namespace telnetica::app {
 
@@ -25,6 +26,8 @@ namespace telnetica::app {
     constexpr std::size_t   maxPendingSpeech = 20;
     constexpr std::uint32_t endOfLine = std::numeric_limits<std::uint32_t>::max();
     constexpr int           dragRepeatMs = 50;
+    // Half a blink: as long on as off, about the pace of a VGA text screen.
+    constexpr int           blinkHalfMs = 530;
 
     bool isAscii(std::string_view text) {
       return std::all_of(text.begin(), text.end(), [](char c) {
@@ -58,6 +61,7 @@ namespace telnetica::app {
     Bind(wxEVT_SIZE, &OutputView::onSize, this);
     Bind(wxEVT_MOUSEWHEEL, &OutputView::onWheel, this);
     Bind(wxEVT_LEFT_DOWN, &OutputView::onLeftDown, this);
+    Bind(wxEVT_LEFT_DCLICK, &OutputView::onLeftDown, this);
     Bind(wxEVT_MOTION, &OutputView::onMotion, this);
     Bind(wxEVT_LEFT_UP, &OutputView::onLeftUp, this);
     Bind(wxEVT_MOUSE_CAPTURE_LOST, &OutputView::onCaptureLost, this);
@@ -72,6 +76,8 @@ namespace telnetica::app {
          accessibilityTimer_.GetId());
     dragTimer_.SetOwner(this);
     Bind(wxEVT_TIMER, &OutputView::onDragTimer, this, dragTimer_.GetId());
+    blinkTimer_.SetOwner(this);
+    Bind(wxEVT_TIMER, &OutputView::onBlinkTimer, this, blinkTimer_.GetId());
     Bind(wxEVT_SET_FOCUS, &OutputView::onFocusGained, this);
     topLevel_ = wxGetTopLevelParent(this);
     if (topLevel_)
@@ -116,6 +122,7 @@ namespace telnetica::app {
 
   OutputView::~OutputView() {
     dragTimer_.Stop();
+    blinkTimer_.Stop();
     accessibilityTimer_.Stop();
     if (topLevel_)
       topLevel_->Unbind(wxEVT_ACTIVATE, &OutputView::onActivate, this);
@@ -327,12 +334,50 @@ namespace telnetica::app {
       scrollToEnd();
       return;
     }
-    anchor_    = positionAt(event.GetPosition());
-    caret_     = anchor_;
+    const int clicks = clickCount(event);
+    unit_            = clicks >= 3 ? Unit::Line : clicks == 2 ? Unit::Word : Unit::Character;
+    anchor_          = positionAt(event.GetPosition());
+    caret_           = anchor_;
+    if (anchor_ && unit_ != Unit::Character) {
+      unitRange_ = unitAround(*anchor_);
+      anchor_    = unitRange_.first;
+      caret_     = unitRange_.second;
+    }
     selecting_ = anchor_.has_value();
     if (selecting_ && !HasCapture())
       CaptureMouse();
     Refresh();
+  }
+
+  // How many clicks in a row this one makes: the system's count where it
+  // gives one, otherwise counted here with the double-click interval.
+  int OutputView::clickCount(const wxMouseEvent &event) {
+    const wxLongLong now = wxGetUTCTimeMillis();
+    if (const int system = mouseClickCount(); system > 0) {
+      clicks_ = system;
+    } else {
+      int interval = wxSystemSettings::GetMetric(wxSYS_DCLICK_MSEC, this);
+      if (interval <= 0)
+        interval = 500;
+      const wxPoint d    = event.GetPosition() - lastClickAt_;
+      const bool    near = std::abs(d.x) <= 4 && std::abs(d.y) <= 4;
+      clicks_            = near && (now - lastClick_) <= interval ? clicks_ + 1 : 1;
+    }
+    lastClick_   = now;
+    lastClickAt_ = event.GetPosition();
+    return std::min(clicks_, 3);
+  }
+
+  // The word or the whole line around a position, by the current unit.
+  OutputView::Range OutputView::unitAround(Position at) const {
+    if (!scrollback_.containsSeq(at.seq))
+      return {at, at};
+    if (unit_ == Unit::Line)
+      return {Position{at.seq, 0}, Position{at.seq, endOfLine}};
+    const auto &text      = scrollback_.line(at.seq).text;
+    const auto [from, to] = wordAt(text, at.offset);
+    return {Position{at.seq, static_cast<std::uint32_t>(from)},
+            Position{at.seq, static_cast<std::uint32_t>(to)}};
   }
 
   // Text shows the I-beam, as in any selectable text on macOS; the
@@ -367,8 +412,21 @@ namespace telnetica::app {
       dragTimer_.Start(dragRepeatMs);
     else if (!outside)
       dragTimer_.Stop();
-    if (const auto p = positionAt(point))
-      caret_ = p;
+    if (const auto p = positionAt(point)) {
+      if (unit_ == Unit::Character) {
+        caret_ = p;
+      } else {
+        // Extends by whole words or lines, keeping the first one selected.
+        const Range r = unitAround(*p);
+        if (*p < unitRange_.first) {
+          anchor_ = unitRange_.second;
+          caret_  = r.first;
+        } else {
+          anchor_ = unitRange_.first;
+          caret_  = std::max(r.second, unitRange_.second);
+        }
+      }
+    }
     Refresh();
   }
 
@@ -524,7 +582,14 @@ namespace telnetica::app {
       const std::string_view piece(line.text.data() + from, to - from);
       const int              width = displayWidth(piece);
       auto [fg, bg]                = colours(run);
-      if (selFrom < selTo && from >= selFrom && to <= selTo) {
+      const bool selected          = selFrom < selTo && from >= selFrom && to <= selTo;
+      if ((run.style.attrs & attr::Blink) && run.source == RunSource::Server) {
+        blinkShown_ = true;
+        // Selected text stays put, so it can be read while copied.
+        if (blinkHidden_ && !selected)
+          fg = bg;
+      }
+      if (selected) {
         bg = theme_.selection;
         // Concealed text stays hidden; anything else keeps its colour only
         // while it is readable on the selection.
@@ -584,7 +649,20 @@ namespace telnetica::app {
     }
   }
 
+  // Blinking text goes on and off while some is on screen, unless the
+  // system asks for reduced motion: then it stays on.
+  void OutputView::onBlinkTimer(wxTimerEvent &) {
+    if (!blinkShown_ || !IsShownOnScreen() || prefersReducedMotion()) {
+      blinkTimer_.Stop();
+      blinkHidden_ = false;
+    } else {
+      blinkHidden_ = !blinkHidden_;
+    }
+    Refresh();
+  }
+
   void OutputView::onPaint(wxPaintEvent &) {
+    blinkShown_ = false;
     wxAutoBufferedPaintDC dc(this);
     dc.SetBackground(wxBrush(theme_.background));
     dc.Clear();
@@ -595,6 +673,8 @@ namespace telnetica::app {
     for (std::uint64_t r = std::max(top_, scrollback_.firstRow()); r < last;
          ++r, y += rowHeight_)
       drawRow(dc, scrollback_.row(r), y);
+    if (blinkShown_ && !blinkTimer_.IsRunning() && !prefersReducedMotion())
+      blinkTimer_.Start(blinkHalfMs);
 
     if (!follow_ && unseen_ > 0) {
       const wxRect   rect = noticeRect();

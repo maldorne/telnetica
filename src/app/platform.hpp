@@ -20,6 +20,10 @@ namespace telnetica::app {
   // (until makeAccessibleText is called once more).
   void hideFromAccessibility(wxWindow *window);
 
+  // The click count of the mouse event being handled (2 for the second
+  // click of a double click), or 0 where the system does not say.
+  int mouseClickCount();
+
   // Draws a single-line text field as bare text on the theme: no bezel, no
   // focus ring, the theme's background, text colour and caret. Call again
   // when the field gains focus (the caret lives in the shared field editor)

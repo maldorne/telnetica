@@ -64,6 +64,19 @@ namespace telnetica::app {
     view.accessibilityElement = NO;
   }
 
+  int mouseClickCount() {
+    NSEvent *event = NSApp.currentEvent;
+    switch (event.type) {
+    case NSEventTypeLeftMouseDown:
+    case NSEventTypeLeftMouseUp:
+    case NSEventTypeRightMouseDown:
+    case NSEventTypeOtherMouseDown:
+      return static_cast<int>(event.clickCount);
+    default:
+      return 0;
+    }
+  }
+
   namespace {
     NSColor *nsColour(const wxColour &c) {
       return [NSColor colorWithSRGBRed:c.Red() / 255.0
