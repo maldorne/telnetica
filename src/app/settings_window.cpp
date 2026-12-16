@@ -368,9 +368,13 @@ namespace telnetica::app {
         setAccessibleLabel(announce_, tr("Announce new lines with the screen reader"));
 #endif
         auto *hint = note(this, tr("New game text is read aloud as it arrives."));
+        // Same rhythm as the General page: the note sits under its checkbox,
+        // and one 20 px margin frames the whole page.
+        auto *column = new wxFlexGridSizer(1, wxSize(10, 10));
+        column->Add(announce_);
+        column->Add(hint);
         auto *outer = new wxBoxSizer(wxVERTICAL);
-        outer->Add(announce_, wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP, 20));
-        outer->Add(hint, wxSizerFlags().Border(wxLEFT, 42).Border(wxBOTTOM, 20));
+        outer->Add(column, wxSizerFlags().Border(wxALL, 20));
         addError(outer, 20);
         SetSizerAndFit(outer);
         announce_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent &) {
