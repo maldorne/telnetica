@@ -213,6 +213,9 @@ target("telnetica-tests")
         target:add("defines", 'TELNETICA_SOURCE_DIR="' .. path.unix(os.projectdir()) .. '"')
     end)
     set_rundir("$(projectdir)")
+    if is_plat("macosx") then
+        add_syslinks("iconv")  -- test oracle only; glibc has iconv built in
+    end
 
 -- VoiceOver spike, kept for checking accessibility changes by hand.
 target("a11y-spike")
