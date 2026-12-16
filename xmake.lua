@@ -191,7 +191,11 @@ target("telnetica-tests")
     add_files("tests/**.cpp")
     add_includedirs("src", "tests")
     add_packages("doctest")
-    add_defines('TELNETICA_SOURCE_DIR="$(projectdir)"')
+    -- Forward slashes: in a string literal, a Windows path's backslashes
+    -- would be read as escapes.
+    on_load(function (target)
+        target:add("defines", 'TELNETICA_SOURCE_DIR="' .. path.unix(os.projectdir()) .. '"')
+    end)
     set_rundir("$(projectdir)")
 
 -- VoiceOver spike, kept for checking accessibility changes by hand.
