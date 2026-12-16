@@ -4,6 +4,7 @@
 # Build output
 build/
 .xmake/
+/.ci-packages/
 compile_commands.json
 .cache/
 *.o
