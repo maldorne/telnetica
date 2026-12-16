@@ -114,3 +114,98 @@ TEST_CASE("values of the right type are not reported") {
                           "[general]\nlanguage = \"tlh\"\n"));
   CHECK(loadSettings(dir / "settings.toml").problems.empty());
 }
+
+// Whether `text` sets `key` to the string `word`, in either TOML quoting.
+static bool setsString(const std::string &text, const std::string &key,
+                       const std::string &word) {
+  return text.find(key + " = \"" + word + "\"") != std::string::npos ||
+         text.find(key + " = '" + word + "'") != std::string::npos;
+}
+
+TEST_CASE("contrast follows the system unless set") {
+  CHECK(Settings{}.contrast == Contrast::System);
+  CHECK(contrastIncreased(Contrast::System, true));
+  CHECK_FALSE(contrastIncreased(Contrast::System, false));
+  CHECK(contrastIncreased(Contrast::On, false));
+  CHECK(contrastIncreased(Contrast::On, true));
+  CHECK_FALSE(contrastIncreased(Contrast::Off, true));
+  CHECK_FALSE(contrastIncreased(Contrast::Off, false));
+}
+
+TEST_CASE("each contrast value survives a save and a load") {
+  test_support::TempDir dir;
+  for (const auto contrast : {Contrast::System, Contrast::On, Contrast::Off}) {
+    Settings s;
+    s.preset   = "sepia";
+    s.contrast = contrast;
+    REQUIRE(writeFileAtomic(dir / "settings.toml", formatSettings(s)));
+    const auto load = loadSettings(dir / "settings.toml");
+    CHECK(load.problems.empty());
+    CHECK(load.settings == s);
+  }
+}
+
+TEST_CASE("contrast is stored as a word under accessibility") {
+  Settings s;
+  s.contrast = Contrast::On;
+  CHECK(setsString(formatSettings(s), "contrast", "on"));
+  s.contrast = Contrast::Off;
+  CHECK(setsString(formatSettings(s), "contrast", "off"));
+  s.contrast = Contrast::System;
+  CHECK(setsString(formatSettings(s), "contrast", "system"));
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "settings.toml", "[accessibility]\ncontrast = \"off\"\n"));
+  CHECK(loadSettings(dir / "settings.toml").settings.contrast == Contrast::Off);
+}
+
+TEST_CASE("an unknown contrast value is reported and follows the system") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "settings.toml",
+                          "[appearance]\npreset = \"paper\"\n"
+                          "[accessibility]\ncontrast = \"max\"\n"));
+  const auto load = loadSettings(dir / "settings.toml");
+  CHECK_FALSE(load.broken);
+  CHECK(load.settings.contrast == Contrast::System);
+  CHECK(load.settings.preset == "paper");
+  REQUIRE(load.problems.size() == 1);
+  CHECK(load.problems[0].file == dir / "settings.toml");
+  CHECK(load.problems[0].line == 4);
+  CHECK(load.problems[0].code == ProblemCode::BadValue);
+  CHECK(load.problems[0].detail == "accessibility.contrast");
+  CHECK(describe(load.problems[0]).find("accessibility.contrast") != std::string::npos);
+}
+
+TEST_CASE("a contrast value of the wrong type is reported and follows the system") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "settings.toml", "[accessibility]\ncontrast = true\n"));
+  const auto load = loadSettings(dir / "settings.toml");
+  CHECK(load.settings.contrast == Contrast::System);
+  REQUIRE(load.problems.size() == 1);
+  CHECK(load.problems[0].code == ProblemCode::WrongType);
+  CHECK(load.problems[0].detail == "accessibility.contrast");
+}
+
+TEST_CASE("the High Contrast preset becomes Night with increased contrast") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "settings.toml",
+                          "[appearance]\npreset = \"high-contrast\"\n"));
+  const auto load = loadSettings(dir / "settings.toml");
+  CHECK(load.problems.empty());
+  CHECK(load.settings.preset == "night");
+  CHECK(load.settings.contrast == Contrast::On);
+  // Saved as such from then on.
+  const auto text = formatSettings(load.settings);
+  CHECK(text.find("high-contrast") == std::string::npos);
+  CHECK(setsString(text, "preset", "night"));
+  CHECK(setsString(text, "contrast", "on"));
+}
+
+TEST_CASE("the High Contrast preset turns contrast on even when the file says off") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "settings.toml",
+                          "[appearance]\npreset = \"high-contrast\"\n"
+                          "[accessibility]\ncontrast = \"off\"\n"));
+  const auto s = loadSettings(dir / "settings.toml").settings;
+  CHECK(s.preset == "night");
+  CHECK(s.contrast == Contrast::On);
+}

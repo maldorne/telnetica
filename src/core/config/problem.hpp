@@ -19,7 +19,8 @@ namespace telnetica::config {
     BadHost,
     BadPort,
     DuplicateName,     // `detail` is the name already in use
-    WrongType          // `detail` is the key ("section.name"), see `expected`
+    WrongType,         // `detail` is the key ("section.name"), see `expected`
+    BadValue           // `detail` is the key; its word is not one it knows
   };
 
   // The type a value must have, for WrongType.

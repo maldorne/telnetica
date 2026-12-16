@@ -35,6 +35,8 @@ namespace telnetica::config {
         return p.detail + " must be a string; ignored";
       }
       return p.detail + " has the wrong type; ignored";
+    case ProblemCode::BadValue:
+      return p.detail + " has a value that is not known; ignored";
     }
     return "unknown problem";
   }

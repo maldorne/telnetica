@@ -20,6 +20,19 @@ namespace telnetica::config {
   inline constexpr std::size_t kMaxScrollback     = 200000;
   inline constexpr std::size_t kDefaultScrollback = 20000;
 
+  // Increased contrast for every theme: as macOS says (its "Increase
+  // contrast" accessibility setting; off elsewhere), always or never.
+  enum class Contrast : std::uint8_t {
+    System,
+    On,
+    Off
+  };
+
+  // Whether the themes are drawn with increased contrast.
+  constexpr bool contrastIncreased(Contrast contrast, bool systemIncreases) {
+    return contrast == Contrast::On || (contrast == Contrast::System && systemIncreases);
+  }
+
   // The connection made last, to prefill the form. `mudId` is empty when it
   // was not a saved MUD.
   struct LastConnection {
@@ -37,6 +50,7 @@ namespace telnetica::config {
     std::string                   language;    // empty: follow the system; "en", "es"
     bool                          localEcho       = true;
     bool                          announceLines   = true;
+    Contrast                      contrast        = Contrast::System;
     std::size_t                   scrollbackLines = kDefaultScrollback;
     std::string                   defaultEncoding = "utf-8";
     std::optional<LastConnection> last;
@@ -51,8 +65,10 @@ namespace telnetica::config {
 
   // A missing file gives the defaults. A file that cannot be checked, read or
   // parsed gives the defaults, a problem and `broken`. Unknown keys are
-  // ignored; values of the wrong type fall back to their defaults and are
-  // each reported as a problem; numbers are clamped to their range.
+  // ignored; values of the wrong type, and words a key does not know, fall
+  // back to their defaults and are each reported as a problem; numbers are
+  // clamped to their range. The retired preset "high-contrast" loads as
+  // Night with increased contrast.
   SettingsLoad loadSettings(const std::filesystem::path &file);
 
   std::string formatSettings(const Settings &settings);

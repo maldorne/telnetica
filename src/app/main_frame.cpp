@@ -176,6 +176,9 @@ namespace telnetica::app {
         return wxString::Format(tr("a MUD named %s already exists"), fromUtf8(p.detail));
       case ProblemCode::WrongType:
         return typeReason(p);
+      case ProblemCode::BadValue:
+        return wxString::Format(tr("%s has a value Telnetica does not know, so it was ignored"),
+                                fromUtf8(p.detail));
       }
       return tr("the file cannot be used");
     }
@@ -206,6 +209,7 @@ namespace telnetica::app {
       case ProblemCode::BadPort:
       case ProblemCode::DuplicateName:
       case ProblemCode::WrongType:
+      case ProblemCode::BadValue:
         return inLine();
       }
       return inLine();

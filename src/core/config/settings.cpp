@@ -1,6 +1,7 @@
 #include "core/config/settings.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -13,12 +14,39 @@ namespace telnetica::config {
 
   namespace {
 
+    // The preset that became an option: it loads as Night with increased
+    // contrast.
+    constexpr std::string_view kRetiredHighContrast = "high-contrast";
+
+    constexpr std::string_view contrastWord(Contrast c) {
+      switch (c) {
+      case Contrast::On:
+        return "on";
+      case Contrast::Off:
+        return "off";
+      case Contrast::System:
+        break;
+      }
+      return "system";
+    }
+
+    std::optional<Contrast> contrastFrom(std::string_view word) {
+      for (const auto c : {Contrast::System, Contrast::On, Contrast::Off})
+        if (contrastWord(c) == word)
+          return c;
+      return std::nullopt;
+    }
+
     std::string canonicalEncoding(std::string_view name) {
       const auto *info = encoding::findEncoding(name);
       return std::string(info ? info->id : std::string_view("utf-8"));
     }
 
     void normalize(Settings &s) {
+      if (s.preset == kRetiredHighContrast) {
+        s.preset   = "night";
+        s.contrast = Contrast::On;
+      }
       s.fontSize = std::clamp(s.fontSize, kMinFontSize, kMaxFontSize);
       s.scrollbackLines =
           std::clamp(s.scrollbackLines, kMinScrollback, kMaxScrollback);
@@ -53,6 +81,16 @@ namespace telnetica::config {
             .detail   = std::string(key),
             .expected = valueType<T>()});
         return std::nullopt;
+      }
+
+      // Reports the value at `key` as one it does not know.
+      void unknownValue(std::string_view key) {
+        const toml::node *node = table_.at_path(key).node();
+        problems_.push_back(ConfigProblem{
+            .file   = file_,
+            .line   = node ? static_cast<int>(node->source().begin.line) : 0,
+            .code   = ProblemCode::BadValue,
+            .detail = std::string(key)});
       }
 
       bool hasTable(std::string_view key) const {
@@ -95,6 +133,12 @@ namespace telnetica::config {
         s.localEcho = *v;
       if (auto v = r.get<bool>("accessibility.announce_lines"))
         s.announceLines = *v;
+      if (auto v = r.get<std::string>("accessibility.contrast")) {
+        if (const auto c = contrastFrom(*v))
+          s.contrast = *c;
+        else
+          r.unknownValue("accessibility.contrast");
+      }
       if (r.hasTable("last")) {
         LastConnection l;
         l.mudId    = r.get<std::string>("last.mud").value_or("");
@@ -134,7 +178,8 @@ namespace telnetica::config {
                          {"scrollback_lines",
                           static_cast<std::int64_t>(s.scrollbackLines)},
                          {"local_echo", s.localEcho}});
-    t.insert("accessibility", toml::table{{"announce_lines", s.announceLines}});
+    t.insert("accessibility", toml::table{{"announce_lines", s.announceLines},
+                                          {"contrast", contrastWord(s.contrast)}});
     if (s.last)
       t.insert("last", toml::table{{"mud", s.last->mudId},
                                    {"host", s.last->host},
