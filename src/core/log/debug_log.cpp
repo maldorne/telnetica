@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "core/config/files.hpp"
+#include "core/config/paths.hpp"
 
 namespace telnetica::log {
 
@@ -138,8 +139,9 @@ namespace telnetica::log {
 
   fs::path RotatingFile::numbered(int n) const {
     fs::path p = file_;
-    p.replace_filename(file_.stem().string() + "." + std::to_string(n) +
-                       file_.extension().string());
+    p.replace_filename(config::pathFromUtf8(config::pathToUtf8(file_.stem()) + "." +
+                                            std::to_string(n) +
+                                            config::pathToUtf8(file_.extension())));
     return p;
   }
 

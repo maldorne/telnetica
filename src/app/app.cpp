@@ -53,7 +53,7 @@ public:
     for (auto &problem : muds_->load())
       problems.push_back(std::move(problem));
     for (const auto &p : problems)
-      telnetica::log::write("config", p.file.string() + ":" + std::to_string(p.line) +
+      telnetica::log::write("config", config::pathToUtf8(p.file) + ":" + std::to_string(p.line) +
                                           ": " + config::describe(p));
 
     engine_  = std::make_unique<telnetica::Engine>();

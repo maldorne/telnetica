@@ -46,4 +46,10 @@ namespace telnetica::config {
   // The paths on this machine, from the real environment.
   std::optional<Paths> defaultPaths();
 
+  // A path as UTF-8 text, for anything shown, logged or stored, and back.
+  // path::string() goes through the ANSI code page on Windows and loses
+  // names outside it.
+  std::string           pathToUtf8(const std::filesystem::path &p);
+  std::filesystem::path pathFromUtf8(std::string_view text);
+
 }  // namespace telnetica::config

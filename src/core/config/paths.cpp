@@ -67,4 +67,13 @@ namespace telnetica::config {
     });
   }
 
+  std::string pathToUtf8(const std::filesystem::path &p) {
+    const std::u8string text = p.u8string();
+    return std::string(text.begin(), text.end());
+  }
+
+  std::filesystem::path pathFromUtf8(std::string_view text) {
+    return std::filesystem::path(std::u8string(text.begin(), text.end()));
+  }
+
 }  // namespace telnetica::config

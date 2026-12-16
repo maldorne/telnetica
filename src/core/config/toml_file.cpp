@@ -4,6 +4,7 @@
 #include <system_error>
 
 #include "core/config/files.hpp"
+#include "core/config/paths.hpp"
 
 namespace telnetica::config {
 
@@ -21,7 +22,7 @@ namespace telnetica::config {
       return std::unexpected(
           ConfigProblem{.file = file, .code = ProblemCode::FileUnreadable});
     try {
-      return std::optional<toml::table>{toml::parse(*content, file.string())};
+      return std::optional<toml::table>{toml::parse(*content, pathToUtf8(file))};
     } catch (const toml::parse_error &e) {
       return std::unexpected(
           ConfigProblem{.file   = file,

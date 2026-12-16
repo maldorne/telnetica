@@ -21,6 +21,8 @@
 #include <unistd.h>
 #endif
 
+#include "core/config/paths.hpp"
+
 namespace telnetica::config {
 
   namespace fs = std::filesystem;
@@ -51,7 +53,7 @@ namespace telnetica::config {
         return file;
       const auto target = fs::weakly_canonical(file, ec);
       if (ec)
-        return std::unexpected(file.string() + ": " + ec.message());
+        return std::unexpected(pathToUtf8(file) + ": " + ec.message());
       return target;
     }
 
@@ -190,13 +192,13 @@ namespace telnetica::config {
         return {};
       struct stat st {};
       if (::lstat(file.c_str(), &st) != 0)
-        return std::unexpected(file.string() + ": " + errnoText(errno));
+        return std::unexpected(pathToUtf8(file) + ": " + errnoText(errno));
       if (S_ISLNK(st.st_mode))
-        return std::unexpected(file.string() + " is a symbolic link");
+        return std::unexpected(pathToUtf8(file) + " is a symbolic link");
       if (!S_ISREG(st.st_mode))
-        return std::unexpected(file.string() + " is not a regular file");
+        return std::unexpected(pathToUtf8(file) + " is not a regular file");
       if ((st.st_mode & 07777) != 0600 && ::chmod(file.c_str(), 0600) != 0)
-        return std::unexpected("cannot make " + file.string() +
+        return std::unexpected("cannot make " + pathToUtf8(file) +
                                " private: " + errnoText(errno));
       return {};
     }
@@ -257,11 +259,11 @@ namespace telnetica::config {
     Handle   fd   = -1;
     int      code = EEXIST;
     for (int attempt = 0; attempt < 100 && code == EEXIST; ++attempt) {
-      temp = dir / ("." + target.filename().string() + "." + randomSuffix());
+      temp = dir / pathFromUtf8("." + pathToUtf8(target.filename()) + "." + randomSuffix());
       code = createExclusive(temp, fd, access);
     }
     if (code != 0)
-      return fail("cannot create a temporary file in " + dir.string() + ": " +
+      return fail("cannot create a temporary file in " + pathToUtf8(dir) + ": " +
                   errnoText(code));
 
     const auto discard = [&temp](Handle open) {
@@ -273,20 +275,20 @@ namespace telnetica::config {
     setPermissions(fd, target, access);
     if (const int e = writeAll(fd, content); e != 0) {
       discard(fd);
-      return fail("cannot write " + temp.string() + ": " + errnoText(e));
+      return fail("cannot write " + pathToUtf8(temp) + ": " + errnoText(e));
     }
     if (const int e = syncFile(fd); e != 0) {
       discard(fd);
-      return fail("cannot flush " + temp.string() + ": " + errnoText(e));
+      return fail("cannot flush " + pathToUtf8(temp) + ": " + errnoText(e));
     }
     if (const int e = closeFile(fd); e != 0) {
       discard(-1);
-      return fail("cannot close " + temp.string() + ": " + errnoText(e));
+      return fail("cannot close " + pathToUtf8(temp) + ": " + errnoText(e));
     }
     fs::rename(temp, target, ec);
     if (ec) {
       discard(-1);
-      return fail(target.string() + ": " + ec.message());
+      return fail(pathToUtf8(target) + ": " + ec.message());
     }
     syncDirectory(dir);
     return true;
@@ -308,9 +310,9 @@ namespace telnetica::config {
       return true;
     }
     if (code != 0)
-      return fail("cannot create " + file.string() + ": " + errnoText(code));
+      return fail("cannot create " + pathToUtf8(file) + ": " + errnoText(code));
     if (const int e = closeFile(fd); e != 0)
-      return fail("cannot close " + file.string() + ": " + errnoText(e));
+      return fail("cannot close " + pathToUtf8(file) + ": " + errnoText(e));
     return true;
   }
 

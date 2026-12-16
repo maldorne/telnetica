@@ -20,6 +20,7 @@
 #include "app/settings_window.hpp"
 #include "app/text.hpp"
 #include "app/title_band.hpp"
+#include "core/config/paths.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/model/font_size.hpp"
 #include "core/session/history_file.hpp"
@@ -186,7 +187,7 @@ namespace telnetica::app {
 
     wxString problemText(const config::ConfigProblem &p) {
       using config::ProblemCode;
-      const wxString file = wxString::FromUTF8(p.file.string());
+      const wxString file = wxString::FromUTF8(config::pathToUtf8(p.file));
       const auto inLine = [&p, &file] {
         if (p.line > 0)
           return wxString::Format(tr("Could not read %s, line %d: %s"), file,
@@ -381,7 +382,7 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { about(); }, wxID_ABOUT);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { openSettings(); }, wxID_PREFERENCES);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) {
-      revealInFileManager(wxString::FromUTF8(ctx_.paths.logFile().string()));
+      revealInFileManager(wxString::FromUTF8(config::pathToUtf8(ctx_.paths.logFile())));
     }, IdShowDebugLog);
     Bind(wxEVT_MENU, [](wxCommandEvent &) {
       if (auto *text = focusedText())

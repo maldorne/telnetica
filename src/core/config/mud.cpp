@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "core/config/files.hpp"
+#include "core/config/paths.hpp"
 #include "core/config/toml_file.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/text/fold.hpp"
@@ -25,7 +26,7 @@ namespace telnetica::config {
             ConfigProblem{.file = file, .line = line, .code = code});
       };
       Mud m;
-      m.id            = file.stem().string();
+      m.id            = pathToUtf8(file.stem());
       const auto host = t["host"].value<std::string>();
       const auto port = t["port"].value<std::int64_t>();
       if (const auto ok =
@@ -176,7 +177,7 @@ namespace telnetica::config {
       }
       if (!mud) {
         problems.push_back(mud.error());
-        reserved_.insert(file.stem().string());
+        reserved_.insert(pathToUtf8(file.stem()));
         continue;
       }
       muds_.push_back(std::move(*mud));
