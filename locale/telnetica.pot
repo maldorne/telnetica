@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Telnetica\n"
 "Report-Msgid-Bugs-To: https://github.com/maldorne/telnetica/issues\n"
-"POT-Creation-Date: 2026-12-16 23:42+0100\n"
+"POT-Creation-Date: 2026-12-16 23:47+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -596,7 +596,7 @@ msgid "Show sent commands in the output"
 msgstr ""
 
 #: src/app/settings_window.cpp:193
-msgid "Applies to the next connection."
+msgid "Applies to the next connection"
 msgstr ""
 
 #: src/app/settings_window.cpp:271
@@ -641,15 +641,15 @@ msgid "Preview"
 msgstr ""
 
 #: src/app/settings_window.cpp:382
-msgid "Follows the macOS setting."
+msgid "Follows the macOS setting"
 msgstr ""
 
 #: src/app/settings_window.cpp:383 src/app/settings_window.cpp:386
-msgid "Set for Telnetica."
+msgid "Set for Telnetica"
 msgstr ""
 
 #: src/app/settings_window.cpp:385
-msgid "Follows the system setting."
+msgid "Follows the system setting"
 msgstr ""
 
 #: src/app/settings_window.cpp:410
@@ -669,7 +669,7 @@ msgid "Announce new lines with the screen reader"
 msgstr ""
 
 #: src/app/settings_window.cpp:418
-msgid "New game text is read aloud as it arrives."
+msgid "New game text is read aloud as it arrives"
 msgstr ""
 
 #: src/app/settings_window.cpp:462

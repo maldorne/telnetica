@@ -190,7 +190,7 @@ namespace telnetica::app {
 
         echo_ = new wxCheckBox(this, wxID_ANY, tr("Show sent commands in the output"));
         setAccessibleLabel(echo_, tr("Show sent commands in the output"));
-        auto *nextConnection = note(this, tr("Applies to the next connection."));
+        auto *nextConnection = note(this, tr("Applies to the next connection"));
 
         auto *grid = new wxFlexGridSizer(2, wxSize(10, 10));
         row(grid, languageLabel, language_);
@@ -379,11 +379,11 @@ namespace telnetica::app {
         contrast_->SetValue(increasedContrastNow(s));
         const bool following = s.contrast == config::Contrast::System;
 #ifdef __WXOSX__
-        contrastNote_->SetLabel(following ? tr("Follows the macOS setting.")
-                                          : tr("Set for Telnetica."));
+        contrastNote_->SetLabel(following ? tr("Follows the macOS setting")
+                                          : tr("Set for Telnetica"));
 #else
-        contrastNote_->SetLabel(following ? tr("Follows the system setting.")
-                                          : tr("Set for Telnetica."));
+        contrastNote_->SetLabel(following ? tr("Follows the system setting")
+                                          : tr("Set for Telnetica"));
 #endif
         followSystem_->Show(!following);
         Layout();
@@ -415,7 +415,7 @@ namespace telnetica::app {
         announce_ = new wxCheckBox(this, wxID_ANY, tr("Announce new lines with the screen reader"));
         setAccessibleLabel(announce_, tr("Announce new lines with the screen reader"));
 #endif
-        auto *hint = note(this, tr("New game text is read aloud as it arrives."));
+        auto *hint = note(this, tr("New game text is read aloud as it arrives"));
 
 
         // The General page's layout: labels right-aligned in the first

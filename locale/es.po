@@ -593,8 +593,8 @@ msgid "Show sent commands in the output"
 msgstr "Mostrar los comandos enviados en el texto del juego"
 
 #: src/app/settings_window.cpp:193
-msgid "Applies to the next connection."
-msgstr "Se aplica a la próxima conexión."
+msgid "Applies to the next connection"
+msgstr "Se aplica a la próxima conexión"
 
 #: src/app/settings_window.cpp:271
 msgid "Theme:"
@@ -638,16 +638,16 @@ msgid "Preview"
 msgstr "Vista previa"
 
 #: src/app/settings_window.cpp:382
-msgid "Follows the macOS setting."
-msgstr "Sigue el ajuste de macOS."
+msgid "Follows the macOS setting"
+msgstr "Sigue el ajuste de macOS"
 
 #: src/app/settings_window.cpp:383 src/app/settings_window.cpp:386
-msgid "Set for Telnetica."
-msgstr "Ajustado solo para Telnetica."
+msgid "Set for Telnetica"
+msgstr "Ajustado solo para Telnetica"
 
 #: src/app/settings_window.cpp:385
-msgid "Follows the system setting."
-msgstr "Sigue el ajuste del sistema."
+msgid "Follows the system setting"
+msgstr "Sigue el ajuste del sistema"
 
 #: src/app/settings_window.cpp:410
 msgid "VoiceOver:"
@@ -666,8 +666,8 @@ msgid "Announce new lines with the screen reader"
 msgstr "Leer las líneas nuevas con el lector de pantalla"
 
 #: src/app/settings_window.cpp:418
-msgid "New game text is read aloud as it arrives."
-msgstr "El texto nuevo del juego se lee en voz alta a medida que llega."
+msgid "New game text is read aloud as it arrives"
+msgstr "El texto nuevo del juego se lee en voz alta a medida que llega"
 
 #: src/app/settings_window.cpp:462
 msgid "Appearance"
@@ -704,18 +704,3 @@ msgstr "Fósforo"
 #: src/app/title_band.cpp:46
 msgid "Connection status"
 msgstr "Estado de la conexión"
-
-#~ msgid "Increase contrast:"
-#~ msgstr "Aumentar contraste:"
-
-#~ msgid "System setting"
-#~ msgstr "Según el sistema"
-
-#~ msgid "On"
-#~ msgstr "Activado"
-
-#~ msgid "Off"
-#~ msgstr "Desactivado"
-
-#~ msgid "Applies to every theme."
-#~ msgstr "Se aplica a todos los temas."
