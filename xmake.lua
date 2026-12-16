@@ -39,8 +39,24 @@ add_requires("doctest 2.5.3")
 -- Configuration files. Header-only; MIT.
 add_requires("toml++ v3.4.0")
 
-includes("xmake/wxwidgets.lua")
-add_requires("telnetica-wxwidgets 3.4.0")
+-- libFuzzer targets (LLVM clang only; Apple's clang has no libFuzzer), see
+-- fuzz/readme.md:
+--   xmake f -m debug --toolchain=clang --fuzz=y && xmake build fuzz-telnet
+-- A fuzz configuration builds no GUI, so it needs no wxWidgets.
+option("fuzz")
+    set_default(false)
+    set_showmenu(true)
+    set_description("Build the libFuzzer targets")
+option_end()
+
+if has_config("fuzz") then
+    -- Coverage for everything, so the fuzzer sees into the libraries.
+    add_cxflags("-fsanitize=fuzzer-no-link,address,undefined")
+    add_ldflags("-fsanitize=address,undefined")
+else
+    includes("xmake/wxwidgets.lua")
+    add_requires("telnetica-wxwidgets 3.4.0")
+end
 
 -- Asio only; header-only, nothing of Boost is linked.
 add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
@@ -217,6 +233,8 @@ target("telnetica-tests")
         add_syslinks("iconv")  -- test oracle only; glibc has iconv built in
     end
 
+if not has_config("fuzz") then
+
 -- VoiceOver spike, kept for checking accessibility changes by hand.
 target("a11y-spike")
     set_kind("binary")
@@ -250,3 +268,16 @@ target("telnetica")
         add_frameworks("Cocoa", "QuartzCore")
         mac_bundle("Telnetica", "telnetica", "org.maldorne.telnetica")
     end
+
+end
+
+if has_config("fuzz") then
+    for _, name in ipairs({"telnet", "utf8", "single_byte", "ansi"}) do
+        target("fuzz-" .. name:gsub("_", "-"))
+            set_kind("binary")
+            set_default(false)
+            add_files("fuzz/" .. name .. "_fuzz.cpp")
+            add_deps("telnetica-core")
+            add_ldflags("-fsanitize=fuzzer")
+    end
+end

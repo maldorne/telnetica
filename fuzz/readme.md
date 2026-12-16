@@ -1,0 +1,22 @@
+# Fuzz targets
+
+libFuzzer targets for the code that reads what a server sends:
+
+- `fuzz-telnet`: the telnet parser answers the same whether input arrives whole or in two pieces.
+- `fuzz-utf8`: the UTF-8 decoder gives the same text whole or split, and its output decodes to itself.
+- `fuzz-single-byte`: any single-byte encoding decodes and encodes back to one byte per character.
+- `fuzz-ansi`: every style run the ANSI parser produces lies inside its line.
+
+They need LLVM clang (Apple's clang has no libFuzzer) and build no GUI:
+
+```sh
+# Linux
+xmake f -m debug --toolchain=clang --fuzz=y
+# macOS, with Homebrew's LLVM
+xmake f -m debug --toolchain=llvm --sdk=$(brew --prefix llvm) --target_minver=15.0 --fuzz=y
+
+xmake build fuzz-telnet
+xmake run fuzz-telnet -max_total_time=60 fuzz/corpus/telnet
+```
+
+Seeds live in `corpus/<target>/`. Copy them to a scratch folder before a long run: libFuzzer adds every new input it finds to the folder it is given.
