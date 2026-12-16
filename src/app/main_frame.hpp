@@ -61,6 +61,7 @@ namespace telnetica::app {
     void     onClose(wxCloseEvent &event);
     void     applySettings(const config::Settings &settings);
     void     choosePreset(std::string_view id);
+    void     toggleContrast();
     void     changeFontSize(int size);
     void     switchHistory(const std::filesystem::path &file);
     void     storeHistory();
@@ -77,7 +78,9 @@ namespace telnetica::app {
     Theme                                      theme_;
     wxFont                                     font_;
     std::optional<config::Settings>            applied_;
+    bool                                       appliedContrast_ = false;
     int                                        settingsToken_ = 0;
+    int                                        displayToken_  = 0;
     std::shared_ptr<int>                       alive_ = std::make_shared<int>(0);
     std::shared_ptr<SessionBridge<MainFrame>>  bridge_;
     std::shared_ptr<Session>                   session_;

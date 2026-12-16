@@ -45,6 +45,7 @@ namespace telnetica::app {
       IdSmaller,
       IdActualSize,
       IdScrollToEnd,
+      IdIncreaseContrast,
       IdShowDebugLog,
       IdThemeFirst = wxID_HIGHEST + 100,
       IdThemeLast  = IdThemeFirst + 31,
@@ -217,16 +218,15 @@ namespace telnetica::app {
 
   }  // namespace
 
-  MainFrame::~MainFrame() = default;
+  MainFrame::~MainFrame() {
+    unwatchDisplayOptions(displayToken_);
+  }
 
   MainFrame::MainFrame(AppContext &context)
       : wxFrame(nullptr, wxID_ANY, "Telnetica", wxDefaultPosition,
                 wxSize(920, 640)),
         ctx_(context),
-        theme_(themeFrom([&context]() -> const config::ThemePreset & {
-          const auto *p = config::findPreset(context.settings.get().preset);
-          return p ? *p : config::defaultPreset(wxSystemSettings::GetAppearance().IsDark());
-        }())),
+        theme_(themeFor(context.settings.get(), wxSystemSettings::GetAppearance().IsDark())),
         font_(makeGameFont(context.settings.get().fontFamily,
                            context.settings.get().fontSize)) {
     SetMinClientSize(kMinClientSize);
@@ -285,6 +285,8 @@ namespace telnetica::app {
     applySettings(ctx_.settings.get());
     settingsToken_ = ctx_.settings.subscribe(
         [this](const config::Settings &s) { applySettings(s); });
+    // Following the system's contrast: its changes apply at once.
+    displayToken_ = watchDisplayOptions([this] { applySettings(ctx_.settings.get()); });
     Bind(wxEVT_CLOSE_WINDOW, &MainFrame::onClose, this);
     showForm();
     updateTitle();
@@ -324,6 +326,7 @@ namespace telnetica::app {
     // TRANSLATORS: the colour scheme of the game text (Paper, Night, ...),
     // as a menu name and as the screen reader's name for the list.
     view->AppendSubMenu(themes, tr("Theme"));
+    view->AppendCheckItem(IdIncreaseContrast, tr("Increase Contrast"));
     view->AppendSeparator();
     view->Append(IdBigger, tr("Bigger\tCtrl+="));
     view->Append(IdSmaller, tr("Smaller\tCtrl+-"));
@@ -394,6 +397,10 @@ namespace telnetica::app {
       e.Check(i < config::themePresets().size() &&
               config::themePresets()[i].id == ctx_.settings.get().preset);
     }, IdThemeFirst, IdThemeLast);
+    Bind(wxEVT_MENU, [this](wxCommandEvent &) { toggleContrast(); }, IdIncreaseContrast);
+    Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
+      e.Check(increasedContrastNow(ctx_.settings.get()));
+    }, IdIncreaseContrast);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) {
       changeFontSize(biggerFontSize(ctx_.settings.get().fontSize));
     }, IdBigger);
@@ -410,12 +417,12 @@ namespace telnetica::app {
   }
 
   void MainFrame::applySettings(const config::Settings &s) {
-    const bool looks = !applied_ || applied_->preset != s.preset ||
+    const bool contrast = increasedContrastNow(s);
+    const bool looks    = !applied_ || applied_->preset != s.preset ||
                        applied_->fontFamily != s.fontFamily ||
-                       applied_->fontSize != s.fontSize;
+                       applied_->fontSize != s.fontSize || appliedContrast_ != contrast;
     if (looks) {
-      const auto *preset = config::findPreset(s.preset);
-      theme_ = themeFrom(preset ? *preset : config::defaultPreset(theme_.dark));
+      theme_ = themeFor(s, theme_.dark);
       font_  = makeGameFont(s.fontFamily, s.fontSize);
       output_->setAppearance(theme_, font_);
       input_->setAppearance(theme_, font_);
@@ -431,7 +438,17 @@ namespace telnetica::app {
     }
     output_->setCapacity(s.scrollbackLines);
     output_->setAnnounce(s.announceLines);
-    applied_ = s;
+    applied_         = s;
+    appliedContrast_ = contrast;
+  }
+
+  // Flips the contrast on screen: from then on it no longer follows the
+  // system.
+  void MainFrame::toggleContrast() {
+    const bool on = !increasedContrastNow(ctx_.settings.get());
+    ctx_.settings.update([on](config::Settings &s) {
+      s.contrast = on ? config::Contrast::On : config::Contrast::Off;
+    });
   }
 
   void MainFrame::choosePreset(std::string_view id) {
@@ -793,6 +810,9 @@ namespace telnetica::app {
       if (p.id != active)
         commands.push_back({wxString::Format(tr("Theme: %s"), presetDisplayName(p.id)), {}, {},
                             [this, id = std::string(p.id)] { choosePreset(id); }});
+    commands.push_back({increasedContrastNow(ctx_.settings.get()) ? tr("Normal contrast")
+                                                                  : tr("Increase contrast"),
+                        {}, {}, [this] { toggleContrast(); }});
     commands.push_back({tr("Settings"), shortcutLabel(',', false), spokenShortcut(',', false), [this] { openSettings(); }});
     return commands;
   }
@@ -832,6 +852,8 @@ namespace telnetica::app {
       palette_ = nullptr;
     }
     ctx_.settings.unsubscribe(settingsToken_);
+    unwatchDisplayOptions(displayToken_);
+    displayToken_ = 0;
     if (settingsWindow_)
       settingsWindow_->dismiss();
     settingsWindow_.reset();

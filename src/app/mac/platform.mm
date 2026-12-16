@@ -1,6 +1,8 @@
 #include "app/platform.hpp"
 
 #include <cmath>
+#include <map>
+#include <utility>
 
 #include <wx/bitmap.h>
 #include <wx/bmpbndl.h>
@@ -17,6 +19,13 @@ namespace telnetica::app {
     NSString *ns(const wxString &text) {
       return [NSString stringWithUTF8String:text.utf8_str()];
     }
+
+    // Observers of the display accessibility options, by token.
+    std::map<int, id> &displayObservers() {
+      static std::map<int, id> observers;
+      return observers;
+    }
+    int nextDisplayObserver = 1;
 
     // The text view being typed into in the key window (a field editor for
     // single-line fields), or nil.
@@ -137,6 +146,30 @@ namespace telnetica::app {
 
   bool prefersReducedMotion() {
     return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+  }
+
+  bool systemIncreasesContrast() {
+    return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
+  }
+
+  int watchDisplayOptions(std::function<void()> changed) {
+    const int token = nextDisplayObserver++;
+    displayObservers()[token] = [NSWorkspace.sharedWorkspace.notificationCenter
+        addObserverForName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
+                    object:nil
+                     queue:NSOperationQueue.mainQueue
+                usingBlock:^(NSNotification *) {
+                  changed();
+                }];
+    return token;
+  }
+
+  void unwatchDisplayOptions(int token) {
+    const auto it = displayObservers().find(token);
+    if (it == displayObservers().end())
+      return;
+    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:it->second];
+    displayObservers().erase(it);
   }
 
   void showFadingIn(wxTopLevelWindow *window, int ms) {

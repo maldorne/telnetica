@@ -2,8 +2,8 @@
 
 #include <algorithm>
 
+#include "app/platform.hpp"
 #include "app/text.hpp"
-#include "core/config/settings.hpp"
 
 namespace telnetica::app {
 
@@ -58,8 +58,8 @@ namespace telnetica::app {
     t.system           = wx(p.muted);
     t.muted            = wx(p.muted);
     t.selection        = wx(p.selection);
-    t.separator        = wx(config::mix(p.background, p.foreground, config::kSeparatorMix));
-    t.noticeBackground = wx(config::mix(p.background, p.foreground, config::kNoticeMix));
+    t.separator        = wx(config::mix(p.background, p.foreground, p.separatorMix));
+    t.noticeBackground = wx(config::mix(p.background, p.foreground, p.noticeMix));
     t.noticeForeground = wx(p.foreground);
     t.accent           = wx(p.accent);
     t.cursor           = wx(p.cursor);
@@ -69,6 +69,16 @@ namespace telnetica::app {
     t.bold = p.bold;
     t.dark = p.dark;
     return t;
+  }
+
+  bool increasedContrastNow(const config::Settings &s) {
+    return config::contrastIncreased(s.contrast, systemIncreasesContrast());
+  }
+
+  Theme themeFor(const config::Settings &s, bool fallbackDark) {
+    const auto               *chosen = config::findPreset(s.preset);
+    const config::ThemePreset &preset = chosen ? *chosen : config::defaultPreset(fallbackDark);
+    return themeFrom(increasedContrastNow(s) ? config::withIncreasedContrast(preset) : preset);
   }
 
   wxString presetDisplayName(std::string_view id) {
@@ -82,8 +92,6 @@ namespace telnetica::app {
       return tr("Newsprint");
     if (id == "classic-vga")
       return tr("Classic VGA");
-    if (id == "high-contrast")
-      return tr("High Contrast");
     if (id == "phosphor")
       return tr("Phosphor");
     return fromUtf8(id);

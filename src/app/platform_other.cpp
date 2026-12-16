@@ -34,6 +34,13 @@ namespace telnetica::app {
   bool prefersReducedMotion() {
     return false;
   }
+  bool systemIncreasesContrast() {
+    return false;
+  }
+  int watchDisplayOptions(std::function<void()>) {
+    return 0;
+  }
+  void unwatchDisplayOptions(int) {}
   void dragWindow(wxWindow *) {}
   void titleBarDoubleClicked(wxTopLevelWindow *) {}
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Telnetica\n"
 "Report-Msgid-Bugs-To: https://github.com/maldorne/telnetica/issues\n"
-"POT-Creation-Date: 2026-12-14 02:55+0100\n"
+"POT-Creation-Date: 2026-12-16 22:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -34,11 +34,11 @@ msgstr ""
 msgid "Commands"
 msgstr ""
 
-#: src/app/command_palette.cpp:59 src/app/command_palette.cpp:151
+#: src/app/command_palette.cpp:59 src/app/command_palette.cpp:156
 msgid "No matches"
 msgstr ""
 
-#: src/app/command_palette.cpp:152
+#: src/app/command_palette.cpp:157
 #, c-format
 msgid "%u command"
 msgid_plural "%u commands"
@@ -157,32 +157,32 @@ msgstr ""
 msgid "Command"
 msgstr ""
 
-#: src/app/main_frame.cpp:57
+#: src/app/main_frame.cpp:58
 msgid "Press ⌘R to reconnect."
 msgstr ""
 
-#: src/app/main_frame.cpp:59
+#: src/app/main_frame.cpp:60
 msgid "Press Ctrl+R to reconnect."
 msgstr ""
 
-#: src/app/main_frame.cpp:65
+#: src/app/main_frame.cpp:66
 msgid "Press ⌘R again to reconnect."
 msgstr ""
 
-#: src/app/main_frame.cpp:67
+#: src/app/main_frame.cpp:68
 msgid "Press Ctrl+R again to reconnect."
 msgstr ""
 
 #. TRANSLATORS: a keyboard shortcut as VoiceOver speaks it; %c is the
 #. key's letter. Use the key names the system's own speech uses.
-#: src/app/main_frame.cpp:86
+#: src/app/main_frame.cpp:87
 #, c-format
 msgid "Command Shift %c"
 msgstr ""
 
 #. TRANSLATORS: a keyboard shortcut as VoiceOver speaks it; %c is the
 #. key's letter.
-#: src/app/main_frame.cpp:89
+#: src/app/main_frame.cpp:90
 #, c-format
 msgid "Command %c"
 msgstr ""
@@ -190,285 +190,294 @@ msgstr ""
 #. TRANSLATORS: a keyboard shortcut as a screen reader speaks it; %c
 #. is the key's letter. Use the key names the system's own speech
 #. uses.
-#: src/app/main_frame.cpp:95
+#: src/app/main_frame.cpp:96
 #, c-format
 msgid "Control Shift %c"
 msgstr ""
 
 #. TRANSLATORS: a keyboard shortcut as a screen reader speaks it; %c is
 #. the key's letter.
-#: src/app/main_frame.cpp:98
+#: src/app/main_frame.cpp:99
 #, c-format
 msgid "Control %c"
 msgstr ""
 
-#: src/app/main_frame.cpp:140
+#: src/app/main_frame.cpp:141
 #, c-format
 msgid "%s must be true or false, so it was ignored"
 msgstr ""
 
-#: src/app/main_frame.cpp:143
+#: src/app/main_frame.cpp:144
 #, c-format
 msgid "%s must be a whole number, so it was ignored"
 msgstr ""
 
-#: src/app/main_frame.cpp:146
+#: src/app/main_frame.cpp:147
 #, c-format
 msgid "%s must be text in quotes, so it was ignored"
 msgstr ""
 
-#: src/app/main_frame.cpp:149
+#: src/app/main_frame.cpp:150
 #, c-format
 msgid "%s has the wrong type, so it was ignored"
 msgstr ""
 
-#: src/app/main_frame.cpp:160
+#: src/app/main_frame.cpp:161
 msgid "your home folder could not be found"
 msgstr ""
 
-#: src/app/main_frame.cpp:162
+#: src/app/main_frame.cpp:163
 msgid "the folder cannot be opened"
 msgstr ""
 
-#: src/app/main_frame.cpp:164
+#: src/app/main_frame.cpp:165
 msgid "the file cannot be checked"
 msgstr ""
 
-#: src/app/main_frame.cpp:166
+#: src/app/main_frame.cpp:167
 msgid "the file cannot be read"
 msgstr ""
 
-#: src/app/main_frame.cpp:168
+#: src/app/main_frame.cpp:169
 msgid "the file is not valid TOML"
 msgstr ""
 
-#: src/app/main_frame.cpp:170
+#: src/app/main_frame.cpp:171
 msgid "the host is missing"
 msgstr ""
 
-#: src/app/main_frame.cpp:172
+#: src/app/main_frame.cpp:173
 msgid "the host must be a name or address, without a user name or path"
 msgstr ""
 
-#: src/app/main_frame.cpp:174
+#: src/app/main_frame.cpp:175
 msgid "the port must be a number from 1 to 65535"
 msgstr ""
 
-#: src/app/main_frame.cpp:176
+#: src/app/main_frame.cpp:177
 #, c-format
 msgid "a MUD named %s already exists"
 msgstr ""
 
-#: src/app/main_frame.cpp:180
+#: src/app/main_frame.cpp:181
+#, c-format
+msgid "%s has a value Telnetica does not know, so it was ignored"
+msgstr ""
+
+#: src/app/main_frame.cpp:184
 msgid "the file cannot be used"
 msgstr ""
 
-#: src/app/main_frame.cpp:188
+#: src/app/main_frame.cpp:192
 #, c-format
 msgid "Could not read %s, line %d: %s"
 msgstr ""
 
-#: src/app/main_frame.cpp:190
+#: src/app/main_frame.cpp:194
 #, c-format
 msgid "Could not read %s: %s"
 msgstr ""
 
-#: src/app/main_frame.cpp:195
+#: src/app/main_frame.cpp:199
 #, c-format
 msgid "Your home folder could not be found, so settings are kept in %s for now."
 msgstr ""
 
-#: src/app/main_frame.cpp:198
+#: src/app/main_frame.cpp:202
 #, c-format
 msgid "Could not open the folder %s."
 msgstr ""
 
-#: src/app/main_frame.cpp:200
+#: src/app/main_frame.cpp:204
 #, c-format
 msgid "Could not check %s."
 msgstr ""
 
-#: src/app/main_frame.cpp:202
+#: src/app/main_frame.cpp:206
 #, c-format
 msgid "Could not read %s."
 msgstr ""
 
-#: src/app/main_frame.cpp:234
+#: src/app/main_frame.cpp:238
 msgid "Game output"
 msgstr ""
 
-#: src/app/main_frame.cpp:288
+#: src/app/main_frame.cpp:298
 msgid "New Connection…\tCtrl+N"
 msgstr ""
 
-#: src/app/main_frame.cpp:290 src/app/main_frame.cpp:734
+#: src/app/main_frame.cpp:300 src/app/main_frame.cpp:765
 msgid "Connect To"
 msgstr ""
 
-#: src/app/main_frame.cpp:291
+#: src/app/main_frame.cpp:301
 msgid "Reconnect\tCtrl+R"
 msgstr ""
 
-#: src/app/main_frame.cpp:292
+#: src/app/main_frame.cpp:302
 msgid "Disconnect\tCtrl+Shift+D"
 msgstr ""
 
-#: src/app/main_frame.cpp:294
+#: src/app/main_frame.cpp:304
 msgid "Command Palette…\tCtrl+Shift+P"
 msgstr ""
 
-#: src/app/main_frame.cpp:296
+#: src/app/main_frame.cpp:306
 msgid "Close Window\tCtrl+W"
 msgstr ""
 
-#: src/app/main_frame.cpp:300
+#: src/app/main_frame.cpp:310
 msgid "Undo\tCtrl+Z"
 msgstr ""
 
-#: src/app/main_frame.cpp:302
+#: src/app/main_frame.cpp:312
 msgid "Cut\tCtrl+X"
 msgstr ""
 
-#: src/app/main_frame.cpp:303
+#: src/app/main_frame.cpp:313
 msgid "Copy\tCtrl+C"
 msgstr ""
 
-#: src/app/main_frame.cpp:304
+#: src/app/main_frame.cpp:314
 msgid "Paste\tCtrl+V"
 msgstr ""
 
-#: src/app/main_frame.cpp:306
+#: src/app/main_frame.cpp:316
 msgid "Select All\tCtrl+A"
 msgstr ""
 
-#: src/app/main_frame.cpp:308
+#: src/app/main_frame.cpp:318
 msgid "Settings…\tCtrl+,"
 msgstr ""
 
 #. TRANSLATORS: the colour scheme of the game text (Paper, Night, ...),
 #. as a menu name and as the screen reader's name for the list.
-#: src/app/main_frame.cpp:318 src/app/settings_window.cpp:274
+#: src/app/main_frame.cpp:328 src/app/settings_window.cpp:274
 msgid "Theme"
 msgstr ""
 
-#: src/app/main_frame.cpp:320
-msgid "Bigger\tCtrl+="
-msgstr ""
-
-#: src/app/main_frame.cpp:321
-msgid "Smaller\tCtrl+-"
-msgstr ""
-
-#: src/app/main_frame.cpp:322
-msgid "Actual Size\tCtrl+0"
-msgstr ""
-
-#: src/app/main_frame.cpp:324
-msgid "Scroll to End"
-msgstr ""
-
-#: src/app/main_frame.cpp:327
-msgid "Show Debug Log"
-msgstr ""
-
-#: src/app/main_frame.cpp:328
-msgid "About Telnetica"
+#: src/app/main_frame.cpp:329
+msgid "Increase Contrast"
 msgstr ""
 
 #: src/app/main_frame.cpp:331
-msgid "&Connection"
+msgid "Bigger\tCtrl+="
 msgstr ""
 
 #: src/app/main_frame.cpp:332
-msgid "&Edit"
+msgid "Smaller\tCtrl+-"
 msgstr ""
 
 #: src/app/main_frame.cpp:333
+msgid "Actual Size\tCtrl+0"
+msgstr ""
+
+#: src/app/main_frame.cpp:335
+msgid "Scroll to End"
+msgstr ""
+
+#: src/app/main_frame.cpp:338
+msgid "Show Debug Log"
+msgstr ""
+
+#: src/app/main_frame.cpp:339
+msgid "About Telnetica"
+msgstr ""
+
+#: src/app/main_frame.cpp:342
+msgid "&Connection"
+msgstr ""
+
+#: src/app/main_frame.cpp:343
+msgid "&Edit"
+msgstr ""
+
+#: src/app/main_frame.cpp:344
 msgid "&View"
 msgstr ""
 
-#: src/app/main_frame.cpp:334
+#: src/app/main_frame.cpp:345
 msgid "&Help"
 msgstr ""
 
-#: src/app/main_frame.cpp:465 src/app/settings_window.cpp:36
+#: src/app/main_frame.cpp:496 src/app/settings_window.cpp:36
 msgid "Could not save settings."
 msgstr ""
 
-#: src/app/main_frame.cpp:495
+#: src/app/main_frame.cpp:526
 #, c-format
 msgid "Still connected to %s:%u."
 msgstr ""
 
-#: src/app/main_frame.cpp:515
+#: src/app/main_frame.cpp:546
 msgid "Not connected."
 msgstr ""
 
-#: src/app/main_frame.cpp:561
+#: src/app/main_frame.cpp:592
 msgid "A MUD client."
-msgstr ""
-
-#: src/app/main_frame.cpp:584
-#, c-format
-msgid "Connecting to %s:%u…"
-msgstr ""
-
-#: src/app/main_frame.cpp:589 src/app/settings_window.cpp:305
-msgid "Connected."
-msgstr ""
-
-#: src/app/main_frame.cpp:611
-msgid "Disconnected."
-msgstr ""
-
-#: src/app/main_frame.cpp:613
-#, c-format
-msgid "Host not found: %s."
 msgstr ""
 
 #: src/app/main_frame.cpp:615
 #, c-format
+msgid "Connecting to %s:%u…"
+msgstr ""
+
+#: src/app/main_frame.cpp:620 src/app/settings_window.cpp:304
+msgid "Connected."
+msgstr ""
+
+#: src/app/main_frame.cpp:642
+msgid "Disconnected."
+msgstr ""
+
+#: src/app/main_frame.cpp:644
+#, c-format
+msgid "Host not found: %s."
+msgstr ""
+
+#: src/app/main_frame.cpp:646
+#, c-format
 msgid "Connection refused by %s."
 msgstr ""
 
-#: src/app/main_frame.cpp:617
+#: src/app/main_frame.cpp:648
 #, c-format
 msgid "No answer from %s."
 msgstr ""
 
-#: src/app/main_frame.cpp:619
+#: src/app/main_frame.cpp:650
 #, c-format
 msgid "%s is unreachable."
 msgstr ""
 
-#: src/app/main_frame.cpp:621
+#: src/app/main_frame.cpp:652
 msgid "The network is not available."
 msgstr ""
 
-#: src/app/main_frame.cpp:623
+#: src/app/main_frame.cpp:654
 msgid "The server closed the connection."
 msgstr ""
 
-#: src/app/main_frame.cpp:625
+#: src/app/main_frame.cpp:656
 #, c-format
 msgid "The connection to %s was interrupted."
 msgstr ""
 
-#: src/app/main_frame.cpp:630
+#: src/app/main_frame.cpp:661
 #, c-format
 msgid "network error %d"
 msgstr ""
 
-#: src/app/main_frame.cpp:631
+#: src/app/main_frame.cpp:662
 msgid "a network error"
 msgstr ""
 
-#: src/app/main_frame.cpp:633
+#: src/app/main_frame.cpp:664
 #, c-format
 msgid "Connection lost: %s."
 msgstr ""
 
-#: src/app/main_frame.cpp:634
+#: src/app/main_frame.cpp:665
 #, c-format
 msgid "Could not connect to %s: %s."
 msgstr ""
@@ -476,61 +485,69 @@ msgstr ""
 #. TRANSLATORS: connection status after the MUD's name, in the window
 #. title and for the screen reader ("Maldorne, connecting"). Lower
 #. case; an adjective or participle that fits any MUD name.
-#: src/app/main_frame.cpp:652 src/app/title_band.cpp:50
+#: src/app/main_frame.cpp:683 src/app/title_band.cpp:50
 msgid "connecting"
 msgstr ""
 
 #. TRANSLATORS: connection status after the MUD's name ("Maldorne,
 #. connected"). Lower case.
-#: src/app/main_frame.cpp:657 src/app/title_band.cpp:49
+#: src/app/main_frame.cpp:688 src/app/title_band.cpp:49
 msgid "connected"
 msgstr ""
 
 #. TRANSLATORS: connection status after the MUD's name ("Maldorne,
 #. disconnected"). Lower case.
-#: src/app/main_frame.cpp:662 src/app/title_band.cpp:51
+#: src/app/main_frame.cpp:693 src/app/title_band.cpp:51
 msgid "disconnected"
 msgstr ""
 
-#: src/app/main_frame.cpp:680 src/app/main_frame.cpp:733
+#: src/app/main_frame.cpp:711 src/app/main_frame.cpp:764
 msgid "No saved MUDs"
 msgstr ""
 
-#: src/app/main_frame.cpp:725 src/app/main_frame.cpp:771
+#: src/app/main_frame.cpp:756 src/app/main_frame.cpp:802
 msgid "Disconnect"
 msgstr ""
 
-#: src/app/main_frame.cpp:727 src/app/main_frame.cpp:773
+#: src/app/main_frame.cpp:758 src/app/main_frame.cpp:804
 msgid "Reconnect"
 msgstr ""
 
-#: src/app/main_frame.cpp:735
+#: src/app/main_frame.cpp:766
 msgid "New Connection…"
 msgstr ""
 
-#: src/app/main_frame.cpp:755
+#: src/app/main_frame.cpp:786
 msgid "Could not save the command history."
 msgstr ""
 
-#: src/app/main_frame.cpp:767
+#: src/app/main_frame.cpp:798
 #, c-format
 msgid "Connect to %s"
 msgstr ""
 
-#: src/app/main_frame.cpp:769
+#: src/app/main_frame.cpp:800
 msgid "New Connection"
 msgstr ""
 
-#: src/app/main_frame.cpp:780
+#: src/app/main_frame.cpp:811
 #, c-format
 msgid "Theme: %s"
 msgstr ""
 
-#: src/app/main_frame.cpp:782 src/app/settings_window.cpp:440
+#: src/app/main_frame.cpp:813
+msgid "Normal contrast"
+msgstr ""
+
+#: src/app/main_frame.cpp:814 src/app/settings_window.cpp:388
+msgid "Increase contrast"
+msgstr ""
+
+#: src/app/main_frame.cpp:816 src/app/settings_window.cpp:477
 msgid "Settings"
 msgstr ""
 
-#: src/app/output_view.cpp:444
+#: src/app/output_view.cpp:457
 #, c-format
 msgid "%u new line"
 msgid_plural "%u new lines"
@@ -610,55 +627,83 @@ msgstr ""
 msgid "points"
 msgstr ""
 
-#: src/app/settings_window.cpp:301
+#: src/app/settings_window.cpp:300
 msgid "Preview"
 msgstr ""
 
-#: src/app/settings_window.cpp:364 src/app/settings_window.cpp:365
+#: src/app/settings_window.cpp:368
+msgid "VoiceOver:"
+msgstr ""
+
+#: src/app/settings_window.cpp:369 src/app/settings_window.cpp:370
 msgid "Announce new lines with VoiceOver"
 msgstr ""
 
-#: src/app/settings_window.cpp:367 src/app/settings_window.cpp:368
+#: src/app/settings_window.cpp:372
+msgid "Screen reader:"
+msgstr ""
+
+#: src/app/settings_window.cpp:373 src/app/settings_window.cpp:374
 msgid "Announce new lines with the screen reader"
 msgstr ""
 
-#: src/app/settings_window.cpp:370
+#: src/app/settings_window.cpp:376
 msgid "New game text is read aloud as it arrives."
 msgstr ""
 
-#: src/app/settings_window.cpp:407
+#: src/app/settings_window.cpp:378
+msgid "Increase contrast:"
+msgstr ""
+
+#. TRANSLATORS: choices for "Increase contrast:": follow the system's
+#. own setting, always, never.
+#: src/app/settings_window.cpp:383
+msgid "System setting"
+msgstr ""
+
+#. TRANSLATORS: "Increase contrast:" choice; increased contrast always.
+#: src/app/settings_window.cpp:385
+msgid "On"
+msgstr ""
+
+#. TRANSLATORS: "Increase contrast:" choice; increased contrast never.
+#: src/app/settings_window.cpp:387
+msgid "Off"
+msgstr ""
+
+#: src/app/settings_window.cpp:389
+msgid "Applies to every theme."
+msgstr ""
+
+#: src/app/settings_window.cpp:444
 msgid "Appearance"
 msgstr ""
 
-#: src/app/settings_window.cpp:424
+#: src/app/settings_window.cpp:461
 msgid "Accessibility"
 msgstr ""
 
-#: src/app/theme.cpp:76
+#: src/app/theme.cpp:86
 msgid "Night"
 msgstr ""
 
-#: src/app/theme.cpp:78
+#: src/app/theme.cpp:88
 msgid "Paper"
 msgstr ""
 
-#: src/app/theme.cpp:80
+#: src/app/theme.cpp:90
 msgid "Sepia"
 msgstr ""
 
-#: src/app/theme.cpp:82
+#: src/app/theme.cpp:92
 msgid "Newsprint"
 msgstr ""
 
-#: src/app/theme.cpp:84
+#: src/app/theme.cpp:94
 msgid "Classic VGA"
 msgstr ""
 
-#: src/app/theme.cpp:86
-msgid "High Contrast"
-msgstr ""
-
-#: src/app/theme.cpp:88
+#: src/app/theme.cpp:96
 msgid "Phosphor"
 msgstr ""
 

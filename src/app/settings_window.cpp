@@ -295,10 +295,9 @@ namespace telnetica::app {
         });
         auto *points = new wxStaticText(this, wxID_ANY, tr("points"));
 
-        const auto &s       = settings_.get();
-        const auto *current = config::findPreset(s.preset);
-        preview_ = new OutputView(this, themeFrom(current ? *current : config::defaultPreset(true)),
-                                  makeGameFont(s.fontFamily, s.fontSize), tr("Preview"));
+        const auto &s = settings_.get();
+        preview_ = new OutputView(this, themeFor(s, true), makeGameFont(s.fontFamily, s.fontSize),
+                                  tr("Preview"));
         preview_->SetMinSize(FromDIP(wxSize(460, 170)));
         preview_->setAnnounce(false);  // sample text, never read aloud as news
         preview_->appendLines(sampleLines());
@@ -331,7 +330,12 @@ namespace telnetica::app {
                                             : faces_[static_cast<std::size_t>(i - 1)].utf8_string();
           change([&family](config::Settings &s) { s.fontFamily = family; });
         });
+        // The preview follows the system's contrast while the setting does.
+        displayToken_ = watchDisplayOptions([this] { show(settings_.get()); });
         show(settings_.get());
+      }
+      ~AppearancePanel() override {
+        unwatchDisplayOptions(displayToken_);
       }
 
     private:
@@ -344,8 +348,7 @@ namespace telnetica::app {
                                 ? 0
                                 : static_cast<int>(it - faces_.begin()) + 1);
         showNumber(sizeField_, s.fontSize);
-        preview_->setAppearance(themeFrom(p ? *p : config::defaultPreset(true)),
-                                makeGameFont(s.fontFamily, s.fontSize));
+        preview_->setAppearance(themeFor(s, true), makeGameFont(s.fontFamily, s.fontSize));
       }
 
       wxChoice             *preset_;
@@ -354,6 +357,7 @@ namespace telnetica::app {
       wxSpinCtrl           *size_;
       NumberField          *sizeField_ = nullptr;
       OutputView           *preview_;
+      int                   displayToken_ = 0;
     };
 
     class AccessibilityPanel final : public Page {
@@ -361,25 +365,52 @@ namespace telnetica::app {
       AccessibilityPanel(wxWindow *parent, config::SettingsStore &settings)
           : Page(parent, settings) {
 #ifdef __WXOSX__
+        auto *readerLabel = new wxStaticText(this, wxID_ANY, tr("VoiceOver:"));
         announce_ = new wxCheckBox(this, wxID_ANY, tr("Announce new lines with VoiceOver"));
         setAccessibleLabel(announce_, tr("Announce new lines with VoiceOver"));
 #else
+        auto *readerLabel = new wxStaticText(this, wxID_ANY, tr("Screen reader:"));
         announce_ = new wxCheckBox(this, wxID_ANY, tr("Announce new lines with the screen reader"));
         setAccessibleLabel(announce_, tr("Announce new lines with the screen reader"));
 #endif
         auto *hint = note(this, tr("New game text is read aloud as it arrives."));
-        // Same rhythm as the General page: the note sits under its checkbox,
-        // and one 20 px margin frames the whole page.
-        auto *column = new wxFlexGridSizer(1, wxSize(10, 10));
-        column->Add(announce_);
-        column->Add(hint);
+
+        auto *contrastLabel = new wxStaticText(this, wxID_ANY, tr("Increase contrast:"));
+        // In the order of config::Contrast.
+        contrast_ = new wxChoice(this, wxID_ANY);
+        // TRANSLATORS: choices for "Increase contrast:": follow the system's
+        // own setting, always, never.
+        contrast_->Append(tr("System setting"));
+        // TRANSLATORS: "Increase contrast:" choice; increased contrast always.
+        contrast_->Append(tr("On"));
+        // TRANSLATORS: "Increase contrast:" choice; increased contrast never.
+        contrast_->Append(tr("Off"));
+        setAccessibleLabel(contrast_, tr("Increase contrast"));
+        auto *everyTheme = note(this, tr("Applies to every theme."));
+
+        // The General page's layout: labels right-aligned in the first
+        // column, each note under its control, one 20 px margin around.
+        auto *grid = new wxFlexGridSizer(2, wxSize(10, 10));
+        row(grid, readerLabel, announce_);
+        grid->AddSpacer(0);
+        grid->Add(hint);
+        row(grid, contrastLabel, contrast_);
+        grid->AddSpacer(0);
+        grid->Add(everyTheme);
         auto *outer = new wxBoxSizer(wxVERTICAL);
-        outer->Add(column, wxSizerFlags().Border(wxALL, 20));
+        outer->Add(grid, wxSizerFlags().Border(wxALL, 20));
         addError(outer, 20);
         SetSizerAndFit(outer);
         announce_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent &) {
           const bool on = announce_->GetValue();
           change([on](config::Settings &s) { s.announceLines = on; });
+        });
+        contrast_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) {
+          const int i = contrast_->GetSelection();
+          if (i == wxNOT_FOUND)
+            return;
+          const auto c = static_cast<config::Contrast>(i);
+          change([c](config::Settings &s) { s.contrast = c; });
         });
         show(settings_.get());
       }
@@ -387,9 +418,11 @@ namespace telnetica::app {
     private:
       void show(const config::Settings &s) override {
         announce_->SetValue(s.announceLines);
+        contrast_->SetSelection(static_cast<int>(s.contrast));
       }
 
       wxCheckBox *announce_;
+      wxChoice   *contrast_;
     };
 
     class GeneralPage final : public wxStockPreferencesPage {

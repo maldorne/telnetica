@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 
 class wxBitmapBundle;
@@ -66,6 +67,17 @@ namespace telnetica::app {
 
   // True when the user asked the system to reduce motion.
   bool prefersReducedMotion();
+
+  // True when the user asked the system for increased contrast (macOS:
+  // Accessibility > Display > Increase contrast); false elsewhere.
+  bool systemIncreasesContrast();
+
+  // Calls `changed` on the UI thread each time the system's display
+  // accessibility options (increased contrast among them) change. The
+  // token is for unwatchDisplayOptions; 0, and never a call, where the
+  // system does not tell.
+  int  watchDisplayOptions(std::function<void()> changed);
+  void unwatchDisplayOptions(int token);
 
   // Call from a left-button press on a title area: the window follows the
   // mouse.

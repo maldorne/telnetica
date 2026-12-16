@@ -8,6 +8,7 @@
 #include <wx/font.h>
 #include <wx/string.h>
 
+#include "core/config/settings.hpp"
 #include "core/config/theme_presets.hpp"
 #include "core/text/style.hpp"
 
@@ -52,6 +53,15 @@ namespace telnetica::app {
   };
 
   Theme themeFrom(const config::ThemePreset &preset);
+
+  // Whether the themes are drawn with increased contrast now: as the
+  // setting says, or as the system does when the setting follows it.
+  bool increasedContrastNow(const config::Settings &settings);
+
+  // The theme the settings ask for: the chosen preset (Night or Paper by
+  // `fallbackDark` while none is chosen), with increased contrast when it
+  // applies.
+  Theme themeFor(const config::Settings &settings, bool fallbackDark);
 
   // The preset's name in the interface language.
   wxString presetDisplayName(std::string_view id);
