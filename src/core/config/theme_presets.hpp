@@ -29,8 +29,14 @@ namespace telnetica::config {
     Both
   };
 
-  // A built-in theme. Accent: prompt mark, connected dot, selection tint.
-  // Muted: system lines, echoed commands, title band text.
+  // How far the separator and the "new lines" notice move from the
+  // background toward the foreground.
+  inline constexpr double kSeparatorMix = 0.10;
+  inline constexpr double kNoticeMix    = 0.14;
+
+  // A built-in theme, or its increased-contrast variant. Accent: prompt
+  // mark, connected dot, selection tint. Muted: system lines, echoed
+  // commands, title band text.
   struct ThemePreset {
     std::string_view    id;    // stored in settings.toml
     std::string_view    name;  // English; the app shows a translated name
@@ -43,12 +49,10 @@ namespace telnetica::config {
     Rgb                 accent;
     Rgb                 muted;
     BoldRendering       bold;
+    bool                increasedContrast = false;
+    double              separatorMix      = kSeparatorMix;
+    double              noticeMix         = kNoticeMix;
   };
-
-  // How far the separator and the "new lines" notice move from the
-  // background toward the foreground.
-  inline constexpr double kSeparatorMix = 0.10;
-  inline constexpr double kNoticeMix    = 0.14;
 
   // In menu order.
   std::span<const ThemePreset> themePresets();
@@ -62,8 +66,16 @@ namespace telnetica::config {
   double contrastRatio(Rgb a, Rgb b);
 
   // The contrast every text colour of the preset must reach: 7:1 (WCAG AAA)
-  // for High Contrast, 4.5:1 (AA) for the rest.
+  // with increased contrast, 4.5:1 (AA) otherwise.
   double requiredContrast(const ThemePreset &preset);
+
+  // The preset with increased contrast, derived from its own colours: the
+  // background and foreground pushed apart in lightness, every text colour
+  // (except ANSI black on a dark preset, which serves as a background)
+  // moved in lightness only until it reaches 7:1, a stronger selection,
+  // separator and notice. Hues are kept and nothing gains chroma. Pure
+  // black and white appear only when the preset already has them.
+  ThemePreset withIncreasedContrast(const ThemePreset &preset);
 
   // The colour to draw `text` in over `background`: itself while it reaches
   // `need`, otherwise `fallback` (the preset's foreground, which the preset
@@ -76,6 +88,10 @@ namespace telnetica::config {
     double l = 0, a = 0, b = 0;
   };
   Oklab oklab(Rgb colour);
+
+  // The sRGB colour nearest to `colour`: outside the sRGB gamut it loses
+  // chroma, keeping its lightness and hue.
+  Rgb rgbFromOklab(Oklab colour);
 
   // `a` moved toward `b` by `t` (0..1), per channel.
   Rgb mix(Rgb a, Rgb b, double t);

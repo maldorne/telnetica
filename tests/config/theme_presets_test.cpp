@@ -46,14 +46,15 @@ TEST_CASE("contrast follows the WCAG formula") {
   CHECK(contrastRatio(rgb(0x767676), rgb(0xFFFFFF)) == doctest::Approx(4.54).epsilon(0.01));
 }
 
-TEST_CASE("there are seven presets in menu order") {
-  const std::array<std::string_view, 7> ids = {
-      "night", "paper", "sepia", "newsprint", "classic-vga", "high-contrast", "phosphor"};
+TEST_CASE("there are six presets in menu order") {
+  const std::array<std::string_view, 6> ids = {
+      "night", "paper", "sepia", "newsprint", "classic-vga", "phosphor"};
   REQUIRE(themePresets().size() == ids.size());
   for (std::size_t i = 0; i < ids.size(); ++i)
     CHECK(themePresets()[i].id == ids[i]);
   CHECK(findPreset("sepia") == &themePresets()[2]);
   CHECK(findPreset("nope") == nullptr);
+  CHECK(findPreset("high-contrast") == nullptr);
 }
 
 TEST_CASE("the default follows the system appearance") {
@@ -79,10 +80,11 @@ TEST_CASE("every text colour meets WCAG contrast against its background") {
   }
 }
 
-TEST_CASE("High Contrast asks for WCAG AAA, the rest for AA") {
+TEST_CASE("presets ask for WCAG AA at normal contrast") {
   for (const auto &p : themePresets()) {
     CAPTURE(p.id);
-    CHECK(requiredContrast(p) == (p.id == "high-contrast" ? 7.0 : 4.5));
+    CHECK_FALSE(p.increasedContrast);
+    CHECK(requiredContrast(p) == 4.5);
   }
 }
 

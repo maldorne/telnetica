@@ -1,5 +1,6 @@
 #include "core/config/theme_presets.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -7,7 +8,7 @@ namespace telnetica::config {
 
   namespace {
 
-    constexpr std::array<ThemePreset, 7> presets = {{
+    constexpr std::array<ThemePreset, 6> presets = {{
         {
             .id = "night",
             .name = "Night",
@@ -99,24 +100,6 @@ namespace telnetica::config {
             .bold = BoldRendering::BrightColour,
         },
         {
-            .id = "high-contrast",
-            .name = "High Contrast",
-            .dark = true,
-            .background = rgb(0x0C0E12),
-            .foreground = rgb(0xF4F7FB),
-            .ansi = {
-                rgb(0x32363B), rgb(0xEE857D), rgb(0x67B46A), rgb(0xD2AD42),
-                rgb(0x68A5F3), rgb(0xD589CF), rgb(0x0AB4BC), rgb(0xDCDEE2),
-                rgb(0x9B9FA3), rgb(0xFFB0A8), rgb(0x97D298), rgb(0xEDD286),
-                rgb(0x9BC7FE), rgb(0xEDB0E7), rgb(0x67D4D9), rgb(0xF8FAFD),
-            },
-            .selection = rgb(0x284E7D),
-            .cursor = rgb(0xECCA33),
-            .accent = rgb(0xECCA33),
-            .muted = rgb(0x9B9EA5),
-            .bold = BoldRendering::Both,
-        },
-        {
             .id = "phosphor",
             .name = "Phosphor",
             .dark = true,
@@ -139,6 +122,110 @@ namespace telnetica::config {
     double linear(std::uint8_t value) {
       const double c = value / 255.0;
       return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    std::uint8_t encoded(double linearValue) {
+      const double c = std::clamp(linearValue, 0.0, 1.0);
+      const double v = c <= 0.0031308 ? 12.92 * c : 1.055 * std::pow(c, 1.0 / 2.4) - 0.055;
+      return static_cast<std::uint8_t>(std::lround(v * 255.0));
+    }
+
+    struct Linear {
+      double r = 0, g = 0, b = 0;
+
+      bool inGamut() const {
+        constexpr double slack = 1e-6;
+        return r >= -slack && r <= 1 + slack && g >= -slack && g <= 1 + slack &&
+               b >= -slack && b <= 1 + slack;
+      }
+    };
+
+    Linear linearFromOklab(Oklab o) {
+      const double l = std::pow(o.l + 0.3963377774 * o.a + 0.2158037573 * o.b, 3);
+      const double m = std::pow(o.l - 0.1055613458 * o.a - 0.0638541728 * o.b, 3);
+      const double s = std::pow(o.l - 0.0894841775 * o.a - 1.2914855480 * o.b, 3);
+      return {4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+              -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+              -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s};
+    }
+
+    // Contrast every text colour reaches with increased contrast.
+    constexpr double kIncreasedContrast = 7.0;
+
+    // How far the background and foreground move toward black or white
+    // (dark presets) or white or black (light ones), as a share of the way
+    // left.
+    constexpr double kBackgroundPush = 0.4;
+    constexpr double kForegroundPush = 0.5;
+
+    // How much farther from the background the selection goes.
+    constexpr double kSelectionBoost = 1.5;
+
+    // Mixes of the variant: the separator and notice twice as strong.
+    constexpr double kStrongSeparatorMix = 2 * kSeparatorMix;
+    constexpr double kStrongNoticeMix    = 2 * kNoticeMix;
+
+    // Steps in OKLab lightness while looking for a colour that reads.
+    constexpr double kLightnessStep = 0.002;
+
+    bool isPure(Rgb c) {
+      return c.hex() == 0x000000 || c.hex() == 0xFFFFFF;
+    }
+
+    bool hasPure(const ThemePreset &p) {
+      if (isPure(p.background) || isPure(p.foreground) || isPure(p.selection) ||
+          isPure(p.cursor) || isPure(p.accent) || isPure(p.muted))
+        return true;
+      return std::ranges::any_of(p.ansi, isPure);
+    }
+
+    // `colour` moved `share` of the way toward lightness `target` (0 or 1),
+    // its chroma reduced as the room left to that extreme shrinks.
+    Rgb pushed(Rgb colour, double target, double share, bool allowPure) {
+      const Oklab o = oklab(colour);
+      for (; share > 0.01; share *= 0.8) {
+        const double l     = o.l + (target - o.l) * share;
+        const double room  = std::abs(target - o.l);
+        const double scale = room > 0 ? std::sqrt(std::abs(target - l) / room) : 1.0;
+        const Rgb    moved = rgbFromOklab({l, o.a * scale, o.b * scale});
+        if (allowPure || !isPure(moved))
+          return moved;
+      }
+      return colour;
+    }
+
+    // `colour` itself while it reaches `need` on `background`, otherwise
+    // moved in lightness, away from the background, until it does. Its hue
+    // stays; the gamut may take some chroma near the extremes.
+    Rgb reaching(Rgb colour, Rgb background, double need, bool allowPure) {
+      if (contrastRatio(colour, background) >= need)
+        return colour;
+      const Oklab  o    = oklab(colour);
+      const double step = oklab(background).l < 0.5 ? kLightnessStep : -kLightnessStep;
+      for (double l = o.l; l >= 0.0 && l <= 1.0; l += step) {
+        const Rgb moved = rgbFromOklab({l, o.a, o.b});
+        if (!allowPure && isPure(moved))
+          break;
+        if (contrastRatio(moved, background) >= need)
+          return moved;
+      }
+      return rgbFromOklab({step > 0 ? 1.0 : 0.0, 0, 0});
+    }
+
+    // The selection moved farther from the background, then back toward it
+    // until the foreground reads on it.
+    Rgb strongerSelection(const ThemePreset &base, Rgb background, Rgb foreground,
+                          double need) {
+      const Oklab  sel  = oklab(base.selection);
+      const double from = oklab(background).l;
+      const double gap  = (sel.l - oklab(base.background).l) * kSelectionBoost;
+      const double step = gap > 0 ? -kLightnessStep : kLightnessStep;
+      for (double l = std::clamp(from + gap, 0.0, 1.0); (l - from) * gap > 0; l += step) {
+        const Rgb candidate = rgbFromOklab({l, sel.a, sel.b});
+        if (contrastRatio(foreground, candidate) >= need)
+          return candidate;
+      }
+      return background;
     }
 
   }  // namespace
@@ -171,7 +258,7 @@ namespace telnetica::config {
   }
 
   double requiredContrast(const ThemePreset &p) {
-    return p.id == "high-contrast" ? 7.0 : 4.5;
+    return p.increasedContrast ? 7.0 : 4.5;
   }
 
   Rgb readableOn(Rgb text, Rgb background, Rgb fallback, double need) {
@@ -188,6 +275,46 @@ namespace telnetica::config {
     return {0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
             1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
             0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s};
+  }
+
+  Rgb rgbFromOklab(Oklab o) {
+    o.l = std::clamp(o.l, 0.0, 1.0);
+    Linear c = linearFromOklab(o);
+    if (!c.inGamut()) {
+      // Bisect the share of chroma that stays in gamut.
+      double low = 0.0, high = 1.0;
+      for (int i = 0; i < 32; ++i) {
+        const double mid = (low + high) / 2;
+        if (linearFromOklab({o.l, o.a * mid, o.b * mid}).inGamut())
+          low = mid;
+        else
+          high = mid;
+      }
+      c = linearFromOklab({o.l, o.a * low, o.b * low});
+    }
+    return {encoded(c.r), encoded(c.g), encoded(c.b)};
+  }
+
+  ThemePreset withIncreasedContrast(const ThemePreset &p) {
+    const bool   allowPure = hasPure(p);
+    const double towardFg  = p.dark ? 1.0 : 0.0;
+    const double need      = kIncreasedContrast;
+
+    ThemePreset hc       = p;
+    hc.increasedContrast = true;
+    hc.separatorMix      = kStrongSeparatorMix;
+    hc.noticeMix         = kStrongNoticeMix;
+    hc.background        = pushed(p.background, 1.0 - towardFg, kBackgroundPush, allowPure);
+    hc.foreground        = reaching(pushed(p.foreground, towardFg, kForegroundPush, allowPure),
+                                    hc.background, need, allowPure);
+    hc.muted             = reaching(p.muted, hc.background, need, allowPure);
+    hc.accent            = reaching(p.accent, hc.background, need, allowPure);
+    hc.cursor            = reaching(p.cursor, hc.background, need, allowPure);
+    for (std::size_t i = 0; i < p.ansi.size(); ++i)
+      if (!(p.dark && i == 0))
+        hc.ansi[i] = reaching(p.ansi[i], hc.background, need, allowPure);
+    hc.selection = strongerSelection(p, hc.background, hc.foreground, need);
+    return hc;
   }
 
   Rgb mix(Rgb a, Rgb b, double t) {
