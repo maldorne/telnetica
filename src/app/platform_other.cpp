@@ -14,6 +14,7 @@ namespace telnetica::app {
   void setSystemLanguage(const std::string &) {}
   void makeAccessibleText(wxWindow *, const wxString &) {}
   void hideFromAccessibility(wxWindow *) {}
+  void hideFocusRing(wxWindow *) {}
   void setAccessibleText(wxWindow *, const wxString &) {}
   void announce(wxWindow *, const wxString &) {}
   bool screenReaderActive() {

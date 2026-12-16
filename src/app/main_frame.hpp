@@ -43,6 +43,7 @@ namespace telnetica::app {
   private:
     void     buildMenus();
     void     showForm();
+    void     paintSeparator();
     void     showOutput();
     void     connect(const ConnectRequest &request);
     void     reconnect();
@@ -90,6 +91,7 @@ namespace telnetica::app {
     ConnectPanel  *form_      = nullptr;
     OutputView    *output_    = nullptr;
     wxWindow      *separator_ = nullptr;
+    bool           inputFocused_ = false;
     InputLine     *input_     = nullptr;
     std::unique_ptr<SettingsWindow> settingsWindow_;
     CommandPalette *palette_  = nullptr;

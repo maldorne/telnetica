@@ -55,6 +55,11 @@ namespace telnetica::app {
     view.accessibilityElement = NO;
   }
 
+  void hideFocusRing(wxWindow *window) {
+    NSView *view = window->GetHandle();
+    view.focusRingType = NSFocusRingTypeNone;
+  }
+
   void setAccessibleText(wxWindow *window, const wxString &text) {
     NSView *view = window->GetHandle();
     view.accessibilityValue = ns(text);

@@ -18,6 +18,10 @@ namespace telnetica::app {
   // (until makeAccessibleText is called once more).
   void hideFromAccessibility(wxWindow *window);
 
+  // Drops the system focus ring around a text field; the caller shows
+  // focus some other way.
+  void hideFocusRing(wxWindow *window);
+
   // Replaces the text a screen reader reads for the window.
   void setAccessibleText(wxWindow *window, const wxString &text);
 

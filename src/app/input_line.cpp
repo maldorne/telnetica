@@ -27,6 +27,19 @@ namespace telnetica::app {
     for (wxTextCtrl *ctrl : {text_, secret_}) {
       ctrl->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent &) { submit(); });
       ctrl->Bind(wxEVT_KEY_DOWN, &InputLine::onKey, this);
+      // The blue system ring is too loud for the one field that almost
+      // always has focus; the main window marks it with the accent instead.
+      hideFocusRing(ctrl);
+      ctrl->Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent &event) {
+        if (onFocusChanged)
+          onFocusChanged(true);
+        event.Skip();
+      });
+      ctrl->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent &event) {
+        if (onFocusChanged)
+          onFocusChanged(false);
+        event.Skip();
+      });
     }
     secret_->Hide();
     lock_->Hide();

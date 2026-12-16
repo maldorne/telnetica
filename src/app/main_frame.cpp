@@ -272,6 +272,10 @@ namespace telnetica::app {
     }
     input_->onSubmit = [this](const std::string &line) { submit(line); };
     input_->onPage   = [this](int pages) { output_->scrollByPages(pages); };
+    input_->onFocusChanged = [this](bool focused) {
+      inputFocused_ = focused;
+      paintSeparator();
+    };
 
     buildMenus();
     applySettings(ctx_.settings.get());
@@ -416,8 +420,7 @@ namespace telnetica::app {
       setDarkAppearance(this, theme_.dark);
       band_->setTheme(theme_);
       form_->applyTheme(theme_);
-      separator_->SetBackgroundColour(theme_.separator);
-      separator_->Refresh();
+      paintSeparator();
       if (palette_)
         palette_->applyTheme(theme_);
       Layout();
@@ -433,6 +436,13 @@ namespace telnetica::app {
 
   void MainFrame::changeFontSize(int size) {
     ctx_.settings.update([size](config::Settings &s) { s.fontSize = size; });
+  }
+
+  // The line above the input takes the accent while the input has focus: a
+  // quiet stand-in for the system focus ring.
+  void MainFrame::paintSeparator() {
+    separator_->SetBackgroundColour(inputFocused_ ? theme_.accent : theme_.separator);
+    separator_->Refresh();
   }
 
   void MainFrame::showForm() {

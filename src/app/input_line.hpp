@@ -30,6 +30,7 @@ namespace telnetica::app {
 
     std::function<void(const std::string &)> onSubmit;  // UTF-8
     std::function<void(int pages)>           onPage;
+    std::function<void(bool focused)>        onFocusChanged;
 
   private:
     void submit();
