@@ -50,7 +50,6 @@ namespace telnetica::app {
     void styleField(bool editing);
     void move(int delta);
     void select(int row);
-    void showShortcuts();
     void run();
     void dismiss(bool restoreFocus);
     wxString spokenRow(int row) const;
@@ -64,7 +63,6 @@ namespace telnetica::app {
     wxStaticText               *empty_;
     wxColour                    dim_;
     bool                        closing_ = false;
-    bool                        rebuilding_ = false;  // rows and shown_ disagree
     wxColour                    fieldBackground_, fieldText_, fieldCaret_;
   };
 

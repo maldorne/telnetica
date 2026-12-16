@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include <wx/dataview.h>
+#include <wx/dc.h>
 #include <wx/panel.h>
 #include <wx/sizer.h>
 #include <wx/stattext.h>
@@ -21,14 +22,41 @@ namespace telnetica::app {
     constexpr int kVisibleRows = 8;
     constexpr int kFadeMs      = 120;
 
-    // Plain text for a markup cell: drawn in the row's own text colour.
-    wxString plainMarkup(const wxString &text) {
-      wxString escaped = text;
-      escaped.Replace("&", "&amp;");
-      escaped.Replace("<", "&lt;");
-      escaped.Replace(">", "&gt;");
-      return escaped;
-    }
+    // The shortcut column: right-aligned and centred in the row like the
+    // titles beside it (AppKit draws markup cells at the top of the row),
+    // dimmed except on the selected row, where it takes the text colour.
+    class ShortcutRenderer : public wxDataViewCustomRenderer {
+    public:
+      ShortcutRenderer(const wxColour &dim, const wxColour &text)
+          : wxDataViewCustomRenderer("string", wxDATAVIEW_CELL_INERT,
+                                     wxALIGN_RIGHT | wxALIGN_CENTER_VERTICAL),
+            dim_(dim), textColour_(text) {}
+
+      bool SetValue(const wxVariant &value) override {
+        text_ = value.GetString();
+        return true;
+      }
+      bool GetValue(wxVariant &value) const override {
+        value = text_;
+        return true;
+      }
+      wxSize GetSize() const override {
+        return GetTextExtent(text_);
+      }
+      bool Render(wxRect rect, wxDC *dc, int state) override {
+        wxDCTextColourChanger colour(*dc);
+        const wxColour &c = (state & wxDATAVIEW_CELL_SELECTED) ? textColour_ : dim_;
+        if (c.IsOk())
+          colour.Set(c);
+        RenderText(text_, 0, rect, dc, state);
+        return true;
+      }
+
+    private:
+      const wxColour &dim_;
+      const wxColour &textColour_;
+      wxString        text_;
+    };
   }  // namespace
 
   CommandPalette::CommandPalette(wxWindow *parent, std::vector<PaletteCommand> commands)
@@ -58,9 +86,8 @@ namespace telnetica::app {
     list_ = new wxDataViewListCtrl(panel_, wxID_ANY, wxDefaultPosition,
                                    wxDefaultSize, wxDV_NO_HEADER | wxDV_SINGLE);
     list_->AppendTextColumn(wxString(), wxDATAVIEW_CELL_INERT, FromDIP(kWidth - 170));
-    auto *keys = new wxDataViewTextRenderer("string", wxDATAVIEW_CELL_INERT, wxALIGN_RIGHT);
-    keys->EnableMarkup();
-    list_->AppendColumn(new wxDataViewColumn(wxString(), keys, 1, FromDIP(120), wxALIGN_RIGHT),
+    list_->AppendColumn(new wxDataViewColumn(wxString(), new ShortcutRenderer(dim_, fieldText_), 1,
+                                             FromDIP(120), wxALIGN_RIGHT),
                         "string");
     list_->SetRowHeight(FromDIP(kRowHeight));
     setAccessibleLabel(list_, tr("Commands"));
@@ -94,7 +121,6 @@ namespace telnetica::app {
       }
     });
     list_->Bind(wxEVT_DATAVIEW_ITEM_ACTIVATED, [this](wxDataViewEvent &) { run(); });
-    list_->Bind(wxEVT_DATAVIEW_SELECTION_CHANGED, [this](wxDataViewEvent &) { showShortcuts(); });
     Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent &e) {
       if (e.GetKeyCode() == WXK_ESCAPE) {
         dismiss(true);
@@ -137,7 +163,6 @@ namespace telnetica::app {
     styleField(field_->HasFocus());
     dim_ = theme.readableOn(theme.muted, theme.background);
     empty_->SetForegroundColour(dim_);
-    showShortcuts();
     list_->Refresh();
     Refresh();
   }
@@ -147,19 +172,14 @@ namespace telnetica::app {
   }
 
   void CommandPalette::filter() {
-    // Clearing the list reloads the table, and AppKit reports the lost
-    // selection while the rows no longer match shown_: ignore it until the
-    // rows are rebuilt.
-    rebuilding_ = true;
     shown_ = filterPalette(titles_, field_->GetValue().utf8_string());
     list_->DeleteAllItems();
     for (const std::size_t i : shown_) {
       wxVector<wxVariant> row;
       row.push_back(wxVariant(commands_[i].title));
-      row.push_back(wxVariant(dimMarkup(commands_[i].shortcut, dim_)));
+      row.push_back(wxVariant(commands_[i].shortcut));
       list_->AppendItem(row);
     }
-    rebuilding_ = false;
     const bool none = shown_.empty();
     list_->Show(!none);
     empty_->Show(none);
@@ -194,25 +214,8 @@ namespace telnetica::app {
   }
 
   void CommandPalette::select(int row) {
-    // Selecting from code sends no event, so the shortcuts are redrawn here.
     list_->SelectRow(static_cast<unsigned>(row));
     list_->EnsureVisible(list_->RowToItem(row));
-    showShortcuts();
-  }
-
-  // Dimmed on the panel's background; on the selected row in the row's own
-  // text colour, since the dimmed colour is not readable on the highlight.
-  void CommandPalette::showShortcuts() {
-    if (rebuilding_)
-      return;
-    const int         selected = list_->GetSelectedRow();
-    const std::size_t rows     = std::min<std::size_t>(shown_.size(), list_->GetItemCount());
-    for (std::size_t row = 0; row < rows; ++row) {
-      const wxString &shortcut = commands_[shown_[row]].shortcut;
-      const wxString  text     = static_cast<int>(row) == selected ? plainMarkup(shortcut)
-                                                                    : dimMarkup(shortcut, dim_);
-      list_->SetValue(wxVariant(text), static_cast<unsigned>(row), 1);
-    }
   }
 
   void CommandPalette::run() {
