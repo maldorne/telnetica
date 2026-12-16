@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Telnetica\n"
 "Report-Msgid-Bugs-To: https://github.com/maldorne/telnetica/issues\n"
-"POT-Creation-Date: 2026-12-16 22:18+0100\n"
+"POT-Creation-Date: 2026-12-16 23:42+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,27 +18,27 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/app/command_palette.cpp:35
+#: src/app/command_palette.cpp:63
 msgid "Command Palette"
 msgstr ""
 
-#: src/app/command_palette.cpp:46
+#: src/app/command_palette.cpp:74
 msgid "Type a command"
 msgstr ""
 
-#: src/app/command_palette.cpp:47
+#: src/app/command_palette.cpp:75
 msgid "Command palette"
 msgstr ""
 
-#: src/app/command_palette.cpp:57
+#: src/app/command_palette.cpp:93
 msgid "Commands"
 msgstr ""
 
-#: src/app/command_palette.cpp:59 src/app/command_palette.cpp:156
+#: src/app/command_palette.cpp:95 src/app/command_palette.cpp:193
 msgid "No matches"
 msgstr ""
 
-#: src/app/command_palette.cpp:157
+#: src/app/command_palette.cpp:194
 #, c-format
 msgid "%u command"
 msgid_plural "%u commands"
@@ -352,7 +352,7 @@ msgstr ""
 
 #. TRANSLATORS: the colour scheme of the game text (Paper, Night, ...),
 #. as a menu name and as the screen reader's name for the list.
-#: src/app/main_frame.cpp:328 src/app/settings_window.cpp:274
+#: src/app/main_frame.cpp:328 src/app/settings_window.cpp:275
 msgid "Theme"
 msgstr ""
 
@@ -400,7 +400,7 @@ msgstr ""
 msgid "&Help"
 msgstr ""
 
-#: src/app/main_frame.cpp:496 src/app/settings_window.cpp:36
+#: src/app/main_frame.cpp:496 src/app/settings_window.cpp:37
 msgid "Could not save settings."
 msgstr ""
 
@@ -422,7 +422,7 @@ msgstr ""
 msgid "Connecting to %s:%u…"
 msgstr ""
 
-#: src/app/main_frame.cpp:620 src/app/settings_window.cpp:304
+#: src/app/main_frame.cpp:620 src/app/settings_window.cpp:315
 msgid "Connected."
 msgstr ""
 
@@ -539,171 +539,168 @@ msgstr ""
 msgid "Normal contrast"
 msgstr ""
 
-#: src/app/main_frame.cpp:814 src/app/settings_window.cpp:388
+#: src/app/main_frame.cpp:814 src/app/settings_window.cpp:302
+#: src/app/settings_window.cpp:303
 msgid "Increase contrast"
 msgstr ""
 
-#: src/app/main_frame.cpp:816 src/app/settings_window.cpp:477
+#: src/app/main_frame.cpp:816 src/app/settings_window.cpp:495
 msgid "Settings"
 msgstr ""
 
-#: src/app/output_view.cpp:457
+#: src/app/output_view.cpp:515
 #, c-format
 msgid "%u new line"
 msgid_plural "%u new lines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/app/settings_window.cpp:164
+#: src/app/settings_window.cpp:165
 msgid "Language:"
 msgstr ""
 
-#: src/app/settings_window.cpp:166
+#: src/app/settings_window.cpp:167
 msgid "System default"
 msgstr ""
 
-#: src/app/settings_window.cpp:169
+#: src/app/settings_window.cpp:170
 msgid "Language"
 msgstr ""
 
-#: src/app/settings_window.cpp:170
+#: src/app/settings_window.cpp:171
 msgid "Applies after restarting Telnetica"
 msgstr ""
 
-#: src/app/settings_window.cpp:172
+#: src/app/settings_window.cpp:173
 msgid "Default encoding:"
 msgstr ""
 
-#: src/app/settings_window.cpp:176
+#: src/app/settings_window.cpp:177
 msgid "Default encoding"
 msgstr ""
 
-#: src/app/settings_window.cpp:178
+#: src/app/settings_window.cpp:179
 msgid "Scrollback:"
 msgstr ""
 
-#: src/app/settings_window.cpp:185
+#: src/app/settings_window.cpp:186
 msgid "Scrollback lines"
 msgstr ""
 
-#: src/app/settings_window.cpp:188
+#: src/app/settings_window.cpp:189
 msgid "lines"
 msgstr ""
 
-#: src/app/settings_window.cpp:190 src/app/settings_window.cpp:191
+#: src/app/settings_window.cpp:191 src/app/settings_window.cpp:192
 msgid "Show sent commands in the output"
 msgstr ""
 
-#: src/app/settings_window.cpp:192
+#: src/app/settings_window.cpp:193
 msgid "Applies to the next connection."
 msgstr ""
 
-#: src/app/settings_window.cpp:270
+#: src/app/settings_window.cpp:271
 msgid "Theme:"
 msgstr ""
 
-#: src/app/settings_window.cpp:276
+#: src/app/settings_window.cpp:277
 msgid "Font:"
 msgstr ""
 
-#: src/app/settings_window.cpp:278
+#: src/app/settings_window.cpp:279
 #, c-format
 msgid "Default (%s)"
 msgstr ""
 
-#: src/app/settings_window.cpp:286
+#: src/app/settings_window.cpp:287
 msgid "Font"
 msgstr ""
 
-#: src/app/settings_window.cpp:288
+#: src/app/settings_window.cpp:289
 msgid "Size:"
 msgstr ""
 
-#: src/app/settings_window.cpp:293
+#: src/app/settings_window.cpp:294
 msgid "Font size"
 msgstr ""
 
-#: src/app/settings_window.cpp:296
+#: src/app/settings_window.cpp:297
 msgid "points"
 msgstr ""
 
-#: src/app/settings_window.cpp:300
+#: src/app/settings_window.cpp:301
+msgid "Contrast:"
+msgstr ""
+
+#: src/app/settings_window.cpp:305
+msgid "Use System Setting"
+msgstr ""
+
+#: src/app/settings_window.cpp:311
 msgid "Preview"
 msgstr ""
 
-#: src/app/settings_window.cpp:368
+#: src/app/settings_window.cpp:382
+msgid "Follows the macOS setting."
+msgstr ""
+
+#: src/app/settings_window.cpp:383 src/app/settings_window.cpp:386
+msgid "Set for Telnetica."
+msgstr ""
+
+#: src/app/settings_window.cpp:385
+msgid "Follows the system setting."
+msgstr ""
+
+#: src/app/settings_window.cpp:410
 msgid "VoiceOver:"
 msgstr ""
 
-#: src/app/settings_window.cpp:369 src/app/settings_window.cpp:370
+#: src/app/settings_window.cpp:411 src/app/settings_window.cpp:412
 msgid "Announce new lines with VoiceOver"
 msgstr ""
 
-#: src/app/settings_window.cpp:372
+#: src/app/settings_window.cpp:414
 msgid "Screen reader:"
 msgstr ""
 
-#: src/app/settings_window.cpp:373 src/app/settings_window.cpp:374
+#: src/app/settings_window.cpp:415 src/app/settings_window.cpp:416
 msgid "Announce new lines with the screen reader"
 msgstr ""
 
-#: src/app/settings_window.cpp:376
+#: src/app/settings_window.cpp:418
 msgid "New game text is read aloud as it arrives."
 msgstr ""
 
-#: src/app/settings_window.cpp:378
-msgid "Increase contrast:"
-msgstr ""
-
-#. TRANSLATORS: choices for "Increase contrast:": follow the system's
-#. own setting, always, never.
-#: src/app/settings_window.cpp:383
-msgid "System setting"
-msgstr ""
-
-#. TRANSLATORS: "Increase contrast:" choice; increased contrast always.
-#: src/app/settings_window.cpp:385
-msgid "On"
-msgstr ""
-
-#. TRANSLATORS: "Increase contrast:" choice; increased contrast never.
-#: src/app/settings_window.cpp:387
-msgid "Off"
-msgstr ""
-
-#: src/app/settings_window.cpp:389
-msgid "Applies to every theme."
-msgstr ""
-
-#: src/app/settings_window.cpp:444
+#: src/app/settings_window.cpp:462
 msgid "Appearance"
 msgstr ""
 
-#: src/app/settings_window.cpp:461
+#: src/app/settings_window.cpp:479
 msgid "Accessibility"
 msgstr ""
 
-#: src/app/theme.cpp:86
+#: src/app/theme.cpp:91
 msgid "Night"
 msgstr ""
 
-#: src/app/theme.cpp:88
+#: src/app/theme.cpp:93
 msgid "Paper"
 msgstr ""
 
-#: src/app/theme.cpp:90
+#: src/app/theme.cpp:95
 msgid "Sepia"
 msgstr ""
 
-#: src/app/theme.cpp:92
+#: src/app/theme.cpp:97
 msgid "Newsprint"
 msgstr ""
 
-#: src/app/theme.cpp:94
+#: src/app/theme.cpp:99
 msgid "Classic VGA"
 msgstr ""
 
-#: src/app/theme.cpp:96
+#: src/app/theme.cpp:101
 msgid "Phosphor"
 msgstr ""
 

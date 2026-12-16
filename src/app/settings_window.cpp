@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/choice.h>
 #include <wx/fontenum.h>
@@ -295,6 +296,16 @@ namespace telnetica::app {
         });
         auto *points = new wxStaticText(this, wxID_ANY, tr("points"));
 
+        // Checked as the system has it until changed here; then Telnetica
+        // keeps its own choice, and the button goes back to the system's.
+        auto *contrastLabel = new wxStaticText(this, wxID_ANY, tr("Contrast:"));
+        contrast_ = new wxCheckBox(this, wxID_ANY, tr("Increase contrast"));
+        setAccessibleLabel(contrast_, tr("Increase contrast"));
+        contrastNote_ = note(this, wxString());
+        followSystem_ = new wxButton(this, wxID_ANY, tr("Use System Setting"),
+                                     wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
+        followSystem_->SetWindowVariant(wxWINDOW_VARIANT_SMALL);
+
         const auto &s = settings_.get();
         preview_ = new OutputView(this, themeFor(s, true), makeGameFont(s.fontFamily, s.fontSize),
                                   tr("Preview"));
@@ -311,6 +322,12 @@ namespace telnetica::app {
         sizeRow->Add(points, wxSizerFlags().CenterVertical().Border(wxLEFT, 6));
         grid->Add(sizeLabel, wxSizerFlags().CenterVertical().Right());
         grid->Add(sizeRow);
+        row(grid, contrastLabel, contrast_);
+        auto *contrastNoteRow = new wxBoxSizer(wxHORIZONTAL);
+        contrastNoteRow->Add(contrastNote_, wxSizerFlags().CenterVertical());
+        contrastNoteRow->Add(followSystem_, wxSizerFlags().CenterVertical().Border(wxLEFT, 8));
+        grid->AddSpacer(0);
+        grid->Add(contrastNoteRow);
         auto *outer = new wxBoxSizer(wxVERTICAL);
         outer->Add(grid, wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP, 20));
         outer->Add(preview_, wxSizerFlags(1).Expand().Border(wxALL, 20));
@@ -330,7 +347,18 @@ namespace telnetica::app {
                                             : faces_[static_cast<std::size_t>(i - 1)].utf8_string();
           change([&family](config::Settings &s) { s.fontFamily = family; });
         });
-        // The preview follows the system's contrast while the setting does.
+        contrast_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent &) {
+          const bool on = contrast_->GetValue();
+          change([on](config::Settings &s) {
+            s.contrast = on ? config::Contrast::On : config::Contrast::Off;
+          });
+        });
+        followSystem_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) {
+          change([](config::Settings &s) { s.contrast = config::Contrast::System; });
+          contrast_->SetFocus();  // the button is about to hide
+        });
+        // The checkbox and preview follow the system's contrast while the
+        // setting does.
         displayToken_ = watchDisplayOptions([this] { show(settings_.get()); });
         show(settings_.get());
       }
@@ -348,6 +376,17 @@ namespace telnetica::app {
                                 ? 0
                                 : static_cast<int>(it - faces_.begin()) + 1);
         showNumber(sizeField_, s.fontSize);
+        contrast_->SetValue(increasedContrastNow(s));
+        const bool following = s.contrast == config::Contrast::System;
+#ifdef __WXOSX__
+        contrastNote_->SetLabel(following ? tr("Follows the macOS setting.")
+                                          : tr("Set for Telnetica."));
+#else
+        contrastNote_->SetLabel(following ? tr("Follows the system setting.")
+                                          : tr("Set for Telnetica."));
+#endif
+        followSystem_->Show(!following);
+        Layout();
         preview_->setAppearance(themeFor(s, true), makeGameFont(s.fontFamily, s.fontSize));
       }
 
@@ -356,6 +395,9 @@ namespace telnetica::app {
       std::vector<wxString> faces_;
       wxSpinCtrl           *size_;
       NumberField          *sizeField_ = nullptr;
+      wxCheckBox           *contrast_;
+      wxStaticText         *contrastNote_;
+      wxButton             *followSystem_;
       OutputView           *preview_;
       int                   displayToken_ = 0;
     };
@@ -375,18 +417,6 @@ namespace telnetica::app {
 #endif
         auto *hint = note(this, tr("New game text is read aloud as it arrives."));
 
-        auto *contrastLabel = new wxStaticText(this, wxID_ANY, tr("Increase contrast:"));
-        // In the order of config::Contrast.
-        contrast_ = new wxChoice(this, wxID_ANY);
-        // TRANSLATORS: choices for "Increase contrast:": follow the system's
-        // own setting, always, never.
-        contrast_->Append(tr("System setting"));
-        // TRANSLATORS: "Increase contrast:" choice; increased contrast always.
-        contrast_->Append(tr("On"));
-        // TRANSLATORS: "Increase contrast:" choice; increased contrast never.
-        contrast_->Append(tr("Off"));
-        setAccessibleLabel(contrast_, tr("Increase contrast"));
-        auto *everyTheme = note(this, tr("Applies to every theme."));
 
         // The General page's layout: labels right-aligned in the first
         // column, each note under its control, one 20 px margin around.
@@ -394,9 +424,6 @@ namespace telnetica::app {
         row(grid, readerLabel, announce_);
         grid->AddSpacer(0);
         grid->Add(hint);
-        row(grid, contrastLabel, contrast_);
-        grid->AddSpacer(0);
-        grid->Add(everyTheme);
         auto *outer = new wxBoxSizer(wxVERTICAL);
         outer->Add(grid, wxSizerFlags().Border(wxALL, 20));
         addError(outer, 20);
@@ -405,24 +432,15 @@ namespace telnetica::app {
           const bool on = announce_->GetValue();
           change([on](config::Settings &s) { s.announceLines = on; });
         });
-        contrast_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) {
-          const int i = contrast_->GetSelection();
-          if (i == wxNOT_FOUND)
-            return;
-          const auto c = static_cast<config::Contrast>(i);
-          change([c](config::Settings &s) { s.contrast = c; });
-        });
         show(settings_.get());
       }
 
     private:
       void show(const config::Settings &s) override {
         announce_->SetValue(s.announceLines);
-        contrast_->SetSelection(static_cast<int>(s.contrast));
       }
 
       wxCheckBox *announce_;
-      wxChoice   *contrast_;
     };
 
     class GeneralPage final : public wxStockPreferencesPage {

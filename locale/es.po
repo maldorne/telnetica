@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Telnetica\n"
 "Report-Msgid-Bugs-To: https://github.com/maldorne/telnetica/issues\n"
-"POT-Creation-Date: 2026-12-16 22:18+0100\n"
+"POT-Creation-Date: 2026-12-16 23:42+0100\n"
 "PO-Revision-Date: 2026-12-14 02:33+0100\n"
 "Last-Translator: Telnetica\n"
 "Language-Team: none\n"
@@ -15,27 +15,27 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/app/command_palette.cpp:35
+#: src/app/command_palette.cpp:63
 msgid "Command Palette"
 msgstr "Paleta de comandos"
 
-#: src/app/command_palette.cpp:46
+#: src/app/command_palette.cpp:74
 msgid "Type a command"
 msgstr "Escribe un comando"
 
-#: src/app/command_palette.cpp:47
+#: src/app/command_palette.cpp:75
 msgid "Command palette"
 msgstr "Paleta de comandos"
 
-#: src/app/command_palette.cpp:57
+#: src/app/command_palette.cpp:93
 msgid "Commands"
 msgstr "Comandos"
 
-#: src/app/command_palette.cpp:59 src/app/command_palette.cpp:156
+#: src/app/command_palette.cpp:95 src/app/command_palette.cpp:193
 msgid "No matches"
 msgstr "Sin resultados"
 
-#: src/app/command_palette.cpp:157
+#: src/app/command_palette.cpp:194
 #, c-format
 msgid "%u command"
 msgid_plural "%u commands"
@@ -349,7 +349,7 @@ msgstr "Ajustes…\tCtrl+,"
 
 #. TRANSLATORS: the colour scheme of the game text (Paper, Night, ...),
 #. as a menu name and as the screen reader's name for the list.
-#: src/app/main_frame.cpp:328 src/app/settings_window.cpp:274
+#: src/app/main_frame.cpp:328 src/app/settings_window.cpp:275
 msgid "Theme"
 msgstr "Tema"
 
@@ -397,7 +397,7 @@ msgstr "&Visualización"
 msgid "&Help"
 msgstr "Ay&uda"
 
-#: src/app/main_frame.cpp:496 src/app/settings_window.cpp:36
+#: src/app/main_frame.cpp:496 src/app/settings_window.cpp:37
 msgid "Could not save settings."
 msgstr "No se han podido guardar los ajustes."
 
@@ -419,7 +419,7 @@ msgstr "Un cliente de MUD."
 msgid "Connecting to %s:%u…"
 msgstr "Conectando a %s:%u…"
 
-#: src/app/main_frame.cpp:620 src/app/settings_window.cpp:304
+#: src/app/main_frame.cpp:620 src/app/settings_window.cpp:315
 msgid "Connected."
 msgstr "Conectado."
 
@@ -536,174 +536,186 @@ msgstr "Tema: %s"
 msgid "Normal contrast"
 msgstr "Contraste normal"
 
-#: src/app/main_frame.cpp:814 src/app/settings_window.cpp:388
+#: src/app/main_frame.cpp:814 src/app/settings_window.cpp:302
+#: src/app/settings_window.cpp:303
 msgid "Increase contrast"
 msgstr "Aumentar contraste"
 
-#: src/app/main_frame.cpp:816 src/app/settings_window.cpp:477
+#: src/app/main_frame.cpp:816 src/app/settings_window.cpp:495
 msgid "Settings"
 msgstr "Ajustes"
 
-#: src/app/output_view.cpp:457
+#: src/app/output_view.cpp:515
 #, c-format
 msgid "%u new line"
 msgid_plural "%u new lines"
 msgstr[0] "%u línea nueva"
 msgstr[1] "%u líneas nuevas"
 
-#: src/app/settings_window.cpp:164
+#: src/app/settings_window.cpp:165
 msgid "Language:"
 msgstr "Idioma:"
 
-#: src/app/settings_window.cpp:166
+#: src/app/settings_window.cpp:167
 msgid "System default"
 msgstr "Predeterminado del sistema"
 
-#: src/app/settings_window.cpp:169
+#: src/app/settings_window.cpp:170
 msgid "Language"
 msgstr "Idioma"
 
-#: src/app/settings_window.cpp:170
+#: src/app/settings_window.cpp:171
 msgid "Applies after restarting Telnetica"
 msgstr "Se aplica al reiniciar Telnetica"
 
-#: src/app/settings_window.cpp:172
+#: src/app/settings_window.cpp:173
 msgid "Default encoding:"
 msgstr "Codificación predeterminada:"
 
-#: src/app/settings_window.cpp:176
+#: src/app/settings_window.cpp:177
 msgid "Default encoding"
 msgstr "Codificación predeterminada"
 
-#: src/app/settings_window.cpp:178
+#: src/app/settings_window.cpp:179
 msgid "Scrollback:"
 msgstr "Líneas guardadas:"
 
-#: src/app/settings_window.cpp:185
+#: src/app/settings_window.cpp:186
 msgid "Scrollback lines"
 msgstr "Líneas de texto guardadas"
 
-#: src/app/settings_window.cpp:188
+#: src/app/settings_window.cpp:189
 msgid "lines"
 msgstr "líneas"
 
-#: src/app/settings_window.cpp:190 src/app/settings_window.cpp:191
+#: src/app/settings_window.cpp:191 src/app/settings_window.cpp:192
 msgid "Show sent commands in the output"
 msgstr "Mostrar los comandos enviados en el texto del juego"
 
-#: src/app/settings_window.cpp:192
+#: src/app/settings_window.cpp:193
 msgid "Applies to the next connection."
 msgstr "Se aplica a la próxima conexión."
 
-#: src/app/settings_window.cpp:270
+#: src/app/settings_window.cpp:271
 msgid "Theme:"
 msgstr "Tema:"
 
-#: src/app/settings_window.cpp:276
+#: src/app/settings_window.cpp:277
 msgid "Font:"
 msgstr "Tipo de letra:"
 
-#: src/app/settings_window.cpp:278
+#: src/app/settings_window.cpp:279
 #, c-format
 msgid "Default (%s)"
 msgstr "Predeterminado (%s)"
 
-#: src/app/settings_window.cpp:286
+#: src/app/settings_window.cpp:287
 msgid "Font"
 msgstr "Tipo de letra"
 
-#: src/app/settings_window.cpp:288
+#: src/app/settings_window.cpp:289
 msgid "Size:"
 msgstr "Tamaño:"
 
-#: src/app/settings_window.cpp:293
+#: src/app/settings_window.cpp:294
 msgid "Font size"
 msgstr "Tamaño de letra"
 
-#: src/app/settings_window.cpp:296
+#: src/app/settings_window.cpp:297
 msgid "points"
 msgstr "puntos"
 
-#: src/app/settings_window.cpp:300
+#: src/app/settings_window.cpp:301
+msgid "Contrast:"
+msgstr "Contraste:"
+
+#: src/app/settings_window.cpp:305
+msgid "Use System Setting"
+msgstr "Usar ajuste del sistema"
+
+#: src/app/settings_window.cpp:311
 msgid "Preview"
 msgstr "Vista previa"
 
-#: src/app/settings_window.cpp:368
+#: src/app/settings_window.cpp:382
+msgid "Follows the macOS setting."
+msgstr "Sigue el ajuste de macOS."
+
+#: src/app/settings_window.cpp:383 src/app/settings_window.cpp:386
+msgid "Set for Telnetica."
+msgstr "Ajustado solo para Telnetica."
+
+#: src/app/settings_window.cpp:385
+msgid "Follows the system setting."
+msgstr "Sigue el ajuste del sistema."
+
+#: src/app/settings_window.cpp:410
 msgid "VoiceOver:"
 msgstr "VoiceOver:"
 
-#: src/app/settings_window.cpp:369 src/app/settings_window.cpp:370
+#: src/app/settings_window.cpp:411 src/app/settings_window.cpp:412
 msgid "Announce new lines with VoiceOver"
 msgstr "Leer las líneas nuevas con VoiceOver"
 
-#: src/app/settings_window.cpp:372
+#: src/app/settings_window.cpp:414
 msgid "Screen reader:"
 msgstr "Lector de pantalla:"
 
-#: src/app/settings_window.cpp:373 src/app/settings_window.cpp:374
+#: src/app/settings_window.cpp:415 src/app/settings_window.cpp:416
 msgid "Announce new lines with the screen reader"
 msgstr "Leer las líneas nuevas con el lector de pantalla"
 
-#: src/app/settings_window.cpp:376
+#: src/app/settings_window.cpp:418
 msgid "New game text is read aloud as it arrives."
 msgstr "El texto nuevo del juego se lee en voz alta a medida que llega."
 
-#: src/app/settings_window.cpp:378
-msgid "Increase contrast:"
-msgstr "Aumentar contraste:"
-
-#. TRANSLATORS: choices for "Increase contrast:": follow the system's
-#. own setting, always, never.
-#: src/app/settings_window.cpp:383
-msgid "System setting"
-msgstr "Según el sistema"
-
-#. TRANSLATORS: "Increase contrast:" choice; increased contrast always.
-#: src/app/settings_window.cpp:385
-msgid "On"
-msgstr "Activado"
-
-#. TRANSLATORS: "Increase contrast:" choice; increased contrast never.
-#: src/app/settings_window.cpp:387
-msgid "Off"
-msgstr "Desactivado"
-
-#: src/app/settings_window.cpp:389
-msgid "Applies to every theme."
-msgstr "Se aplica a todos los temas."
-
-#: src/app/settings_window.cpp:444
+#: src/app/settings_window.cpp:462
 msgid "Appearance"
 msgstr "Aspecto"
 
-#: src/app/settings_window.cpp:461
+#: src/app/settings_window.cpp:479
 msgid "Accessibility"
 msgstr "Accesibilidad"
 
-#: src/app/theme.cpp:86
+#: src/app/theme.cpp:91
 msgid "Night"
 msgstr "Noche"
 
-#: src/app/theme.cpp:88
+#: src/app/theme.cpp:93
 msgid "Paper"
 msgstr "Papel"
 
-#: src/app/theme.cpp:90
+#: src/app/theme.cpp:95
 msgid "Sepia"
 msgstr "Sepia"
 
-#: src/app/theme.cpp:92
+#: src/app/theme.cpp:97
 msgid "Newsprint"
 msgstr "Papel de periódico"
 
-#: src/app/theme.cpp:94
+#: src/app/theme.cpp:99
 msgid "Classic VGA"
 msgstr "VGA clásico"
 
-#: src/app/theme.cpp:96
+#: src/app/theme.cpp:101
 msgid "Phosphor"
 msgstr "Fósforo"
 
 #: src/app/title_band.cpp:46
 msgid "Connection status"
 msgstr "Estado de la conexión"
+
+#~ msgid "Increase contrast:"
+#~ msgstr "Aumentar contraste:"
+
+#~ msgid "System setting"
+#~ msgstr "Según el sistema"
+
+#~ msgid "On"
+#~ msgstr "Activado"
+
+#~ msgid "Off"
+#~ msgstr "Desactivado"
+
+#~ msgid "Applies to every theme."
+#~ msgstr "Se aplica a todos los temas."
