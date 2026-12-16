@@ -25,6 +25,13 @@ namespace {
     return d > 180.0 ? 360.0 - d : d;
   }
 
+  double oklabDistance(Rgb x, Rgb y) {
+    const Oklab a = oklab(x);
+    const Oklab b = oklab(y);
+    return std::sqrt((a.l - b.l) * (a.l - b.l) + (a.a - b.a) * (a.a - b.a) +
+                     (a.b - b.b) * (a.b - b.b));
+  }
+
   bool pure(Rgb c) {
     return c.hex() == 0x000000 || c.hex() == 0xFFFFFF;
   }
@@ -171,15 +178,51 @@ TEST_CASE("with increased contrast no colour grows more colourful") {
   }
 }
 
-TEST_CASE("with increased contrast colours already readable are kept") {
+TEST_CASE("with increased contrast no colour moves toward the background") {
+  for (const auto &p : themePresets()) {
+    CAPTURE(p.id);
+    const ThemePreset hc   = withIncreasedContrast(p);
+    const double      from = oklab(hc.background).l;
+    const auto distance = [from](Rgb c) { return std::abs(oklab(c).l - from); };
+    for (std::size_t i = 0; i < p.ansi.size(); ++i) {
+      CAPTURE(i);
+      if (!exempt(p, i))
+        CHECK(distance(hc.ansi[i]) >= distance(p.ansi[i]) - 0.003);  // 8-bit rounding
+    }
+    CHECK(distance(hc.muted) >= distance(p.muted) - 0.003);
+    CHECK(distance(hc.accent) >= distance(p.accent) - 0.003);
+    CHECK(distance(hc.cursor) >= distance(p.cursor) - 0.003);
+  }
+}
+
+TEST_CASE("with increased contrast ANSI black on a dark preset is left as it is") {
+  for (const auto &p : themePresets()) {
+    if (!p.dark)
+      continue;
+    CAPTURE(p.id);
+    CHECK(withIncreasedContrast(p).ansi[0] == p.ansi[0]);
+  }
+}
+
+// Raising every colour to 7:1 must not merge colours the preset tells
+// apart: each pair of ANSI colours at least 0.02 apart in OKLab keeps at
+// least a third of its distance. Not half: on pure black, 7:1 leaves text
+// less than half the lightness range Classic VGA spreads its colours over.
+TEST_CASE("with increased contrast ANSI colours stay apart") {
   for (const auto &p : themePresets()) {
     CAPTURE(p.id);
     const ThemePreset hc = withIncreasedContrast(p);
-    for (std::size_t i = 0; i < p.ansi.size(); ++i) {
-      CAPTURE(i);
-      if (contrastRatio(p.ansi[i], hc.background) >= 7.0)
-        CHECK(hc.ansi[i] == p.ansi[i]);
-    }
+    for (std::size_t i = 0; i < p.ansi.size(); ++i)
+      for (std::size_t j = i + 1; j < p.ansi.size(); ++j) {
+        if (exempt(p, i) || exempt(p, j))
+          continue;
+        const double base = oklabDistance(p.ansi[i], p.ansi[j]);
+        if (base < 0.02)
+          continue;
+        CAPTURE(i);
+        CAPTURE(j);
+        CHECK(oklabDistance(hc.ansi[i], hc.ansi[j]) >= base / 3.0);
+      }
   }
 }
 

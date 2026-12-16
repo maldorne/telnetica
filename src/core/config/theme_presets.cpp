@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace telnetica::config {
@@ -194,22 +195,87 @@ namespace telnetica::config {
       return colour;
     }
 
+    // Which way text moves away from `background` in lightness: +1 on a
+    // dark background, -1 on a light one.
+    double awayFrom(Rgb background) {
+      return oklab(background).l < 0.5 ? 1.0 : -1.0;
+    }
+
+    // `colour` at lightness distance `d` from `background`, keeping its hue
+    // and chroma (the gamut may take some chroma near the extremes).
+    Rgb atDistance(Rgb colour, Rgb background, double d) {
+      const Oklab o = oklab(colour);
+      return rgbFromOklab({oklab(background).l + awayFrom(background) * d, o.a, o.b});
+    }
+
+    // The lightness distance from `background` at which `colour` first
+    // reaches `need`, searched outward from where it is (from the
+    // background itself with `fromBackground`, which gives the distance its
+    // hue needs wherever it stands). Never one that makes it pure black or
+    // white unless `allowPure`: then the last distance before that.
+    double floorDistance(Rgb colour, Rgb background, double need, bool allowPure,
+                         bool fromBackground = false) {
+      const double from  = oklab(background).l;
+      const double side  = awayFrom(background);
+      const double start =
+          fromBackground ? 0.0 : std::max(0.0, side * (oklab(colour).l - from));
+      double       last  = start;
+      for (double d = start; from + side * d >= 0.0 && from + side * d <= 1.0;
+           d += kLightnessStep) {
+        const Rgb moved = atDistance(colour, background, d);
+        if (!allowPure && isPure(moved))
+          return last;
+        if (contrastRatio(moved, background) >= need)
+          return d;
+        last = d;
+      }
+      return last;
+    }
+
     // `colour` itself while it reaches `need` on `background`, otherwise
-    // moved in lightness, away from the background, until it does. Its hue
-    // stays; the gamut may take some chroma near the extremes.
+    // moved in lightness, away from the background, until it does.
     Rgb reaching(Rgb colour, Rgb background, double need, bool allowPure) {
       if (contrastRatio(colour, background) >= need)
         return colour;
-      const Oklab  o    = oklab(colour);
-      const double step = oklab(background).l < 0.5 ? kLightnessStep : -kLightnessStep;
-      for (double l = o.l; l >= 0.0 && l <= 1.0; l += step) {
-        const Rgb moved = rgbFromOklab({l, o.a, o.b});
-        if (!allowPure && isPure(moved))
-          break;
-        if (contrastRatio(moved, background) >= need)
-          return moved;
+      return atDistance(colour, background, floorDistance(colour, background, need, allowPure));
+    }
+
+    // The ANSI colours (all but `skip`) raised to `need` without merging:
+    // each one's lightness distance from the background is mapped from the
+    // span the palette covers onto the span between the distance its hue
+    // needs and the farthest colour. Colours of one hue share that floor,
+    // so a dim and a bright one keep their order and part of their spacing;
+    // none moves toward the background.
+    void raiseAnsi(std::array<Rgb, 16> &ansi, const std::array<Rgb, 16> &base, Rgb background,
+                   double need, bool allowPure, std::optional<std::size_t> skip) {
+      const double from     = oklab(background).l;
+      const double side     = awayFrom(background);
+      const auto   distance = [&](Rgb c) { return side * (oklab(c).l - from); };
+      double       nearest = 1.0, farthest = 0.0;
+      for (std::size_t i = 0; i < base.size(); ++i) {
+        if (i == skip)
+          continue;
+        nearest  = std::min(nearest, distance(base[i]));
+        farthest = std::max(farthest, distance(base[i]));
       }
-      return rgbFromOklab({step > 0 ? 1.0 : 0.0, 0, 0});
+      for (std::size_t i = 0; i < base.size(); ++i) {
+        if (i == skip)
+          continue;
+        const double floor  = floorDistance(base[i], background, need, allowPure, true);
+        const double d      = distance(base[i]);
+        const double top    = std::max(farthest, floor);
+        const double mapped = farthest > nearest
+                                  ? floor + (d - nearest) * (top - floor) / (farthest - nearest)
+                                  : floor;
+        const double target = std::max(mapped, floor);
+        if (target <= d && contrastRatio(base[i], background) >= need)
+          continue;  // already readable and as far as the map asks
+        Rgb moved = atDistance(base[i], background, std::max(target, d));
+        if (!allowPure && isPure(moved))
+          moved = atDistance(base[i], background,
+                             floorDistance(base[i], background, need, allowPure));
+        ansi[i] = moved;
+      }
     }
 
     // The selection moved farther from the background, then back toward it
@@ -310,9 +376,9 @@ namespace telnetica::config {
     hc.muted             = reaching(p.muted, hc.background, need, allowPure);
     hc.accent            = reaching(p.accent, hc.background, need, allowPure);
     hc.cursor            = reaching(p.cursor, hc.background, need, allowPure);
-    for (std::size_t i = 0; i < p.ansi.size(); ++i)
-      if (!(p.dark && i == 0))
-        hc.ansi[i] = reaching(p.ansi[i], hc.background, need, allowPure);
+    // ANSI black on a dark preset serves as a background and stays.
+    raiseAnsi(hc.ansi, p.ansi, hc.background, need, allowPure,
+              p.dark ? std::optional<std::size_t>(0) : std::nullopt);
     hc.selection = strongerSelection(p, hc.background, hc.foreground, need);
     return hc;
   }
