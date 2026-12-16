@@ -45,6 +45,22 @@ add_requires("telnetica-wxwidgets 3.4.0")
 -- Asio only; header-only, nothing of Boost is linked.
 add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
 
+-- AddressSanitizer and UndefinedBehaviorSanitizer for the tests:
+--   xmake f -m debug --sanitize=y && xmake build telnetica-tests && xmake run telnetica-tests
+option("sanitize")
+    set_default(false)
+    set_showmenu(true)
+    set_description("Build with AddressSanitizer and UndefinedBehaviorSanitizer")
+option_end()
+
+if has_config("sanitize") then
+    set_policy("build.sanitizer.address", true)
+    set_policy("build.sanitizer.undefined", true)
+    -- Undefined behaviour stops the run instead of printing and going on.
+    add_cxflags("-fno-sanitize-recover=undefined")
+    add_ldflags("-fno-sanitize-recover=undefined")
+end
+
 -- macOS application bundle: wraps the binary after each build and signs it
 -- ad hoc, enough to run on this Mac. Release signing and notarization come
 -- in a later phase.
