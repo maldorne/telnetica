@@ -10,6 +10,11 @@ namespace telnetica::app {
   wxColour Theme::resolve(const Color &c, bool fg, bool bold) const {
     switch (c.kind) {
     case Color::Kind::Default:
+      // A theme that shows bold only by colour draws bold default text in
+      // bright white, as the VGA text mode did with its grey: otherwise it
+      // would not show at all.
+      if (fg && bold && this->bold == config::BoldRendering::BrightColour)
+        return ansi[15];
       return fg ? foreground : background;
     case Color::Kind::Rgb:
       return wxColour(c.r, c.g, c.b);
