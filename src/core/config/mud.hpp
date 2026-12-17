@@ -17,13 +17,13 @@ namespace telnetica::config {
   // A saved MUD. `id` names its file (muds/<id>.toml) and never changes,
   // even when the MUD is renamed. Passwords are never part of it.
   struct Mud {
-    std::string   id;
-    std::string   name;
-    std::string   host;
+    std::string   id{};
+    std::string   name{};
+    std::string   host{};
     std::uint16_t port     = 4000;
     std::string   encoding = "utf-8";
-    std::string   preset;  // reserved: per-MUD theme, Phase 2
-    std::string   notes;
+    std::string   preset{};  // reserved: per-MUD theme, Phase 2
+    std::string   notes{};
     bool operator==(const Mud &) const = default;
   };
 

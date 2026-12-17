@@ -42,12 +42,12 @@ namespace telnetica::config {
   // the problem is not tied to a line (an unreadable file). `code` must be
   // given.
   struct ConfigProblem {
-    std::filesystem::path file;
+    std::filesystem::path file{};
     int                   line = 0;
     Required<ProblemCode> code;
-    std::string           detail;
+    std::string           detail{};
     ValueType             expected = ValueType::String;
-    std::error_code       error;
+    std::error_code       error{};
     bool operator==(const ConfigProblem &) const = default;
   };
 
