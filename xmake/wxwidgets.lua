@@ -135,10 +135,15 @@ package("telnetica-wxwidgets")
             i = i + 1
         end
         if package:is_plat("linux") then
-            -- The wx-config CMake writes leaves out libraries wx's GTK port
-            -- uses beside GTK itself (pangoft2 for fonts, fontconfig, X11,
-            -- XTest for the UI simulator); take each one pkg-config knows.
-            for _, pkg in ipairs({"pangoft2", "fontconfig", "x11", "xtst", "xkbcommon"}) do
+            -- The wx-config CMake writes leaves out the libraries wx's GTK
+            -- port finds beside GTK itself (build/cmake/init.cmake): take
+            -- each one pkg-config knows, since wx found it the same way.
+            -- The linker drops any the app does not use.
+            local optional = {"pangoft2", "fontconfig", "x11", "xtst", "xkbcommon",
+                              "sm", "ice", "gtk+-unix-print-3.0", "libnotify", "cairo",
+                              "liblzma", "libcurl", "gspell-1", "libmspack",
+                              "ayatana-appindicator3-0.1", "sdl2"}
+            for _, pkg in ipairs(optional) do
                 local ok = try { function ()
                     os.vrunv("pkg-config", {"--exists", pkg})
                     return true

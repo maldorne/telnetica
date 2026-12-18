@@ -251,6 +251,9 @@ target("telnetica-tests")
     add_files("tests/**.cpp")
     add_includedirs("src", "tests")
     add_packages("doctest")
+    -- doctest's own forward declarations of std types break with MSVC's
+    -- string_view; the real headers instead.
+    add_defines("DOCTEST_CONFIG_USE_STD_HEADERS")
     -- Forward slashes: in a string literal, a Windows path's backslashes
     -- would be read as escapes.
     on_load(function (target)
@@ -313,6 +316,8 @@ if has_config("fuzz") then
             set_default(false)
             add_files("fuzz/" .. name .. "_fuzz.cpp")
             add_deps("telnetica-core")
-            add_ldflags("-fsanitize=fuzzer")
+            -- Forced: xmake's flag check links without a fuzz entry point
+            -- and would drop it.
+            add_ldflags("-fsanitize=fuzzer", {force = true})
     end
 end
