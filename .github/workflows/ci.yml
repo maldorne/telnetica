@@ -47,19 +47,21 @@ jobs:
           xmake-version: ${{ env.XMAKE_VERSION }}
       # Packages (wxWidgets, Boost) take minutes to build: restored here,
       # saved right after configuring so a failing build or test still
-      # keeps them, and a key that has moved on starts from the last one.
+      # keeps them. A change to xmake.lua starts from the last cache; a
+      # change to a recipe in xmake/ builds again, since xmake would keep
+      # an installed package whose configuration has not changed.
       - uses: actions/cache/restore@v6
         id: packages
         with:
           path: .ci-packages
-          key: packages-build-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
-          restore-keys: packages-build-${{ matrix.os }}-
+          key: packages-build-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
+          restore-keys: packages-build-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-
       - run: xmake f -m releasedbg -y
       - if: always() && steps.packages.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: .ci-packages
-          key: packages-build-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+          key: packages-build-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
       - run: xmake build -y
       - run: xmake build -y telnetica-tests
       - run: xmake run telnetica-tests
@@ -91,19 +93,21 @@ jobs:
           xmake-version: ${{ env.XMAKE_VERSION }}
       # Packages (wxWidgets, Boost) take minutes to build: restored here,
       # saved right after configuring so a failing build or test still
-      # keeps them, and a key that has moved on starts from the last one.
+      # keeps them. A change to xmake.lua starts from the last cache; a
+      # change to a recipe in xmake/ builds again, since xmake would keep
+      # an installed package whose configuration has not changed.
       - uses: actions/cache/restore@v6
         id: packages
         with:
           path: .ci-packages
-          key: packages-sanitize-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
-          restore-keys: packages-sanitize-${{ matrix.os }}-
+          key: packages-sanitize-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
+          restore-keys: packages-sanitize-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-
       - run: xmake f -m debug --sanitize=y -y
       - if: always() && steps.packages.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: .ci-packages
-          key: packages-sanitize-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+          key: packages-sanitize-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
       - run: xmake build -y telnetica-tests
       - run: xmake run telnetica-tests
 
@@ -124,19 +128,21 @@ jobs:
       # Clang 20: the default (18) does not take libstdc++'s std::expected.
       # Packages (wxWidgets, Boost) take minutes to build: restored here,
       # saved right after configuring so a failing build or test still
-      # keeps them, and a key that has moved on starts from the last one.
+      # keeps them. A change to xmake.lua starts from the last cache; a
+      # change to a recipe in xmake/ builds again, since xmake would keep
+      # an installed package whose configuration has not changed.
       - uses: actions/cache/restore@v6
         id: packages
         with:
           path: .ci-packages
-          key: packages-fuzz-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
-          restore-keys: packages-fuzz-
+          key: packages-fuzz-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
+          restore-keys: packages-fuzz-${{ hashFiles('xmake/*.lua') }}-
       - run: xmake f -m debug --toolchain=clang-20 --fuzz=y -y
       - if: always() && steps.packages.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: .ci-packages
-          key: packages-fuzz-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+          key: packages-fuzz-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
       - run: xmake build -y fuzz-telnet fuzz-utf8 fuzz-single-byte fuzz-ansi
       - name: run
         run: |
@@ -174,8 +180,8 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: .ci-packages
-          key: packages-build-ubuntu-24.04-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
-          restore-keys: packages-build-ubuntu-24.04-
+          key: packages-build-ubuntu-24.04-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
+          restore-keys: packages-build-ubuntu-24.04-${{ hashFiles('xmake/*.lua') }}-
       - run: xmake f -m releasedbg -y && xmake build -y telnetica
       - name: start, paint, capture
         run: |

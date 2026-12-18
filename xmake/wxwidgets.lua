@@ -60,6 +60,15 @@ package("telnetica-wxwidgets")
             -- Secrets go through libsecret directly when Telnetica needs
             -- them (Phase 2), not through wx.
             table.insert(configs, "-DwxUSE_SECRETSTORE=OFF")
+            -- GTK extras Telnetica does not use, each a library wx would
+            -- otherwise find and link: notifications, tray icon, printing,
+            -- spell checking, GNOME MIME types, private fonts, session
+            -- manager detection, UI test simulator, SDL sound, CHM help.
+            for _, option in ipairs({"LIBNOTIFY", "APPINDICATOR", "GTKPRINT", "SPELLCHECK",
+                                     "LIBGNOMEVFS", "PRIVATE_FONTS", "DETECT_SM", "XTEST",
+                                     "UIACTIONSIMULATOR", "LIBSDL", "LIBMSPACK"}) do
+                table.insert(configs, "-DwxUSE_" .. option .. "=OFF")
+            end
             table.insert(configs, "-DCMAKE_POSITION_INDEPENDENT_CODE=ON")
         end
         if package:is_plat("windows") then
@@ -67,95 +76,123 @@ package("telnetica-wxwidgets")
         end
         table.insert(configs, "-DCMAKE_BUILD_TYPE=Release")
         import("package.tools.cmake").install(package, configs)
-        if package:is_plat("windows") then
-            -- MSVC builds install no wx-config: libraries and defines by
-            -- hand. The library folder is named after compiler and
-            -- architecture (vc_x64_lib, vc_arm64_lib), which depend on the
-            -- CMake generator: found rather than guessed.
-            local found = os.dirs(path.join(package:installdir(), "lib", "*_lib"))
-            assert(#found == 1, "expected one wx library folder, found " .. #found)
-            local libdir = path.relative(found[1], package:installdir())
-            package:add("includedirs", "include", path.join(libdir, "mswu"))
-            package:add("defines", "__WXMSW__", "_UNICODE", "UNICODE")
-            package:add("linkdirs", libdir)
-            -- Order does not matter to the MSVC linker.
-            for _, lib in ipairs(os.files(path.join(found[1], "*.lib"))) do
-                package:add("links", path.basename(lib))
-            end
-            package:add("syslinks", "kernel32", "user32", "gdi32", "gdiplus", "msimg32",
-                        "comdlg32", "winspool", "winmm", "shell32", "shlwapi", "comctl32",
-                        "ole32", "oleaut32", "uuid", "rpcrt4", "advapi32", "version",
-                        "ws2_32", "wininet", "oleacc", "uxtheme", "dwmapi", "imm32")
-            return
+
+        -- Compile and link settings come from the CMake package wx installs:
+        -- for each of its libraries it lists the defines, include folders
+        -- and the exact system libraries that library was built against.
+        -- Starting from the two Telnetica uses (core, which needs base),
+        -- only what those reach gets linked.
+        local cmakedirs = os.dirs(path.join(package:installdir(), "lib", "cmake", "wxWidgets-*"))
+        assert(#cmakedirs == 1, "expected one wx CMake package, found " .. #cmakedirs)
+        local prefix = package:installdir()
+        local function expand(value)
+            return (value:gsub("%${_IMPORT_PREFIX}", (prefix:gsub("%%", "%%%%"))):gsub("\\%$", "$"))
+        end
+        local function relative(dir)
+            return path.relative(path.normalize(dir), prefix)
         end
 
-        -- Take compile and link flags from wx-config, which knows the exact
-        -- static libraries and their order.
-        local wxconfig = path.join(package:installdir("bin"), "wx-config")
-        local cxxflags = os.iorunv(wxconfig, {"--static", "--cxxflags", "core,base"})
-        for _, flag in ipairs(cxxflags:split("%s+")) do
-            if flag:startswith("-I") then
-                -- Only wx's own folders; system ones are searched anyway.
-                local dir = flag:sub(3)
-                if dir:startswith(package:installdir()) then
-                    package:add("includedirs", path.relative(dir, package:installdir()))
-                end
-            elseif flag:startswith("-D") then
-                package:add("defines", flag:sub(3))
+        local props = {}
+        local targets = io.readfile(path.join(cmakedirs[1], "wxWidgetsTargets.cmake"))
+        for name, body in targets:gmatch("set_target_properties%(wx::([%w_]+) PROPERTIES\n(.-)\n%)") do
+            local p = {}
+            for key, value in body:gmatch('([%u_]+) "([^"]*)"') do
+                p[key] = expand(value)
+            end
+            props[name] = p
+        end
+        local release = io.readfile(path.join(cmakedirs[1], "wxWidgetsTargets-release.cmake"))
+        for name, location in release:gmatch('set_target_properties%(wx::([%w_]+) PROPERTIES.-IMPORTED_LOCATION_RELEASE "([^"]+)"') do
+            assert(props[name], "wx::" .. name .. " has a location but no properties")
+            props[name].location = expand(location)
+        end
+
+        -- Static libraries must come before the ones they use: a
+        -- depth-first walk, then reversed.
+        local visited, post = {}, {}
+        local syslinks, frameworks = {}, {}
+        local function addOnce(list, value)
+            if not table.contains(list, value) then
+                table.insert(list, value)
             end
         end
-        local libs = os.iorunv(wxconfig, {"--static", "--libs", "core,base"})
-        local words = libs:split("%s+")
-        local i = 1
-        while i <= #words do
-            local flag = words[i]
-            if flag == "-framework" then
-                package:add("frameworks", words[i + 1])
-                i = i + 1
-            elseif flag == "-pthread" then
-                package:add("syslinks", "pthread")
-            elseif flag:startswith("-L") then
-                -- wx's own folder; system folders are searched anyway.
-                local dir = flag:sub(3)
-                if dir:startswith(package:installdir()) then
-                    package:add("linkdirs", path.relative(dir, package:installdir()))
-                end
-            elseif flag:startswith("-l") then
-                -- System libraries (GTK, X11 on Linux; iconv, z on macOS),
-                -- linked after wx's own.
-                package:add("syslinks", flag:sub(3))
-            elseif flag:endswith(".a") then
-                local name = path.basename(flag):gsub("^lib", "")
-                package:add("links", name)
-                package:add("linkdirs", path.relative(path.directory(flag), package:installdir()))
-            elseif flag:endswith(".tbd") then
-                -- System libraries (zlib, iconv) come as SDK stub paths.
-                package:add("syslinks", (path.basename(flag):gsub("^lib", "")))
+        local function systemLibrary(item)
+            -- A name (gtk-3, kernel32), a -l flag or a full path to a shared
+            -- library or SDK stub (/usr/lib/.../libX11.so, .../libz.tbd).
+            if item:startswith("-l") then
+                return item:sub(3)
             end
-            i = i + 1
+            local name = path.filename(item)
+            name = name:gsub("%.so[%.%d]*$", ""):gsub("%.tbd$", ""):gsub("%.dylib$", ""):gsub("%.lib$", "")
+            if item:find("[/\\]") then
+                name = name:gsub("^lib", "")
+            end
+            assert(name:match("^[%w_%-%.%+]+$"), "wx's CMake package links " .. item .. ", which this recipe does not read")
+            return name
         end
-        if package:is_plat("linux") then
-            -- The wx-config CMake writes leaves out the libraries wx's GTK
-            -- port finds beside GTK itself (build/cmake/init.cmake): take
-            -- each one pkg-config knows, since wx found it the same way.
-            -- The linker drops any the app does not use.
-            local optional = {"pangoft2", "fontconfig", "x11", "xtst", "xkbcommon",
-                              "sm", "ice", "gtk+-unix-print-3.0", "libnotify", "cairo",
-                              "liblzma", "libcurl", "gspell-1", "libmspack",
-                              "ayatana-appindicator3-0.1", "sdl2"}
-            for _, pkg in ipairs(optional) do
-                local ok = try { function ()
-                    os.vrunv("pkg-config", {"--exists", pkg})
-                    return true
-                end }
-                if ok then
-                    for _, flag in ipairs(os.iorunv("pkg-config", {"--libs", pkg}):split("%s+")) do
-                        if flag:startswith("-l") then
-                            package:add("syslinks", flag:sub(3))
-                        end
+        local function visit(name)
+            if visited[name] then
+                return
+            end
+            visited[name] = true
+            local p = props[name]
+            assert(p, "wx's CMake package has no wx::" .. name)
+            for _, item in ipairs((p.INTERFACE_LINK_LIBRARIES or ""):split(";")) do
+                item = item:match("^%$<LINK_ONLY:(.+)>$") or item
+                if item:startswith("wx::") then
+                    visit(item:sub(5))
+                elseif item == "Threads::Threads" or item == "-pthread" then
+                    if package:is_plat("linux") then
+                        addOnce(syslinks, "pthread")
                     end
+                elseif item:startswith("-framework ") then
+                    addOnce(frameworks, item:sub(12))
+                elseif item ~= "" then
+                    assert(not item:find("^%$<"), "wx's CMake package links " .. item .. ", which this recipe does not read")
+                    addOnce(syslinks, systemLibrary(item))
                 end
             end
+            for _, define in ipairs((p.INTERFACE_COMPILE_DEFINITIONS or ""):split(";")) do
+                if define ~= "" then
+                    assert(not define:find("^%$<"), "wx's CMake package defines " .. define .. ", which this recipe does not read")
+                    package:add("defines", define)
+                end
+            end
+            for _, dir in ipairs((p.INTERFACE_INCLUDE_DIRECTORIES or ""):split(";")) do
+                if dir ~= "" then
+                    package:add("includedirs", relative(dir))
+                end
+            end
+            for _, dir in ipairs((p.INTERFACE_LINK_DIRECTORIES or ""):split(";")) do
+                -- wx's own folder; system folders are searched anyway.
+                if dir:startswith(prefix) then
+                    package:add("linkdirs", relative(dir))
+                end
+            end
+            if p.location then
+                table.insert(post, p.location)
+            end
+        end
+        visit("wxcore")
+        for i = #post, 1, -1 do
+            local lib = post[i]
+            local name = path.basename(lib)
+            if not package:is_plat("windows") then
+                name = name:gsub("^lib", "")
+            end
+            package:add("links", name)
+            package:add("linkdirs", relative(path.directory(lib)))
+        end
+        for _, lib in ipairs(syslinks) do
+            package:add("syslinks", lib)
+        end
+        for _, framework in ipairs(frameworks) do
+            package:add("frameworks", framework)
+        end
+        if package:is_plat("windows") then
+            -- wx builds itself with these but keeps them private; the app
+            -- must match.
+            package:add("defines", "_UNICODE", "UNICODE")
         end
     end)
 
