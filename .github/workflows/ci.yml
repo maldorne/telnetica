@@ -45,11 +45,21 @@ jobs:
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
-      - uses: actions/cache@v6
+      # Packages (wxWidgets, Boost) take minutes to build: restored here,
+      # saved right after configuring so a failing build or test still
+      # keeps them, and a key that has moved on starts from the last one.
+      - uses: actions/cache/restore@v6
+        id: packages
         with:
           path: .ci-packages
-          key: packages-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+          key: packages-build-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+          restore-keys: packages-build-${{ matrix.os }}-
       - run: xmake f -m releasedbg -y
+      - if: always() && steps.packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-packages
+          key: packages-build-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
       - run: xmake build -y
       - run: xmake build -y telnetica-tests
       - run: xmake run telnetica-tests
@@ -79,11 +89,21 @@ jobs:
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
-      - uses: actions/cache@v6
+      # Packages (wxWidgets, Boost) take minutes to build: restored here,
+      # saved right after configuring so a failing build or test still
+      # keeps them, and a key that has moved on starts from the last one.
+      - uses: actions/cache/restore@v6
+        id: packages
         with:
           path: .ci-packages
-          key: packages-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+          key: packages-sanitize-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+          restore-keys: packages-sanitize-${{ matrix.os }}-
       - run: xmake f -m debug --sanitize=y -y
+      - if: always() && steps.packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-packages
+          key: packages-sanitize-${{ matrix.os }}-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
       - run: xmake build -y telnetica-tests
       - run: xmake run telnetica-tests
 
@@ -101,12 +121,22 @@ jobs:
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
-      - uses: actions/cache@v6
+      # Clang 20: the default (18) does not take libstdc++'s std::expected.
+      # Packages (wxWidgets, Boost) take minutes to build: restored here,
+      # saved right after configuring so a failing build or test still
+      # keeps them, and a key that has moved on starts from the last one.
+      - uses: actions/cache/restore@v6
+        id: packages
         with:
           path: .ci-packages
           key: packages-fuzz-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
-      # Clang 20: the default (18) does not take libstdc++'s std::expected.
+          restore-keys: packages-fuzz-
       - run: xmake f -m debug --toolchain=clang-20 --fuzz=y -y
+      - if: always() && steps.packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-packages
+          key: packages-fuzz-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
       - run: xmake build -y fuzz-telnet fuzz-utf8 fuzz-single-byte fuzz-ansi
       - name: run
         run: |
@@ -140,10 +170,12 @@ jobs:
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
-      - uses: actions/cache@v6
+      # The build job has saved these packages already.
+      - uses: actions/cache/restore@v6
         with:
           path: .ci-packages
-          key: packages-ubuntu-24.04-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+          key: packages-build-ubuntu-24.04-${{ hashFiles('xmake.lua', 'xmake/*.lua') }}
+          restore-keys: packages-build-ubuntu-24.04-
       - run: xmake f -m releasedbg -y && xmake build -y telnetica
       - name: start, paint, capture
         run: |
