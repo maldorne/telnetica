@@ -30,7 +30,13 @@ TEST_CASE("only the system's error numbers are meant for the user") {
   const boost::system::error_code refused = e::connection_refused;
   CHECK(networkErrorFor(refused) == NetworkError{.code = refused.value(), .system = true});
   CHECK_FALSE(networkErrorFor(e::eof).system);
+#if defined(_WIN32)
+  // Winsock's WSAHOST_NOT_FOUND: a system number there, unlike the netdb
+  // codes POSIX resolvers give.
+  CHECK(networkErrorFor(e::host_not_found).system);
+#else
   CHECK_FALSE(networkErrorFor(e::host_not_found).system);
+#endif
   CHECK_FALSE(networkErrorFor(e::already_open).system);
   CHECK(networkErrorFor({}) == NetworkError{});
 }

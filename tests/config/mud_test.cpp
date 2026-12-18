@@ -421,6 +421,10 @@ TEST_CASE("a failed undo cannot be tried again") {
   CHECK(lib.undoRemove().error() == MudError::NotFound);
 }
 
+// Windows keeps listing a folder whatever std::filesystem::permissions
+// says (it only sets the read-only attribute); taking the right away needs
+// an ACL.
+#if !defined(_WIN32)
 TEST_CASE("a directory that cannot be listed is a problem") {
   test_support::TempDir dir;
   const auto            muds = dir.path() / "muds";
@@ -439,3 +443,4 @@ TEST_CASE("a directory that cannot be listed is a problem") {
   CHECK(problems[0].error);
   CHECK(lib.muds().empty());
 }
+#endif
