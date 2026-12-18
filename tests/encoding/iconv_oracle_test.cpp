@@ -55,6 +55,10 @@ namespace {
     iconv(cd, nullptr, nullptr, nullptr, nullptr);
     if (iconv(cd, &inp, &inLeft, &outp, &outLeft) == static_cast<size_t>(-1))
       return std::nullopt;
+    // glibc's CP1255 and CP1258 hold a letter back in case a combining
+    // mark follows; flushing writes it out.
+    if (iconv(cd, nullptr, nullptr, &outp, &outLeft) == static_cast<size_t>(-1))
+      return std::nullopt;
     return std::string(out, outp);
   }
 
@@ -82,6 +86,12 @@ namespace {
       // leave 0x7F out.
       {"macintosh", 0x7F},
       {"x-mac-cyrillic", 0x7F},
+      // glibc keeps Apple's tables from before the 1998 euro update:
+      // U+0394 for U+2206 and another code point for the Apple logo
+      // (U+F8FF) in Mac Roman, U+00A4 for the euro in Mac Cyrillic.
+      {"macintosh", 0xC6},
+      {"macintosh", 0xF0},
+      {"x-mac-cyrillic", 0xFF},
       // WHATWG KOI8-U (the KOI8-RU letters): U+045E and U+040E; RFC 2319
       // and iconv: box drawing U+255D and U+256C.
       {"koi8-u", 0xAE},

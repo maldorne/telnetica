@@ -360,8 +360,8 @@ namespace telnetica::app {
       if (interval <= 0)
         interval = 500;
       const wxPoint d    = event.GetPosition() - lastClickAt_;
-      const bool    near = std::abs(d.x) <= 4 && std::abs(d.y) <= 4;
-      clicks_            = near && (now - lastClick_) <= interval ? clicks_ + 1 : 1;
+      const bool    close = std::abs(d.x) <= 4 && std::abs(d.y) <= 4;
+      clicks_            = close && (now - lastClick_) <= interval ? clicks_ + 1 : 1;
     }
     lastClick_   = now;
     lastClickAt_ = event.GetPosition();

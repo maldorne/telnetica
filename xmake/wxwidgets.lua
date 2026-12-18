@@ -134,6 +134,24 @@ package("telnetica-wxwidgets")
             end
             i = i + 1
         end
+        if package:is_plat("linux") then
+            -- The wx-config CMake writes leaves out libraries wx's GTK port
+            -- uses beside GTK itself (pangoft2 for fonts, fontconfig, X11,
+            -- XTest for the UI simulator); take each one pkg-config knows.
+            for _, pkg in ipairs({"pangoft2", "fontconfig", "x11", "xtst", "xkbcommon"}) do
+                local ok = try { function ()
+                    os.vrunv("pkg-config", {"--exists", pkg})
+                    return true
+                end }
+                if ok then
+                    for _, flag in ipairs(os.iorunv("pkg-config", {"--libs", pkg}):split("%s+")) do
+                        if flag:startswith("-l") then
+                            package:add("syslinks", flag:sub(3))
+                        end
+                    end
+                end
+            end
+        end
     end)
 
     on_test(function (package)
