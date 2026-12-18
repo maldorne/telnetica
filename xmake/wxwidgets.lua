@@ -92,6 +92,21 @@ package("telnetica-wxwidgets")
         local function expand(value)
             return (value:gsub("%${_IMPORT_PREFIX}", (prefix:gsub("%%", "%%%%"))):gsub("\\%$", "$"))
         end
+        -- CMake generator expressions the export may hold, resolved for
+        -- the Release build installed here (on Windows the setup.h folder
+        -- is mswu$<$<CONFIG:Debug>:d>). Any other stops the install.
+        local function forRelease(value)
+            local before
+            repeat
+                before = value
+                value = value:gsub("%$<%$<CONFIG:Debug>:[^<>]*>", "")
+                value = value:gsub("%$<%$<CONFIG:Release>:([^<>]*)>", "%1")
+                value = value:gsub("%$<%$<NOT:%$<CONFIG:Debug>>:([^<>]*)>", "%1")
+                value = value:gsub("%$<LINK_ONLY:([^<>]*)>", "%1")
+            until value == before
+            assert(not value:find("%$<"), "wx's CMake package holds " .. value .. ", which this recipe does not read")
+            return value
+        end
         local function relative(dir)
             return path.relative(path.normalize(dir), prefix)
         end
@@ -101,14 +116,14 @@ package("telnetica-wxwidgets")
         for name, body in targets:gmatch("set_target_properties%(wx::([%w_]+) PROPERTIES\n(.-)\n%)") do
             local p = {}
             for key, value in body:gmatch('([%u_]+) "([^"]*)"') do
-                p[key] = expand(value)
+                p[key] = forRelease(expand(value))
             end
             props[name] = p
         end
         local release = io.readfile(path.join(cmakedir, "wxWidgetsTargets-release.cmake"))
         for name, location in release:gmatch('set_target_properties%(wx::([%w_]+) PROPERTIES.-IMPORTED_LOCATION_RELEASE "([^"]+)"') do
             assert(props[name], "wx::" .. name .. " has a location but no properties")
-            props[name].location = expand(location)
+            props[name].location = forRelease(expand(location))
         end
 
         -- Static libraries must come before the ones they use: a
@@ -142,7 +157,6 @@ package("telnetica-wxwidgets")
             local p = props[name]
             assert(p, "wx's CMake package has no wx::" .. name)
             for _, item in ipairs((p.INTERFACE_LINK_LIBRARIES or ""):split(";")) do
-                item = item:match("^%$<LINK_ONLY:(.+)>$") or item
                 if item:startswith("wx::") then
                     visit(item:sub(5))
                 elseif item == "Threads::Threads" or item == "-pthread" then
@@ -152,13 +166,11 @@ package("telnetica-wxwidgets")
                 elseif item:startswith("-framework ") then
                     addOnce(frameworks, item:sub(12))
                 elseif item ~= "" then
-                    assert(not item:find("^%$<"), "wx's CMake package links " .. item .. ", which this recipe does not read")
                     addOnce(syslinks, systemLibrary(item))
                 end
             end
             for _, define in ipairs((p.INTERFACE_COMPILE_DEFINITIONS or ""):split(";")) do
                 if define ~= "" then
-                    assert(not define:find("^%$<"), "wx's CMake package defines " .. define .. ", which this recipe does not read")
                     package:add("defines", define)
                 end
             end
