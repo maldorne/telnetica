@@ -82,8 +82,12 @@ package("telnetica-wxwidgets")
         -- and the exact system libraries that library was built against.
         -- Starting from the two Telnetica uses (core, which needs base),
         -- only what those reach gets linked.
-        local cmakedirs = os.dirs(path.join(package:installdir(), "lib", "cmake", "wxWidgets-*"))
-        assert(#cmakedirs == 1, "expected one wx CMake package, found " .. #cmakedirs)
+        -- On Windows it sits one folder deeper, named after compiler and
+        -- architecture (lib/cmake/wxWidgets-3.4/vc_x64_lib): found rather
+        -- than guessed.
+        local exports = os.files(path.join(package:installdir(), "lib", "cmake", "**", "wxWidgetsTargets.cmake"))
+        assert(#exports == 1, "expected one wx CMake package, found " .. #exports)
+        local cmakedir = path.directory(exports[1])
         local prefix = package:installdir()
         local function expand(value)
             return (value:gsub("%${_IMPORT_PREFIX}", (prefix:gsub("%%", "%%%%"))):gsub("\\%$", "$"))
@@ -93,7 +97,7 @@ package("telnetica-wxwidgets")
         end
 
         local props = {}
-        local targets = io.readfile(path.join(cmakedirs[1], "wxWidgetsTargets.cmake"))
+        local targets = io.readfile(path.join(cmakedir, "wxWidgetsTargets.cmake"))
         for name, body in targets:gmatch("set_target_properties%(wx::([%w_]+) PROPERTIES\n(.-)\n%)") do
             local p = {}
             for key, value in body:gmatch('([%u_]+) "([^"]*)"') do
@@ -101,7 +105,7 @@ package("telnetica-wxwidgets")
             end
             props[name] = p
         end
-        local release = io.readfile(path.join(cmakedirs[1], "wxWidgetsTargets-release.cmake"))
+        local release = io.readfile(path.join(cmakedir, "wxWidgetsTargets-release.cmake"))
         for name, location in release:gmatch('set_target_properties%(wx::([%w_]+) PROPERTIES.-IMPORTED_LOCATION_RELEASE "([^"]+)"') do
             assert(props[name], "wx::" .. name .. " has a location but no properties")
             props[name].location = expand(location)
