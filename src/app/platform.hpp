@@ -5,6 +5,7 @@
 
 class wxBitmapBundle;
 class wxColour;
+class wxFont;
 class wxString;
 class wxTopLevelWindow;
 class wxWindow;
@@ -28,6 +29,11 @@ namespace telnetica::app {
   // built-in display first), when there is one: demo scenes and
   // measurements stay out of the way of whoever is working on the main one.
   void moveToSideDisplay(wxTopLevelWindow *window);
+
+  // The system's own monospaced font at `points` (SF Mono on macOS, which
+  // is not installed under a family name apps can ask for), or an invalid
+  // font where the system has none.
+  wxFont systemMonospacedFont(int points);
 
   // Saves a PNG of the window as it is on screen, title bar included, with
   // the windows floating on it (the command palette).

@@ -3,6 +3,7 @@
 #include <wx/bmpbndl.h>
 #include <wx/colour.h>
 #include <wx/filename.h>
+#include <wx/font.h>
 #include <wx/textentry.h>
 #include <wx/toplevel.h>
 #include <wx/utils.h>
@@ -19,6 +20,9 @@ namespace telnetica::app {
     return 0;
   }
   void moveToSideDisplay(wxTopLevelWindow *) {}
+  wxFont systemMonospacedFont(int) {
+    return wxFont();
+  }
   bool captureWindow(wxTopLevelWindow *, const wxString &) {
     return false;
   }

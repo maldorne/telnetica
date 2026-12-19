@@ -114,13 +114,17 @@ namespace telnetica::app {
 
   wxFont makeGameFont(const std::string &family, int size) {
     const int points = std::clamp(size, config::kMinFontSize, config::kMaxFontSize);
-    for (const wxString &face : {fromUtf8(family), defaultGameFontFamily()}) {
-      if (face.empty())
-        continue;
-      wxFont font(wxFontInfo(points).FaceName(face));
-      if (font.IsOk() && font.IsFixedWidth())
-        return font;
+    if (!family.empty()) {
+      wxFont chosen(wxFontInfo(points).FaceName(fromUtf8(family)));
+      if (chosen.IsOk() && chosen.IsFixedWidth())
+        return chosen;
     }
+    // macOS has its default only as the system's monospaced font.
+    if (wxFont system = systemMonospacedFont(points); system.IsOk())
+      return system;
+    wxFont fallback(wxFontInfo(points).FaceName(defaultGameFontFamily()));
+    if (fallback.IsOk() && fallback.IsFixedWidth())
+      return fallback;
     return wxFont(wxFontInfo(points).Family(wxFONTFAMILY_TELETYPE));
   }
 

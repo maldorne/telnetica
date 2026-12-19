@@ -6,6 +6,7 @@
 
 #include <wx/bitmap.h>
 #include <wx/bmpbndl.h>
+#include <wx/font.h>
 #include <wx/string.h>
 #include <wx/toplevel.h>
 #include <wx/window.h>
@@ -101,6 +102,10 @@ namespace telnetica::app {
     frame.origin.x     = NSMidX(area) - frame.size.width / 2;
     frame.origin.y     = NSMidY(area) - frame.size.height / 2;
     [w setFrame:frame display:NO];
+  }
+
+  wxFont systemMonospacedFont(int points) {
+    return wxFont([NSFont monospacedSystemFontOfSize:points weight:NSFontWeightRegular]);
   }
 
   bool captureWindow(wxTopLevelWindow *window, const wxString &pngFile) {
