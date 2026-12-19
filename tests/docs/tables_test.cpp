@@ -1,0 +1,35 @@
+#include <doctest/doctest.h>
+
+#include <string>
+
+#include "core/encoding/encoding.hpp"
+#include "docs-data/tables.hpp"
+
+TEST_CASE("the encodings table has a row per supported encoding") {
+  const std::string table = telnetica::docs::encodingsTable();
+  CHECK(table.starts_with("| Encoding | Name | Also accepted |\n|---|---|---|\n"));
+  for (const auto &e : telnetica::encoding::encodings())
+    CHECK(table.find("| " + std::string(e.displayName) + " | `" + std::string(e.id) + "` |") !=
+          std::string::npos);
+}
+
+TEST_CASE("the telnet table says what the client accepts") {
+  const std::string table = telnetica::docs::telnetOptionsTable();
+  CHECK(table.find("| 1 | [Echo](https://www.rfc-editor.org/rfc/rfc857) | Accepted from the server |") !=
+        std::string::npos);
+  CHECK(table.find("| 3 | [Suppress go-ahead](https://www.rfc-editor.org/rfc/rfc858) | Accepted both ways |") !=
+        std::string::npos);
+  CHECK(table.find("| 31 | [Window size (NAWS)](https://www.rfc-editor.org/rfc/rfc1073) | Refused |") !=
+        std::string::npos);
+}
+
+TEST_CASE("markers are replaced and other text is kept") {
+  const std::string page = "# Encodings\n\n<!-- generated:encodings -->\n\nEnd.\n";
+  const std::string out  = telnetica::docs::expandGenerated(page);
+  CHECK(out.starts_with("# Encodings\n\n| Encoding |"));
+  CHECK(out.ends_with("|\n\nEnd.\n"));
+  CHECK(telnetica::docs::expandGenerated("<!-- generated:nope -->") ==
+        "<!-- generated:nope -->");
+  CHECK(telnetica::docs::expandGenerated("<!-- generated:encodings") ==
+        "<!-- generated:encodings");
+}

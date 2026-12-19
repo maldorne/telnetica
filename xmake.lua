@@ -248,8 +248,8 @@ target("telnetica-tests")
     set_kind("binary")
     set_default(false)
     add_deps("telnetica-core", "telnetica-testmud-lib")
-    add_files("tests/**.cpp")
-    add_includedirs("src", "tests")
+    add_files("tests/**.cpp", "tools/docs-data/tables.cpp")
+    add_includedirs("src", "tests", "tools")
     add_packages("doctest")
     -- doctest's own forward declarations of std types break with MSVC's
     -- string_view; the real headers instead.
@@ -263,6 +263,15 @@ target("telnetica-tests")
     if is_plat("macosx") then
         add_syslinks("iconv")  -- test oracle only; glibc has iconv built in
     end
+
+-- Expands generated tables in a staged copy of docs/content
+-- (tools/build-docs.sh runs it before the site generator).
+target("telnetica-docs-data")
+    set_kind("binary")
+    set_default(false)
+    add_deps("telnetica-core")
+    add_files("tools/docs-data/main.cpp", "tools/docs-data/tables.cpp")
+    add_includedirs("src", "tools")
 
 if not has_config("fuzz") then
 
