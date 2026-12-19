@@ -9,7 +9,7 @@ You can connect, play and change the main settings without the mouse. This page 
 
 Press Cmd+Shift+P to open the command palette. It floats over the window and lists the commands that make sense at the moment.
 
-![The command palette over the game output, with a search field and a list of commands, some with their shortcuts on the right](/static/screenshots/palette.png)
+![The command palette over the game output, with "the" typed in its search field and the theme commands listed below it](/static/screenshots/palette.png)
 
 Type to filter the list. Matching ignores case and accents. Commands whose name starts with what you typed come first, then those where a word starts with it, then any other match. If nothing matches, the palette shows "No matches".
 

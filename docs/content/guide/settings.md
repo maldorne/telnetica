@@ -7,7 +7,7 @@ Open the Settings window with Cmd+, (Ctrl+, on Windows and Linux), from the appl
 
 Each change takes effect at once and is saved straight away. If the settings file cannot be written, the tab shows "Could not save settings."
 
-![The Appearance tab of the Settings window, with the theme, font, size and contrast controls above a preview of game text](/static/screenshots/settings.png)
+![The General tab of the Settings window, with Language, Default encoding, Scrollback and Show sent commands in the output](/static/screenshots/settings.png)
 
 ## General
 

@@ -5,7 +5,7 @@ nav_order: 0
 ---
 Telnetica is a desktop client for MUDs, the text games played over telnet. It uses each platform's own interface toolkit, so windows, menus and controls behave like the rest of the system and work with the screen reader. It aims to stay small in memory and quiet on the CPU.
 
-![Telnetica showing the test MUD's colour scenario: the 16 ANSI colours, a 256-colour grid, a truecolour gradient and text attributes](/static/screenshots/ansi.png)
+![Telnetica showing the test MUD's colour scenario: a 256-colour grid, a truecolour gradient and the text attributes bold, dim, italic, underline, reverse and strike](/static/screenshots/ansi.png)
 
 ## Status
 

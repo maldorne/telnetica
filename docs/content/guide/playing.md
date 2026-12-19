@@ -55,7 +55,7 @@ Cmd+A selects all the text in the input line when it has some. When the input li
 
 When the MUD asks for a password, it tells the client to stop showing what you type. Telnetica then switches the input line to password mode.
 
-![The input line in password mode, with the word Password before a field that shows dots instead of the typed characters](/static/screenshots/password.png)
+![The test MUD asking for a password, with the input line in password mode showing the word Password](/static/screenshots/password.png)
 
 In password mode:
 
