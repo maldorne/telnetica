@@ -1,0 +1,23 @@
+---
+title: Telnetica
+section: Start
+nav_order: 0
+---
+Telnetica is a desktop client for MUDs, the text games played over telnet. It uses each platform's own interface toolkit, so windows, menus and controls behave like the rest of the system and work with the screen reader. It aims to stay small in memory and quiet on the CPU.
+
+![Telnetica showing the test MUD's colour scenario: the 16 ANSI colours, a 256-colour grid, a truecolour gradient and text attributes](/static/screenshots/ansi.png)
+
+## Status
+
+Telnetica is in early development (Phase 1). macOS on Apple Silicon, macOS 15 or later, is the platform it is built for first. The automated builds also compile and test it on Windows (x64 and ARM64) and on Linux (Ubuntu 24.04), but those versions are not ready for use yet.
+
+Phase 1 covers plain telnet connections, ANSI colour, a choice of character encodings, saved MUDs, themes and settings. TLS, SSH, WebSocket, scripting and the MUD protocols (GMCP, MSDP, MCCP and others) are planned and not implemented.
+
+## Where to go next
+
+- [Getting started](/getting-started.html): build Telnetica from source and launch it.
+- [Connecting](/guide/connecting.html): open a connection and save a MUD.
+- [Playing](/guide/playing.html), [Themes](/guide/themes.html), [Keyboard](/guide/keyboard.html), [Settings](/guide/settings.html) and [Accessibility](/guide/accessibility.html).
+- Reference: [Encodings](/reference/encodings.html), [Telnet](/reference/telnet.html) and the [Test MUD](/reference/test-mud.html).
+
+The source code is at [github.com/maldorne/telnetica](https://github.com/maldorne/telnetica), under the MIT license.
