@@ -201,3 +201,5 @@ jobs:
         with:
           name: linux-smoke
           path: smoke.png
+          # Only the latest runs are worth looking at.
+          retention-days: 7
