@@ -9,7 +9,7 @@ base=${2:-}
 stage=$root/build/docs-stage
 cd "$root"
 xmake build -y telnetica-docs-data
-xmake run telnetica-docs-data "$root/docs/content" "$stage"
+xmake run telnetica-docs-data "$root/docs/content" "$stage" "$root"
 xmake build -P docs/tool -y telnetica-docs
 xmake run -P docs/tool telnetica-docs --in "$stage" --out "$out" \
   --base-url "$base" --template "$root/docs/templates/layout.html" \

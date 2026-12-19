@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <filesystem>
 #include <string>
 
 #include "core/encoding/encoding.hpp"
@@ -32,4 +33,16 @@ TEST_CASE("markers are replaced and other text is kept") {
         "<!-- generated:nope -->");
   CHECK(telnetica::docs::expandGenerated("<!-- generated:encodings") ==
         "<!-- generated:encodings");
+}
+
+TEST_CASE("the notices marker takes the notices file without its heading") {
+  const std::filesystem::path file =
+      std::filesystem::path(TELNETICA_SOURCE_DIR) / "tests/docs/notices-sample.md";
+  CHECK(telnetica::docs::expandGenerated("<!-- generated:third-party-notices -->", file) ==
+        "\nwxWidgets: licence text.");
+  CHECK(telnetica::docs::expandGenerated("<!-- generated:third-party-notices -->") ==
+        "<!-- generated:third-party-notices -->");
+  CHECK(telnetica::docs::expandGenerated("<!-- generated:third-party-notices -->",
+                                         file.parent_path() / "missing.md") ==
+        "<!-- generated:third-party-notices -->");
 }

@@ -6,6 +6,9 @@
 #include <wx/aboutdlg.h>
 #include <wx/menu.h>
 #include <wx/event.h>
+#include <wx/filename.h>
+#include <wx/stdpaths.h>
+#include <wx/utils.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
 #include <wx/textctrl.h>
@@ -48,11 +51,23 @@ namespace telnetica::app {
       IdScrollToEnd,
       IdIncreaseContrast,
       IdShowDebugLog,
+      IdThirdPartyNotices,
       IdThemeFirst = wxID_HIGHEST + 100,
       IdThemeLast  = IdThemeFirst + 31,
       IdConnectToFirst = wxID_HIGHEST + 200,
       IdConnectToLast  = IdConnectToFirst + 499,
     };
+
+    // Shipped beside the app: in the bundle's resources on macOS, beside
+    // the executable elsewhere.
+    wxString noticesFile() {
+#ifdef __WXOSX__
+      const wxString dir = wxStandardPaths::Get().GetResourcesDir();
+#else
+      const wxString dir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
+#endif
+      return dir + wxFILE_SEP_PATH + "third-party-notices.md";
+    }
 
     wxString reconnectHint() {
 #ifdef __WXOSX__
@@ -337,6 +352,7 @@ namespace telnetica::app {
 
     auto *help = new wxMenu;
     help->Append(IdShowDebugLog, tr("Show Debug Log"));
+    help->Append(IdThirdPartyNotices, tr("Third-Party Notices"));
     help->Append(wxID_ABOUT, tr("About Telnetica"));  // macOS moves it to the application menu
 
     auto *bar = new wxMenuBar;
@@ -384,6 +400,11 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) {
       revealInFileManager(wxString::FromUTF8(config::pathToUtf8(ctx_.paths.logFile())));
     }, IdShowDebugLog);
+    Bind(wxEVT_MENU, [](wxCommandEvent &) {
+      const wxString file = noticesFile();
+      if (!wxFileName::FileExists(file) || !wxLaunchDefaultApplication(file))
+        revealInFileManager(file);
+    }, IdThirdPartyNotices);
     Bind(wxEVT_MENU, [](wxCommandEvent &) {
       if (auto *text = focusedText())
         text->Paste();

@@ -1,5 +1,8 @@
 #include "docs-data/tables.hpp"
 
+#include <fstream>
+#include <iterator>
+
 #include "core/encoding/encoding.hpp"
 #include "core/session/session.hpp"
 #include "telnet/options.hpp"
@@ -40,7 +43,29 @@ namespace telnetica::docs {
     return out;
   }
 
-  std::string expandGenerated(std::string_view page) {
+  namespace {
+
+    // The notices file after its first line, without its last line break;
+    // empty when there is no file to read.
+    std::string noticesBody(const std::filesystem::path &file) {
+      if (file.empty())
+        return {};
+      std::ifstream in(file, std::ios::binary);
+      if (!in)
+        return {};
+      std::string text{std::istreambuf_iterator<char>(in), {}};
+      const auto  eol = text.find('\n');
+      if (eol == std::string::npos)
+        return {};
+      text.erase(0, eol + 1);
+      if (text.ends_with('\n'))
+        text.pop_back();
+      return text;
+    }
+
+  }  // namespace
+
+  std::string expandGenerated(std::string_view page, const std::filesystem::path &notices) {
     static constexpr std::string_view open = "<!-- generated:", close = " -->";
     std::string                       out;
     std::size_t                       at = 0;
@@ -57,8 +82,10 @@ namespace telnetica::docs {
         table = encodingsTable();
       else if (name == "telnet-options")
         table = telnetOptionsTable();
+      else if (name == "third-party-notices")
+        table = noticesBody(notices) + '\n';
       out += page.substr(at, start - at);
-      if (table.empty()) {
+      if (table.size() <= 1) {
         out += page.substr(start, end + close.size() - start);
       } else {
         table.pop_back();  // the marker's own line break follows

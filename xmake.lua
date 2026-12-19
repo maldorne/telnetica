@@ -88,9 +88,11 @@ if has_config("sanitize") then
 end
 
 -- Windows and Linux: compiled catalogs in <exe dir>/locale/<lang>/LC_MESSAGES,
--- where the app looks first. Without msgfmt the app runs in English.
+-- where the app looks first, and the third-party notices beside the
+-- executable. Without msgfmt the app runs in English.
 function stage_locale()
     after_build(function (target)
+        os.cp(path.join(os.projectdir(), "third-party-notices.md"), target:targetdir())
         import("lib.detect.find_tool")
         local msgfmt = find_tool("msgfmt")
         if not msgfmt then
@@ -173,6 +175,7 @@ function mac_bundle(app, exe, bundleId)
                 end
             end
         end
+        os.cp(path.join(os.projectdir(), "third-party-notices.md"), resources)
         os.cp(target:targetfile(), path.join(bundle, "Contents", "MacOS", exe))
         io.writefile(path.join(bundle, "Contents", "Info.plist"), format([[
 <?xml version="1.0" encoding="UTF-8"?>
