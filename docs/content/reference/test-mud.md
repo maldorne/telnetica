@@ -1,0 +1,36 @@
+---
+title: Test MUD
+section: Reference
+nav_order: 2
+---
+The test MUD is a small local server with one scenario per feature the client must handle. It is useful for trying Telnetica without a real MUD, and for checking a change by hand. It listens on `127.0.0.1` only, so other machines cannot reach it.
+
+## Running it
+
+`xmake` builds it with the app. Run it from the repository folder:
+
+```
+xmake run telnetica-testmud          # port 4000
+xmake run telnetica-testmud 4111     # another port, if 4000 is taken
+```
+
+The command is `telnetica-testmud [port]`, with port 4000 when none is given. It prints the address it listens on and runs until you stop it with Ctrl-C. Then connect Telnetica to host `127.0.0.1` and that port. Several connections can be open at once.
+
+## Scenarios
+
+After connecting you get the list of scenarios and a `> ` prompt. Type a scenario's name and press Return.
+
+| Command | What the server sends |
+|---|---|
+| `ansi` | The 16 colours as text and background, a 256-colour grid, a truecolour gradient, a colour in the colon form (`38:2::r:g:b`), the attributes bold, dim, italic, underline, blink, reverse, conceal and strike, then sequences that should not show: clear screen, hide cursor and a window title. |
+| `echo` | A `Password:` prompt with the server echo turned on, so typing is hidden. After you answer, echo goes off and the server says how many characters it got. |
+| `prompt` | Two prompts without a line break: `HP 100> ` ended by GA, then `Mana 50> ` ended by EOR. |
+| `flood [lines]` | Numbered lines with some colour, 20000 by default and at most 1000000. Useful for scrolling and scrollback limits. |
+| `disconnect` | Five lines, then half a sentence with no line end, then the server closes the connection. |
+| `telnet` | Unusual negotiation: asks for terminal type, GMCP and window size, sends a NOP and a GMCP message, a subnegotiation that never ends, and an unknown command, with text in between. Then it reports whether the client accepted or refused each option. Telnetica refuses all three. |
+| `encodings` | The list of encodings by name. |
+| `encodings <id>` | Sample lines in English, Spanish, French, German, Polish, Russian, Greek and Turkish, plus box drawing characters, sent in that encoding. Set the client to the same encoding first. Characters the encoding cannot hold arrive as `?`. |
+| `help` | The list of scenarios again. |
+| `quit` | `Bye.`, then the server closes the connection. |
+
+An empty line gets a new prompt. Anything else gets `Unknown command`.
