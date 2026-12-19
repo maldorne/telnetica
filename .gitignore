@@ -29,6 +29,7 @@ coverage/
 
 # Throwaway artefacts (screenshots, probe dumps)
 /.scratch/
+/.impeccable/
 tmp-*.png
 
 # Editors
