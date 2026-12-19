@@ -101,10 +101,16 @@ namespace telnetica::app {
 
     auto *grid = new wxFlexGridSizer(2, wxSize(12, 8));
     grid->AddGrowableCol(1);
-    grid->Add(nameLabel, wxSizerFlags().CenterVertical().Right());
-    grid->Add(name_, wxSizerFlags().Expand());
-    grid->AddSpacer(0);
-    grid->Add(nameError_);
+    // The name's error shares the field's cell: a row of its own would keep
+    // the grid's gap while hidden and space Name and Host twice as far apart.
+    auto *nameCell = new wxBoxSizer(wxVERTICAL);
+    nameCell->Add(name_, wxSizerFlags().Expand());
+    nameCell->Add(nameError_, wxSizerFlags().Border(wxTOP, 4));
+    // Centred on the field alone, so a shown error does not move it down.
+    const int nameDrop =
+        std::max(0, (name_->GetBestSize().y - nameLabel->GetBestSize().y) / 2);
+    grid->Add(nameLabel, wxSizerFlags().Top().Right().Border(wxTOP, nameDrop));
+    grid->Add(nameCell, wxSizerFlags().Expand());
     grid->Add(hostLabel, wxSizerFlags().CenterVertical().Right());
     grid->Add(host_, wxSizerFlags().Expand());
     grid->Add(portLabel, wxSizerFlags().CenterVertical().Right());
