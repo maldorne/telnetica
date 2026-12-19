@@ -19,6 +19,8 @@ compile_commands.json
 
 # Generated docs site (built by CI, deployed to GitHub Pages)
 docs/dist/
+# Screenshots, captured again on every docs build
+/docs/static/screenshots/
 
 # Tests and coverage
 coverage/

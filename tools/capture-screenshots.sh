@@ -1,0 +1,26 @@
+#!/bin/sh
+# Regenerates docs/static/screenshots/<scene>.png from the demo scenes
+# (macOS). Build the app in releasedbg first:
+#   xmake f -m releasedbg && xmake build telnetica telnetica-testmud
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+bin=$root/build/macosx/arm64/releasedbg
+bundle=$bin/Telnetica.app  # opened with `open -g`: never takes the focus
+out=$root/docs/static/screenshots
+port=${TELNETICA_DEMO_PORT:-4000}
+mkdir -p "$out"
+cfg=$(mktemp -d)
+"$bin/telnetica-testmud" "$port" >/dev/null 2>&1 &
+mud=$!
+trap 'kill $mud 2>/dev/null; wait $mud 2>/dev/null || true; rm -rf "$cfg"' EXIT
+sleep 1
+for scene in connect-form ansi palette settings password; do
+  rm -rf "$cfg" && mkdir -p "$cfg"
+  open -g -n -W "$bundle" --args --config-dir "$cfg" --demo-scene "$scene" \
+    --demo-port "$port" --screenshot "$out/$scene.png"
+  if ! grep -q "demo: saved" "$cfg/telnetica.log"; then
+    echo "capture-screenshots: no screenshot for $scene" >&2
+    cat "$cfg/telnetica.log" >&2
+    exit 1
+  fi
+done
