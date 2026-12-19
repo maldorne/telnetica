@@ -22,7 +22,7 @@ Measured on 19 December 2026 on an Apple M1 with 16 GB of memory and macOS 27.2.
 | Physical footprint, idle, 10,000 lines | 48 MB | |
 | CPU, idle | 0.0% | close to zero |
 
-The start time is measured by the app itself, from the start of the process to the first idle moment after the window is shown. The first launch after a build is slower because the system has not cached the program yet. The physical footprint, as macOS's `footprint` tool reports it, also counts memory the system has set aside for the window and that has not been touched; the target is set on resident memory.
+The start time is measured by the app itself, from the start of the process to the first idle moment after the window is shown. The first launch after a build is slower because the system has not cached the program yet. The physical footprint, as macOS's `footprint` tool reports it, also counts graphics memory such as the window's drawing buffers, which resident memory leaves out. The target is set on resident memory.
 
 ## How to measure
 
