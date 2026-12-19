@@ -1,0 +1,89 @@
+---
+title: Keyboard
+section: Guide
+nav_order: 3
+---
+You can connect, play and change the main settings without the mouse. This page lists the shortcuts as they are on macOS. On Windows and Linux, use Ctrl wherever this page says Cmd. Selecting text in the game output still needs the mouse.
+
+## Command palette
+
+Press Cmd+Shift+P to open the command palette. It floats over the window and lists the commands that make sense at the moment.
+
+![The command palette over the game output, with a search field and a list of commands, some with their shortcuts on the right](/static/screenshots/palette.png)
+
+Type to filter the list. Matching ignores case and accents. Commands whose name starts with what you typed come first, then those where a word starts with it, then any other match. If nothing matches, the palette shows "No matches".
+
+| Key | Action |
+| --- | --- |
+| Up, Down | Move through the list |
+| Enter | Run the selected command |
+| Escape | Close the palette |
+
+Clicking outside the palette also closes it. After a command runs, or after Escape, the focus goes back to the input line, or to the connection form when it is showing.
+
+The palette offers:
+
+- "Connect to *name*" for each saved MUD.
+- "New Connection" (Cmd+N).
+- "Disconnect" (Cmd+Shift+D), while connected or connecting.
+- "Reconnect" (Cmd+R), after the first connection.
+- "Theme: *name*" for each theme other than the one in use.
+- "Increase contrast", or "Normal contrast" when contrast is already increased.
+- "Settings" (Cmd+,).
+
+## Menu shortcuts
+
+| Shortcut | Menu item |
+| --- | --- |
+| Cmd+N | Connection > New Connection… |
+| Cmd+R | Connection > Reconnect |
+| Cmd+Shift+D | Connection > Disconnect |
+| Cmd+Shift+P | Connection > Command Palette… |
+| Cmd+W | Connection > Close Window |
+| Cmd+Q | Quit Telnetica, in the application menu (macOS) |
+| Cmd+Z | Edit > Undo |
+| Cmd+X | Edit > Cut |
+| Cmd+C | Edit > Copy |
+| Cmd+V | Edit > Paste |
+| Cmd+A | Edit > Select All |
+| Cmd+, | Settings… (in the application menu on macOS, in the Edit menu elsewhere) |
+| Cmd+= | View > Bigger |
+| Cmd+- | View > Smaller |
+| Cmd+0 | View > Actual Size |
+
+These menu items have no shortcut: Connection > Connect To, View > Theme, View > Increase Contrast, View > Scroll to End, Help > Show Debug Log and About Telnetica.
+
+Cmd+R asks for a second press when you are still connected. Cmd+W closes the window in front, which may be the Settings window.
+
+## Edit commands in Telnetica
+
+The Edit commands work on the game output as well as on text fields:
+
+- **Copy** copies the selected text in the input line or another field. When the field has no selection, it copies the selection in the game output.
+- **Select All** selects the text in the focused field when it has some. When the input line is empty, it selects the whole game output.
+- **Cut** and **Copy** do nothing in the password field.
+- **Undo** undoes typing in the focused field. On the connection form, when no text field has the focus, it restores the last deleted MUD.
+
+## Input line
+
+| Key | Action |
+| --- | --- |
+| Enter | Send the line |
+| Up | Previous command in the history |
+| Down | Next command in the history |
+| Page Up | Scroll the output up one page |
+| Page Down | Scroll the output down one page |
+
+Up and Down do nothing in password mode. See [Playing](/guide/playing.html) for the history and the `;` separator.
+
+## Connection form
+
+| Key | Action |
+| --- | --- |
+| Tab, Shift+Tab | Move between the list, the fields and the buttons |
+| Up, Down | Move through the saved MUDs, when the list has the focus |
+| Enter | Connect to the selected MUD, or to what the fields say |
+| Delete or Backspace | Delete the selected MUD, when the list has the focus |
+| Cmd+Z | Restore the last deleted MUD, when the list has the focus |
+
+See [Connecting](/guide/connecting.html) for more about saved MUDs.

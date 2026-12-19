@@ -1,0 +1,42 @@
+---
+title: Settings
+section: Guide
+nav_order: 4
+---
+Open the Settings window with Cmd+, (Ctrl+, on Windows and Linux), from the application menu on macOS, or with "Settings" in the command palette. It has three tabs: General, Appearance and Accessibility.
+
+Each change takes effect at once and is saved straight away. If the settings file cannot be written, the tab shows "Could not save settings."
+
+![The Appearance tab of the Settings window, with the theme, font, size and contrast controls above a preview of game text](/static/screenshots/settings.png)
+
+## General
+
+**Language:** the language of Telnetica's menus and messages. Choose "System default", "English" or "Español". The note under it says "Applies after restarting Telnetica".
+
+**Default encoding:** the encoding the connection form starts with when there is no previous connection to fill it in from. Each saved MUD keeps its own encoding, set on the [connection form](/guide/connecting.html). See [Encodings](/reference/encodings.html) for the list. The default is "Unicode (UTF-8)".
+
+**Scrollback:** how many lines of game output Telnetica keeps, from 1,000 to 200,000. The default is 20,000. The arrows change it by 1,000. A typed number takes effect when you press Enter or leave the field; a value outside the range is brought within it. Lowering it drops the oldest lines at once.
+
+**Show sent commands in the output:** shows each command you send in the game output, in a dimmed colour. It is on by default. Commands typed in password mode are never shown. The note under it says "Applies to the next connection".
+
+## Appearance
+
+**Theme:** one of the six themes. See [Themes](/guide/themes.html).
+
+**Font:** the font of the game output and the input line. The first entry is "Default (SF Mono)" on macOS, "Default (Cascadia Mono)" on Windows and "Default (DejaVu Sans Mono)" on Linux. The rest of the list shows the fixed-width fonts installed on your computer.
+
+**Size:** the font size, from 9 to 32 points. The default is 13. View > Bigger, Smaller and Actual Size change the same setting.
+
+**Contrast:** the "Increase contrast" checkbox. The note under it says "Follows the macOS setting" while Telnetica follows the system ("Follows the system setting" on Windows and Linux). Once you change the checkbox here or with View > Increase Contrast, the note says "Set for Telnetica" and a "Use System Setting" button appears. Click it to follow the system again.
+
+Below the controls, a preview shows a few lines of sample game text, a prompt and an echoed command in the chosen theme, font, size and contrast.
+
+## Accessibility
+
+**VoiceOver:** the "Announce new lines with VoiceOver" checkbox. When it is on and VoiceOver is running, new game text is read aloud as it arrives. The note under it says "New game text is read aloud as it arrives". It is on by default.
+
+On Windows and Linux the label is "Screen reader:" and the checkbox reads "Announce new lines with the screen reader". It has no effect there yet. See [Accessibility](/guide/accessibility.html).
+
+## Where settings are kept
+
+Settings are stored in a file named `settings.toml` in Telnetica's configuration folder, next to the `muds` folder that holds the saved MUDs. If the file cannot be read when Telnetica starts, the connection form shows why, for example "Could not read *file*, line 4: the file is not valid TOML", and the defaults are used. A setting with a value of the wrong type is ignored and reported, for example "*name* must be true or false, so it was ignored".

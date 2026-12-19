@@ -1,0 +1,63 @@
+---
+title: Themes
+section: Guide
+nav_order: 2
+---
+A theme sets the colours of the whole window: the game output, the input line, the connection form and the command palette. It also sets the 16 ANSI colours that MUDs use for coloured text. Choose a theme from View > Theme, from the command palette, or from the Appearance tab in [Settings](/guide/settings.html).
+
+On the first launch, Telnetica picks Night if the system is in dark mode and Paper if it is in light mode. After that the theme stays the same whatever the system's appearance, until you choose another one. The window's title bar and the native controls follow the theme: light themes get light controls, dark themes get dark ones.
+
+## The six themes
+
+| Theme | Look | Bold text |
+| --- | --- | --- |
+| Night | Warm cream text on a dark brown background, with an amber accent. | Brighter colour and heavier weight |
+| Paper | Dark brown text on a warm off-white background. | Heavier weight |
+| Sepia | Brown text on a parchment background, a little darker than Paper. | Heavier weight |
+| Newsprint | Near-black text on a cool grey background, with a blue accent. | Heavier weight |
+| Classic VGA | Grey text on black, with the 16 colours of the PC text screen. | Brighter colour |
+| Phosphor | Green text on a black-green background, like a monochrome monitor. Every ANSI colour is a shade of green. | Brighter colour and heavier weight |
+
+## Bold text
+
+MUDs mark text as bold in two ways that old terminals treated as one. Each theme decides how bold text is drawn:
+
+- **Brighter colour**: the eight basic colours switch to their bright variants. In Classic VGA, bold text in the default colour turns bright white, as on the VGA text screen.
+- **Heavier weight**: the text is drawn in the font's bold weight and keeps its colour.
+
+Night and Phosphor do both. You cannot change this per theme yet.
+
+## Increased contrast
+
+Every theme has an increased-contrast variant. It pushes the background and the text further apart, raises the text colours to a contrast of at least 7:1 against the background, and makes the selection, the separator and the new-lines notice stronger. Hues are kept. ANSI black on a dark theme is left as it is, since MUDs mostly use it as a background.
+
+Without increased contrast, the text colours reach at least 4.5:1. The exceptions are ANSI black on the dark themes and Classic VGA, which keeps the exact PC palette: its dark blue, dark red and a few other colours are harder to read on black.
+
+On macOS, increased contrast follows the system setting (System Settings > Accessibility > Display > Increase contrast) and changes as soon as you change it there.
+
+You can also set it for Telnetica alone:
+
+- Choose View > Increase Contrast, or "Increase contrast" or "Normal contrast" in the command palette.
+- Or use the "Increase contrast" checkbox in the Appearance tab of Settings.
+
+From then on, Telnetica keeps its own choice. The note under the checkbox changes from "Follows the macOS setting" to "Set for Telnetica", and a "Use System Setting" button appears to follow the system again.
+
+On Windows and Linux, Telnetica does not read the system's contrast setting yet, so increased contrast is on only when you turn it on.
+
+## Font and size
+
+The game output and the input line use a monospaced font. By default this is SF Mono on macOS, Cascadia Mono on Windows and DejaVu Sans Mono on Linux. Choose another one under "Font" in the Appearance tab of Settings. The list shows only fixed-width fonts. If the chosen font cannot be loaded, the default one is used.
+
+Change the size with:
+
+- View > Bigger (Cmd+=) and View > Smaller (Cmd+-), which step through 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28 and 32 points.
+- View > Actual Size (Cmd+0), which goes back to 13 points.
+- "Size" in the Appearance tab of Settings, which accepts any size from 9 to 32 points.
+
+On Windows and Linux, use Ctrl instead of Cmd.
+
+## Blinking text
+
+Some MUDs mark text as blinking. Telnetica turns it off and on about once a second while it is on screen. Blinking text stays visible while it is selected.
+
+When macOS is set to reduce motion (System Settings > Accessibility > Display > Reduce motion), blinking text stays on and does not blink. The same setting turns off the fade-in of the command palette.
