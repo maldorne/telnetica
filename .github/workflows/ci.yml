@@ -203,3 +203,65 @@ jobs:
           path: smoke.png
           # Only the latest runs are worth looking at.
           retention-days: 7
+
+  # The documentation site, with screenshots taken from this commit's app.
+  # Built on pull requests too, so a broken page or link fails the check.
+  docs:
+    name: documentation site
+    needs: [build, sanitizers, fuzz, smoke]
+    runs-on: macos-15
+    env:
+      XMAKE_PKG_INSTALLDIR: ${{ github.workspace }}/.ci-packages
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install gettext
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: ${{ env.XMAKE_VERSION }}
+      # The build job has saved these packages already.
+      - uses: actions/cache/restore@v6
+        with:
+          path: .ci-packages
+          key: packages-build-macos-15-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
+          restore-keys: packages-build-macos-15-${{ hashFiles('xmake/*.lua') }}-
+      # Fails until Pages is enabled for the repository; the site is then
+      # built for the default project address.
+      - id: pages
+        uses: actions/configure-pages@v6
+        continue-on-error: true
+      - run: xmake f -m releasedbg -y && xmake build -y telnetica telnetica-testmud
+      - run: tools/capture-screenshots.sh
+      - name: build the site
+        env:
+          PAGES: ${{ steps.pages.outcome }}
+          BASE: ${{ steps.pages.outputs.base_path }}
+        run: |
+          if [ "$PAGES" = success ]; then base=$BASE; else base=/telnetica; fi
+          tools/build-docs.sh docs/dist "$base"
+      - name: test the site generator
+        env:
+          XMAKE_CONFIGDIR: ${{ github.workspace }}/build/docs-tool-config
+        run: |
+          xmake build -P docs/tool -y telnetica-docs-tests
+          xmake run -P docs/tool telnetica-docs-tests
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/dist
+
+  deploy:
+    name: deploy to GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: docs
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
