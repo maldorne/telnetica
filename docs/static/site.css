@@ -556,13 +556,7 @@ blockquote {
 }
 
 .quick .cue-term {
-  position: static;
-  width: auto;
-  text-align: left;
-  font-variant-caps: normal;
-  letter-spacing: 0;
   font-weight: 600;
-  line-height: inherit;
 }
 
 .quick p {
