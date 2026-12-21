@@ -5,6 +5,20 @@ nav_order: 0
 ---
 Telnetica opens on the connection form. You can connect to any host and port straight away, or save the MUDs you play so they are one click away next time. Connections use plain telnet.
 
+<aside class="quick">
+
+**Quick reference**
+
+- **Cmd+N**: new connection
+- **Cmd+R**: reconnect
+- **Cmd+Shift+D**: disconnect
+- **Cmd+Z**: undo a deletion
+- **Port**: empty means 4000
+
+On Windows and Linux, Ctrl instead of Cmd.
+
+</aside>
+
 ![The connection form, with a list of saved MUDs above the Name, Host, Port and Encoding fields and the Save as New, Save and Connect buttons](/static/screenshots/connect-form.png)
 
 ## The connection form

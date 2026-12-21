@@ -45,8 +45,8 @@ namespace docsgen {
   // Build sidebar nav HTML from all pages, grouped by section (ranked, then
   // alphabetical), ordered by navOrder within a section. The home page
   // (outRelPath == "index.html") is excluded. The page whose outRelPath ==
-  // currentOutPath gets class="active". Links are root-relative ("/foo.html");
-  // applyBaseUrl prefixes them afterwards.
+  // currentOutPath gets class="active" and aria-current="page". Links are
+  // root-relative ("/foo.html"); applyBaseUrl prefixes them afterwards.
   std::string buildNav(const std::vector<Page> &pages,
                        const std::string       &currentOutPath);
 
@@ -63,6 +63,14 @@ namespace docsgen {
   // Render a Markdown fragment to HTML via md4c (GitHub dialect: tables,
   // strikethrough, permissive autolinks, task lists).
   std::string renderMarkdown(const std::string &markdown);
+
+  // Lay out a rendered page body for the template: a list item that opens
+  // with a bold term followed by ": " becomes a cue, its term hung in the
+  // margin; every <aside class="quick"> block moves to a rail; and a page
+  // with three or more h2 sections gets an "On this page" index at the top
+  // of the rail. The result is the rail, when there is anything for it,
+  // followed by <div class="script"> holding the body.
+  std::string layoutPage(const std::string &html);
 
   // Root-relative links (href="/..." or src="/...") in the rendered pages,
   // before the base URL is applied, that point at neither a page nor a

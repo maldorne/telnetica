@@ -5,6 +5,19 @@ nav_order: 1
 ---
 Once connected, the window shows the game output with the input line under it. The input line keeps the keyboard focus while you play, so you can type at any time, even while you scroll or select text in the output.
 
+<aside class="quick">
+
+**Quick reference**
+
+- **`;`**: separates commands
+- **`\;`**: sends a `;`
+- **Up, Down**: command history
+- **Page Up, Page Down**: scroll the output
+- **History**: last 500 commands
+- **Scrollback**: 20,000 lines by default
+
+</aside>
+
 ## The input line
 
 Type a command and press Enter to send it. Pressing Enter on an empty line sends an empty line, which many MUDs use to continue a page of text.

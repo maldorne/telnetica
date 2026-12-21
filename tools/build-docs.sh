@@ -10,6 +10,10 @@ stage=$root/build/docs-stage
 cd "$root"
 xmake build -y telnetica-docs-data
 xmake run telnetica-docs-data "$root/docs/content" "$stage" "$root"
+# The generator is its own xmake project; it keeps its configuration apart
+# so it does not replace the app's (both would live in .xmake/ otherwise).
+export XMAKE_CONFIGDIR="$root/build/docs-tool-config"
+xmake f -P docs/tool -m release -y >/dev/null
 xmake build -P docs/tool -y telnetica-docs
 xmake run -P docs/tool telnetica-docs --in "$stage" --out "$out" \
   --base-url "$base" --template "$root/docs/templates/layout.html" \

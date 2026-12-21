@@ -121,7 +121,8 @@ int main(int argc, char **argv) {
   for (std::size_t i = 0; i < pages.size(); i++) {
     const docsgen::Page &page    = pages[i];
     const std::string    nav     = docsgen::buildNav(pages, page.outRelPath);
-    const std::string    content = docsgen::renderMarkdown(page.body);
+    const std::string    content =
+        docsgen::layoutPage(docsgen::renderMarkdown(page.body));
     rendered[page.outRelPath] = docsgen::renderTemplate(tmpl, page.title, nav, content, "");
     std::string full = docsgen::renderTemplate(tmpl, page.title,
                                                docsgen::applyBaseUrl(nav, baseUrl),

@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <map>
 #include <string_view>
+#include <utility>
 
 #include <md4c-html.h>
 
@@ -266,11 +267,11 @@ namespace docsgen {
           html += "</ul>\n";
         currentSection = p.section;
         html += "<div class=\"nav-section\">" + htmlEscape(p.section) +
-                "</div>\n<ul>\n";
+                "</div>\n<ul class=\"section-" + slugify(p.section) + "\">\n";
         open = true;
       }
       std::string cls =
-          (p.outRelPath == currentOutPath) ? " class=\"active\"" : "";
+          (p.outRelPath == currentOutPath) ? " class=\"active\" aria-current=\"page\"" : "";
       html += "<li><a href=\"/" + p.outRelPath + "\"" + cls + ">" +
               htmlEscape(p.title) + "</a></li>\n";
     }
@@ -305,6 +306,149 @@ namespace docsgen {
     md_html(markdown.data(), static_cast<MD_SIZE>(markdown.size()), mdSink,
             &out, parserFlags, 0);
     return addHeadingAnchors(out);
+  }
+
+  std::string layoutPage(const std::string &html) {
+    // Cues: a list item opening with "<strong>Term</strong>: " or with
+    // "<strong>Term.</strong> ", directly or inside a <p> (loose list).
+    std::string body;
+    body.reserve(html.size() + 256);
+    for (std::size_t i = 0; i < html.size();) {
+      bool done = false;
+      for (const std::string_view open : {"<li><strong>", "<li>\n<p><strong>"}) {
+        if (html.compare(i, open.size(), open) != 0)
+          continue;
+        const std::size_t termAt = i + open.size();
+        const std::size_t close  = html.find("</strong>", termAt);
+        if (close == std::string::npos)
+          break;
+        std::string term = html.substr(termAt, close - termAt);
+        std::string sep;
+        if (html.compare(close + 9, 2, ": ") == 0) {
+          sep = ": ";
+        } else if (term.size() > 1 && term.back() == '.' &&
+                   html.compare(close + 9, 1, " ") == 0) {
+          term.pop_back();
+          sep = ". ";
+        } else {
+          break;
+        }
+        // A term too long for the margin stays in the line.
+        if (stripTags(term).size() > 28)
+          break;
+        const bool loose = open.size() > 12;
+        body += loose ? "<li class=\"cue\">\n<p>" : "<li class=\"cue\">";
+        body += "<strong class=\"cue-term\">" + term + "</strong><span class=\"cue-sep\">" +
+                sep + "</span>";
+        // The text runs to the end of the item or of its paragraph, or to a
+        // nested list.
+        const std::size_t textAt  = close + 9 + (sep == ": " ? 2 : 1);
+        std::size_t       textEnd = html.size();
+        for (const std::string_view stop : {"</li>", "</p>", "<ul>", "<ol>", "\n<ul", "\n<ol"})
+          textEnd = std::min(textEnd, html.find(stop, textAt));
+        body += "<span class=\"cue-text\">" + html.substr(textAt, textEnd - textAt) + "</span>";
+        i    = textEnd;
+        done = true;
+        break;
+      }
+      if (!done)
+        body += html[i++];
+    }
+
+    // A list hangs its terms in the margin only when every item is a cue;
+    // a mixed list reads inline. Such lists get class="cues".
+    for (std::size_t at = body.find("<ul>"); at != std::string::npos;
+         at = body.find("<ul>", at + 1)) {
+      int         depth   = 0;
+      bool        allCues = true;
+      bool        anyItem = false;
+      std::size_t pos     = at;
+      while (pos < body.size()) {
+        if (body.compare(pos, 3, "<ul") == 0 || body.compare(pos, 3, "<ol") == 0) {
+          depth++;
+        } else if (body.compare(pos, 5, "</ul>") == 0 || body.compare(pos, 5, "</ol>") == 0) {
+          if (--depth == 0)
+            break;
+        } else if (depth == 1 && body.compare(pos, 3, "<li") == 0) {
+          anyItem = true;
+          if (body.compare(pos, 16, "<li class=\"cue\">") != 0)
+            allCues = false;
+        }
+        pos++;
+      }
+      if (anyItem && allCues)
+        body.replace(at, 4, "<ul class=\"cues\">");
+    }
+
+    // Quick-reference asides go to the rail. A box's opening bold line
+    // becomes its heading, which also names the box.
+    std::string            quick;
+    int                    boxes     = 0;
+    const std::string_view asideOpen = "<aside class=\"quick\">";
+    for (std::size_t at = body.find(asideOpen); at != std::string::npos;
+         at = body.find(asideOpen, at)) {
+      const std::size_t end = body.find("</aside>", at);
+      if (end == std::string::npos)
+        break;
+      std::size_t cut = end + 8;
+      if (cut < body.size() && body[cut] == '\n')
+        cut++;
+      std::string inner = body.substr(at + asideOpen.size(), end - at - asideOpen.size());
+      body.erase(at, cut - at);
+
+      const std::string id   = "quick-" + std::to_string(++boxes);
+      std::size_t       from = inner.find_first_not_of('\n');
+      if (from != std::string::npos && inner.compare(from, 11, "<p><strong>") == 0) {
+        const std::size_t close = inner.find("</strong></p>", from);
+        if (close != std::string::npos) {
+          const std::string title = inner.substr(from + 11, close - from - 11);
+          inner = "\n<h2 class=\"rail-head\" id=\"" + id + "\">" + title + "</h2>" +
+                  inner.substr(close + 13);
+          quick += "<aside class=\"quick\" aria-labelledby=\"" + id + "\">" + inner +
+                   "</aside>\n";
+          continue;
+        }
+      }
+      quick += std::string(asideOpen) + inner + "</aside>\n";
+    }
+
+    // The page index, from the h2 ids addHeadingAnchors gave.
+    std::vector<std::pair<std::string, std::string>> sections;
+    for (std::size_t at = body.find("<h2 id=\""); at != std::string::npos;
+         at = body.find("<h2 id=\"", at + 1)) {
+      const std::size_t idAt  = at + 8;
+      const std::size_t idEnd = body.find('"', idAt);
+      const std::size_t close = body.find("</h2>", idEnd);
+      if (idEnd == std::string::npos || close == std::string::npos)
+        break;
+      sections.emplace_back(body.substr(idAt, idEnd - idAt),
+                            stripTags(body.substr(idEnd + 2, close - idEnd - 2)));
+    }
+
+    std::string rail;
+    if (sections.size() >= 3) {
+      rail += "<nav class=\"toc\" aria-label=\"On this page\">\n"
+              "<p class=\"rail-head\">On this page</p>\n<ol>\n";
+      for (const auto &[id, text] : sections)
+        rail += "<li><a href=\"#" + id + "\">" + text + "</a></li>\n";
+      rail += "</ol>\n</nav>\n";
+    }
+    rail += quick;
+
+    // An opening paragraph is the lede: it comes before the rail, so that on
+    // narrow screens the page starts with its own words.
+    std::string out;
+    if (body.starts_with("<p>")) {
+      const std::size_t close = body.find("</p>\n");
+      if (close != std::string::npos) {
+        out  = "<div class=\"lede\">\n" + body.substr(0, close + 5) + "</div>\n";
+        body = body.substr(close + 5);
+      }
+    }
+    if (!rail.empty())
+      out += "<div class=\"rail\">\n" + rail + "</div>\n";
+    out += "<div class=\"script\">\n" + body + "</div>\n";
+    return out;
   }
 
   std::vector<std::string> brokenLinks(const std::map<std::string, std::string> &pages,

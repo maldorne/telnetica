@@ -91,8 +91,8 @@ TEST_CASE("buildNav groups, orders, excludes home, marks active") {
   // Within Reference, Core (nav_order 1) precedes Items (nav_order 2).
   REQUIRE(nav.find(">Core<") < nav.find(">Items<"));
   // The current page is marked active.
-  REQUIRE(nav.find("href=\"/reference/items.html\" class=\"active\"") !=
-          std::string::npos);
+  REQUIRE(nav.find("href=\"/reference/items.html\" class=\"active\" "
+                   "aria-current=\"page\"") != std::string::npos);
   // Links are root-relative.
   REQUIRE(nav.find("href=\"/getting-started.html\"") != std::string::npos);
 }
@@ -164,4 +164,91 @@ TEST_CASE("a link to a missing page is reported with the page it is on") {
   const auto broken = docsgen::brokenLinks(pages, {});
   REQUIRE(broken.size() == 1);
   CHECK(broken[0] == "index.html: /guide/missing.html");
+}
+
+TEST_CASE("layoutPage hangs a list item's leading bold term as a cue") {
+  const std::string html = docsgen::layoutPage(docsgen::renderMarkdown(
+      "- **Host**: a host name.\n- **Port** (optional) a number.\n"));
+  CHECK(html.find("<li class=\"cue\"><strong class=\"cue-term\">Host</strong>"
+                  "<span class=\"cue-sep\">: </span><span class=\"cue-text\">a host name.</span></li>") !=
+        std::string::npos);
+  // A bold word not followed by a colon stays as it is.
+  CHECK(html.find("<li><strong>Port</strong> (optional)") != std::string::npos);
+  // Not every item is a cue, so the list does not hang its terms.
+  CHECK(html.find("<ul class=\"cues\">") == std::string::npos);
+}
+
+TEST_CASE("layoutPage marks a list whose items are all cues") {
+  const std::string html = docsgen::layoutPage(
+      docsgen::renderMarkdown("- **Host**: a name.\n- **Port**: a number.\n"));
+  CHECK(html.find("<ul class=\"cues\">\n<li class=\"cue\">") != std::string::npos);
+}
+
+TEST_CASE("layoutPage leaves a term too long for the margin in the line") {
+  const std::string html = docsgen::layoutPage(docsgen::renderMarkdown(
+      "- **Screen readers on Windows and Linux.** Not yet.\n"));
+  CHECK(html.find("<li><strong>Screen readers on Windows and Linux.</strong> Not yet.") !=
+        std::string::npos);
+}
+
+TEST_CASE("layoutPage ends a cue's text before a nested list") {
+  const std::string html = docsgen::layoutPage(
+      docsgen::renderMarkdown("- **Keys**: these `two`\n  - Up\n"));
+  CHECK(html.find("<span class=\"cue-text\">these <code>two</code></span><ul>") !=
+        std::string::npos);
+}
+
+TEST_CASE("layoutPage without rail content wraps the body in the script only") {
+  const std::string html = docsgen::layoutPage(docsgen::renderMarkdown("Text.\n\n## One\n\n## Two\n"));
+  CHECK(html == "<div class=\"lede\">\n<p>Text.</p>\n</div>\n<div class=\"script\">\n"
+                "<h2 id=\"one\">One</h2>\n<h2 id=\"two\">Two</h2>\n</div>\n");
+}
+
+TEST_CASE("layoutPage indexes a page with three or more sections") {
+  const std::string html = docsgen::layoutPage(
+      docsgen::renderMarkdown("## One\n\n## Two `x`\n\n## Three\n"));
+  const auto rail   = html.find("<div class=\"rail\">");
+  const auto script = html.find("<div class=\"script\">");
+  REQUIRE(rail != std::string::npos);
+  CHECK(rail < script);
+  CHECK(html.find("<nav class=\"toc\" aria-label=\"On this page\">") != std::string::npos);
+  CHECK(html.find("<li><a href=\"#two-x\">Two x</a></li>") != std::string::npos);
+}
+
+TEST_CASE("layoutPage hangs a bold term that ends in a full stop") {
+  const std::string html =
+      docsgen::layoutPage(docsgen::renderMarkdown("- **Echo.** The server echoes.\n"));
+  CHECK(html.find("<strong class=\"cue-term\">Echo</strong><span class=\"cue-sep\">. </span>"
+                  "<span class=\"cue-text\">The server echoes.</span>") != std::string::npos);
+}
+
+TEST_CASE("layoutPage puts the opening paragraph before the rail") {
+  const std::string html = docsgen::layoutPage(
+      docsgen::renderMarkdown("Lede.\n\n## One\n\n## Two\n\n## Three\n"));
+  const auto lede = html.find("<div class=\"lede\">\n<p>Lede.</p>\n</div>");
+  REQUIRE(lede != std::string::npos);
+  CHECK(lede < html.find("<div class=\"rail\">"));
+}
+
+TEST_CASE("buildNav marks each section's list with its name") {
+  std::vector<docsgen::Page> pages;
+  pages.push_back(mkPage("guide/a.html", "A", "Guide", 0));
+  CHECK(docsgen::buildNav(pages, "").find("<ul class=\"section-guide\">") != std::string::npos);
+}
+
+TEST_CASE("layoutPage moves quick-reference asides to the rail") {
+  const std::string html = docsgen::layoutPage(docsgen::renderMarkdown(
+      "Intro.\n\n<aside class=\"quick\">\n\n**Keys**\n\n- Cmd+R\n\n</aside>\n\nMore.\n"));
+  const auto rail   = html.find("<div class=\"rail\">");
+  const auto script = html.find("<div class=\"script\">");
+  const auto quick  = html.find("<aside class=\"quick\"");
+  REQUIRE(rail != std::string::npos);
+  REQUIRE(quick != std::string::npos);
+  CHECK(rail < quick);
+  CHECK(quick < script);
+  CHECK(html.find("<aside class=\"quick\" aria-labelledby=\"quick-1\">\n"
+                  "<h2 class=\"rail-head\" id=\"quick-1\">Keys</h2>") != std::string::npos);
+  CHECK(html.find("<nav class=\"toc\"") == std::string::npos);
+  CHECK(html.find("<p>Intro.</p>") < rail);
+  CHECK(html.find("<p>More.</p>", script) != std::string::npos);
 }
