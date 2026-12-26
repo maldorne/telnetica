@@ -1,6 +1,7 @@
-# Every check, on one machine per platform. The macOS build also takes the
-# screenshots and builds the documentation site; deploy needs all the
-# checks, so nothing is published from a broken commit.
+# Every check, on one machine per platform. The Linux build also builds the
+# documentation site; deploy needs the Linux and Windows checks, so nothing
+# is published from a broken commit. macOS runners are often unavailable on
+# GitHub, so the macOS build runs on its own and blocks nothing.
 name: ci
 
 on:
@@ -26,7 +27,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS 15, os: macos-15 }
           - { name: Ubuntu 24.04, os: ubuntu-24.04 }
           - { name: Windows x64, os: windows-2025 }
           - { name: Windows ARM64, os: windows-11-arm }
@@ -40,9 +40,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgtk-3-dev gettext
-      - name: gettext
-        if: runner.os == 'macOS'
-        run: brew install gettext
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
@@ -66,17 +63,15 @@ jobs:
       - run: xmake build -y
       - run: xmake build -y telnetica-tests
       - run: xmake run telnetica-tests
-      # The documentation site, with screenshots taken from this commit's
-      # app. Built on pull requests too, so a broken page or link fails the
-      # check.
+      # The documentation site. The screenshots are in the repository,
+      # taken on a Mac with tools/capture-screenshots.sh. Built on pull
+      # requests too, so a broken page or link fails the check.
       - id: pages
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux'
         uses: actions/configure-pages@v6
         continue-on-error: true
-      - if: runner.os == 'macOS'
-        run: tools/capture-screenshots.sh
       - name: build the site
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux'
         env:
           PAGES: ${{ steps.pages.outcome }}
           BASE: ${{ steps.pages.outputs.base_path }}
@@ -84,16 +79,45 @@ jobs:
           if [ "$PAGES" = success ]; then base=$BASE; else base=/telnetica; fi
           tools/build-docs.sh docs/dist "$base"
       - name: test the site generator
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux'
         env:
           XMAKE_CONFIGDIR: ${{ github.workspace }}/build/docs-tool-config
         run: |
           xmake build -P docs/tool -y telnetica-docs-tests
           xmake run -P docs/tool telnetica-docs-tests
-      - if: runner.os == 'macOS'
+      - if: runner.os == 'Linux'
         uses: actions/upload-pages-artifact@v5
         with:
           path: docs/dist
+
+  # Same as build, on its own so that a macOS runner that never comes does
+  # not hold back the site or a release.
+  macos:
+    name: build and test (macOS 15)
+    runs-on: macos-15
+    env:
+      XMAKE_PKG_INSTALLDIR: ${{ github.workspace }}/.ci-packages
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install gettext
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: ${{ env.XMAKE_VERSION }}
+      - uses: actions/cache/restore@v6
+        id: packages
+        with:
+          path: .ci-packages
+          key: packages-build-macos-15-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
+          restore-keys: packages-build-macos-15-${{ hashFiles('xmake/*.lua') }}-
+      - run: xmake f -m releasedbg -y
+      - if: always() && steps.packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-packages
+          key: packages-build-macos-15-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
+      - run: xmake build -y
+      - run: xmake build -y telnetica-tests
+      - run: xmake run telnetica-tests
 
   # The tests exercise the platform-independent core, so one platform is
   # enough; Linux also has LeakSanitizer.

@@ -9,7 +9,7 @@ small in memory and quiet on the CPU.
 
 **Documentation: [maldorne.github.io/telnetica](https://maldorne.github.io/telnetica/)**
 
-![Telnetica showing the test MUD's colour scenario: a 256-colour grid, a truecolour gradient and the text attributes bold, dim, italic, underline, reverse and strike](https://maldorne.github.io/telnetica/static/screenshots/ansi.png)
+![Telnetica showing the test MUD's colour scenario: a 256-colour grid, a truecolour gradient and the text attributes bold, dim, italic, underline, reverse and strike](docs/static/screenshots/ansi.png)
 
 ## Status
 
@@ -65,10 +65,13 @@ kept in the repository.
 
 Documentation: the pages are Markdown in `docs/content`, built into a static
 site by a small generator in `docs/tool`. CI publishes it to GitHub Pages on
-every push to `master`. To build it locally:
+every push to `master`. The screenshots in `docs/static/screenshots` are
+taken on a Mac and kept in the repository; take them again after a change
+to the interface. To build the site locally:
 
     tools/build-docs.sh                     # writes docs/dist
-    tools/capture-screenshots.sh            # optional: refresh docs/static/screenshots (needs a releasedbg build)
+    xmake f -m releasedbg && xmake          # then, to refresh the screenshots:
+    tools/capture-screenshots.sh            # TELNETICA_DEMO_PORT=4111 if port 4000 is taken
 
 ## License
 

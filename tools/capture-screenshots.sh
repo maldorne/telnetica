@@ -1,6 +1,7 @@
 #!/bin/sh
 # Regenerates docs/static/screenshots/<scene>.png from the demo scenes
-# (macOS). Build the app in releasedbg first:
+# (macOS). The screenshots are kept in the repository: run this after a
+# change to the interface and commit them. Build the app in releasedbg first:
 #   xmake f -m releasedbg && xmake build telnetica telnetica-testmud
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
