@@ -1,0 +1,104 @@
+# A tag vX.Y.Z builds the Linux and Windows packages and puts them in a
+# draft release of that name. The macOS disk image is built and added from a
+# Mac with tools/release-macos.sh; the release is published by hand once
+# every platform is in it.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  XMAKE_VERSION: "3.1.2"
+
+jobs:
+  package:
+    name: package (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x86_64, os: ubuntu-24.04, suffix: linux-x86_64, archive: tar.gz }
+          - { name: Windows x64, os: windows-2025, suffix: windows-x64, archive: zip }
+          - { name: Windows ARM64, os: windows-11-arm, suffix: windows-arm64, archive: zip }
+    runs-on: ${{ matrix.os }}
+    env:
+      XMAKE_PKG_INSTALLDIR: ${{ github.workspace }}/.ci-packages
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev gettext
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: ${{ env.XMAKE_VERSION }}
+      # The packages the ci workflow has built; wxWidgets is built in
+      # release whatever the mode, so they serve a release build too.
+      - uses: actions/cache/restore@v6
+        with:
+          path: .ci-packages
+          key: packages-build-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
+          restore-keys: packages-build-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-
+      - name: the tag matches the version
+        run: |
+          version=$(sed -n 's/^set_version("\(.*\)")$/\1/p' xmake.lua)
+          test "v$version" = "$GITHUB_REF_NAME" || {
+            echo "tag $GITHUB_REF_NAME does not match version $version in xmake.lua" >&2
+            exit 1
+          }
+      - run: xmake f -m release -y
+      - run: xmake build -y telnetica telnetica-tests
+      - run: xmake run telnetica-tests
+      # The executable, its translations, the licence and the third-party
+      # notices, in a folder named after the package.
+      - name: package
+        env:
+          NAME: telnetica-${{ github.ref_name }}-${{ matrix.suffix }}
+        run: |
+          exe=$(find build -path '*/release/telnetica' -o -path '*/release/telnetica.exe' | head -1)
+          bin=$(dirname "$exe")
+          mkdir -p "dist/$NAME"
+          cp -R "$exe" "$bin/locale" "$bin/third-party-notices.md" license.md "dist/$NAME/"
+          cd dist
+          if [ "${{ matrix.archive }}" = zip ]; then
+            7z a "$NAME.zip" "$NAME" >/dev/null
+          else
+            tar czf "$NAME.tar.gz" "$NAME"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.suffix }}
+          path: dist/*.${{ matrix.archive }}
+          retention-days: 7
+
+  release:
+    name: draft release
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      # Created as a draft, or added to the draft tools/release-macos.sh may
+      # have created first.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --draft --verify-tag --title "Telnetica $TAG" --generate-notes
+          fi
