@@ -7,6 +7,7 @@
 <title>{{title}} · Telnetica</title>
 <link rel="icon" href="{{base_url}}/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{base_url}}/static/site.css">
+<script>try{var t=localStorage.getItem("theme");if(t==="paper"||t==="night")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <header class="bar">
@@ -17,9 +18,20 @@
 <h1>{{title}}</h1>
 {{content}}
 </main>
-<nav id="contents" class="running-order" aria-label="Documentation">
+<div id="contents" class="running-order">
+<nav aria-label="Documentation">
 {{nav}}
 </nav>
+<fieldset class="appearance">
+<legend class="nav-section">Appearance</legend>
+<div class="choices">
+<label><input type="radio" name="theme" value="system" id="theme-system" checked>System</label>
+<label><input type="radio" name="theme" value="paper" id="theme-paper">Paper</label>
+<label><input type="radio" name="theme" value="night" id="theme-night">Night</label>
+</div>
+</fieldset>
+<script>(function(){var r=document.documentElement,f=document.querySelector(".appearance"),c=f.querySelector('[value="'+(r.dataset.theme||"system")+'"]');if(c)c.checked=true;f.addEventListener("change",function(e){var v=e.target.value;try{if(v==="system"){delete r.dataset.theme;localStorage.removeItem("theme")}else{r.dataset.theme=v;localStorage.setItem("theme",v)}}catch(x){}})})()</script>
+</div>
 <footer class="foot">
 <p>Telnetica is free software under the MIT license. <a href="https://github.com/maldorne/telnetica">Source code on GitHub</a>.</p>
 </footer>
