@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "core/encoding/encoding.hpp"
@@ -45,4 +46,16 @@ TEST_CASE("the notices marker takes the notices file without its heading") {
   CHECK(telnetica::docs::expandGenerated("<!-- generated:third-party-notices -->",
                                          file.parent_path() / "missing.md") ==
         "<!-- generated:third-party-notices -->");
+}
+
+TEST_CASE("the notices marker reads a file with Windows line ends") {
+  const std::filesystem::path file =
+      std::filesystem::temp_directory_path() / "telnetica-notices-crlf.md";
+  {
+    std::ofstream out(file, std::ios::binary);
+    out << "# Notices\r\n\r\nwxWidgets: licence text.\r\n";
+  }
+  CHECK(telnetica::docs::expandGenerated("<!-- generated:third-party-notices -->", file) ==
+        "\nwxWidgets: licence text.");
+  std::filesystem::remove(file);
 }

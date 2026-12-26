@@ -46,7 +46,8 @@ namespace telnetica::docs {
   namespace {
 
     // The notices file after its first line, without its last line break;
-    // empty when there is no file to read.
+    // empty when there is no file to read. Line ends become \n, since a
+    // Windows checkout may have turned them into \r\n.
     std::string noticesBody(const std::filesystem::path &file) {
       if (file.empty())
         return {};
@@ -54,6 +55,7 @@ namespace telnetica::docs {
       if (!in)
         return {};
       std::string text{std::istreambuf_iterator<char>(in), {}};
+      std::erase(text, '\r');
       const auto  eol = text.find('\n');
       if (eol == std::string::npos)
         return {};
