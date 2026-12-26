@@ -1,21 +1,44 @@
 # Telnetica
 
-A cross-platform desktop MUD client for macOS, Windows and Linux, with native
-user interfaces and a small CPU and memory footprint.
+[![ci](https://github.com/maldorne/telnetica/actions/workflows/ci.yml/badge.svg)](https://github.com/maldorne/telnetica/actions/workflows/ci.yml)
 
-Status: early development. macOS (Apple Silicon, macOS 15 or later) only for
-now.
+A desktop client for MUDs, the text games played over telnet. It uses each
+platform's own interface toolkit, so windows, menus and controls behave like
+the rest of the system and work with the screen reader, and it aims to stay
+small in memory and quiet on the CPU.
+
+**Documentation: [maldorne.github.io/telnetica](https://maldorne.github.io/telnetica/)**
+
+![Telnetica showing the test MUD's colour scenario: a 256-colour grid, a truecolour gradient and the text attributes bold, dim, italic, underline, reverse and strike](https://maldorne.github.io/telnetica/static/screenshots/ansi.png)
+
+## Status
+
+Early development (Phase 1). macOS on Apple Silicon, macOS 15 or later, is
+the platform it is built for first. The automated builds also compile and
+test it on Windows (x64 and ARM64) and Linux (Ubuntu 24.04), but those
+versions are not ready for use yet. There are no packaged releases.
+
+Phase 1 covers plain telnet connections, ANSI colour, a choice of character
+encodings, saved MUDs, themes and settings. See the
+[user guide](https://maldorne.github.io/telnetica/guide/connecting.html) for
+what works today.
+
+Planned, not implemented yet:
+
+- TLS, WebSocket (wss) and SSH connections.
+- TinTin++-compatible scripting, with Lua for larger scripts.
+- The MUD protocols in common use (GMCP, MSDP, MCCP, MXP, MSSP, ...).
+- Importing settings, scripts and maps from other MUD clients.
+- Log export, including the colour format accepted by deathlogs.com.
+- An MCP server so AI agents can drive the client and the MUD it is
+  connected to.
 
 ## Build and run
 
 Requires [xmake](https://xmake.io) 3, the Xcode command line tools and GNU
-gettext (`brew install gettext`) for the interface translations. The build
-compiles `locale/*.po` into the app bundle with gettext's `msgfmt` and stops
-with an error if `msgfmt` is not found; compiled `.mo` files are not kept in
-the repository.
-
-After changing interface text, run `tools/update-translations.sh` and
-translate the new entries in `locale/es.po`.
+gettext (`brew install gettext`). The full list, and where Telnetica keeps
+its settings, is in
+[Getting started](https://maldorne.github.io/telnetica/getting-started.html).
 
     xmake                                   # first build fetches and builds wxWidgets and Boost
     open build/macosx/arm64/debug/Telnetica.app
@@ -26,19 +49,28 @@ The app lands in a folder named after the build mode: `debug` by default,
     xmake f -m releasedbg && xmake
     open build/macosx/arm64/releasedbg/Telnetica.app
 
-Tests and the local test MUD:
+Tests and the local [test MUD](https://maldorne.github.io/telnetica/reference/test-mud.html):
 
     xmake build telnetica-tests && xmake run telnetica-tests
     xmake run telnetica-testmud             # then connect to 127.0.0.1:4000
     xmake run telnetica-testmud 4111        # or pick another port if 4000 is taken
 
-Goals:
+## Working on the project
 
-- Connect over telnet (with TLS), WebSocket (wss) and SSH.
-- TinTin++-compatible scripting language, with Lua for larger scripts.
-- Support for the MUD protocols in common use (GMCP, MSDP, MCCP, MXP, MSSP, ...).
-- Import settings, scripts and maps from other MUD clients.
-- Log export, including the colour format accepted by deathlogs.com.
-- An MCP server so AI agents can drive the client and the MUD it is connected to.
+Translations: after changing interface text, run
+`tools/update-translations.sh` and translate the new entries in
+`locale/es.po`. The build compiles `locale/*.po` with gettext's `msgfmt` and
+stops with an error if `msgfmt` is not found; compiled `.mo` files are not
+kept in the repository.
 
-License: [MIT](license.md).
+Documentation: the pages are Markdown in `docs/content`, built into a static
+site by a small generator in `docs/tool`. CI publishes it to GitHub Pages on
+every push to `master`. To build it locally:
+
+    tools/build-docs.sh                     # writes docs/dist
+    tools/capture-screenshots.sh            # optional: refresh docs/static/screenshots (needs a releasedbg build)
+
+## License
+
+[MIT](license.md). Third-party components and their licences are listed in
+[third-party-notices.md](third-party-notices.md).
