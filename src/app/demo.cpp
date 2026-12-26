@@ -60,7 +60,9 @@ namespace telnetica::app {
       std::string id;
       if (const auto *mud = ctx_.muds.findByName("Test MUD"))
         id = mud->id;
-      else if (auto added = ctx_.muds.add({.name = "Test MUD", .host = "127.0.0.1", .port = port}))
+      // The test MUD's default port, whichever port it listens on now: the
+      // form is only shown, not used to connect.
+      else if (auto added = ctx_.muds.add({.name = "Test MUD", .host = "127.0.0.1", .port = 4000}))
         id = *added;
       form_->reload(id);
       rebuildConnectTo();
@@ -74,6 +76,10 @@ namespace telnetica::app {
       return;
     }
 
+    // A smaller window for the theme gallery, with a moment of play in it.
+    if (scene == "theme")
+      SetClientSize(wxSize(640, 360));
+
     ConnectRequest request;
     request.options.host = "127.0.0.1";
     request.options.port = port;
@@ -81,6 +87,7 @@ namespace telnetica::app {
     connect(request);
     const std::string command = scene == "password" ? "echo"
                                 : scene == "flood"  ? "flood 10000"
+                                : scene == "theme"  ? "room"
                                                     : "ansi";
     after(this, 800, [this, command] { submit(command); });
     if (scene == "flood")

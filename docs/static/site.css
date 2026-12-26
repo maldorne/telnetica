@@ -464,16 +464,64 @@ td code {
   white-space: nowrap;
 }
 
+/* Screenshots carry their own window frame, corners and shadow on a
+   transparent margin, so no border here. */
 img {
   display: block;
   max-width: 100%;
   height: auto;
   margin: 1.5rem 0;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
   color: var(--muted);
   font-size: 0.875rem;
   font-style: italic;
+}
+
+/* Theme gallery: a contact sheet, two windows a row, each named below. */
+.themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 1.5rem;
+  margin: 1.5rem 0 2.5rem;
+}
+
+.themes figure {
+  margin: 0;
+}
+
+.themes a {
+  display: block;
+  border-radius: 10px;
+}
+
+.themes img {
+  margin: 0;
+}
+
+/* The shadow's transparent margin sits under each window; the caption
+   moves up into it to stay with its picture. */
+.themes figcaption {
+  margin-top: -0.5rem;
+  padding-inline: 5.5%;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.themes figcaption strong {
+  display: block;
+  font-weight: 600;
+}
+
+.themes .bold-note {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (width <= 36rem) {
+  .themes {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 p > img:only-child {

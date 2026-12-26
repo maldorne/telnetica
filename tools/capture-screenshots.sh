@@ -15,13 +15,24 @@ cfg=$(mktemp -d)
 mud=$!
 trap 'kill $mud 2>/dev/null; wait $mud 2>/dev/null || true; rm -rf "$cfg"' EXIT
 sleep 1
-for scene in connect-form ansi palette settings password; do
+# capture <scene> <png name> [theme preset]
+capture() {
   rm -rf "$cfg" && mkdir -p "$cfg"
-  open -g -n -W "$bundle" --args --config-dir "$cfg" --demo-scene "$scene" \
-    --demo-port "$port" --screenshot "$out/$scene.png"
+  if [ -n "${3:-}" ]; then
+    printf '[appearance]\npreset = "%s"\n' "$3" >"$cfg/settings.toml"
+  fi
+  open -g -n -W "$bundle" --args --config-dir "$cfg" --demo-scene "$1" \
+    --demo-port "$port" --screenshot "$out/$2.png"
   if ! grep -q "demo: saved" "$cfg/telnetica.log"; then
-    echo "capture-screenshots: no screenshot for $scene" >&2
+    echo "capture-screenshots: no screenshot for $2" >&2
     cat "$cfg/telnetica.log" >&2
     exit 1
   fi
+}
+for scene in connect-form ansi palette settings password; do
+  capture "$scene" "$scene"
+done
+# One per built-in theme, for the gallery on the Themes page.
+for preset in night paper sepia newsprint classic-vga phosphor; do
+  capture theme "theme-$preset" "$preset"
 done

@@ -9,14 +9,16 @@ On the first launch, Telnetica picks Night if the system is in dark mode and Pap
 
 ## The six themes
 
-| Theme | Look | Bold text |
-| --- | --- | --- |
-| Night | Warm cream text on a dark brown background, with an amber accent. | Brighter colour and heavier weight |
-| Paper | Dark brown text on a warm off-white background. | Heavier weight |
-| Sepia | Brown text on a parchment background, a little darker than Paper. | Heavier weight |
-| Newsprint | Near-black text on a cool grey background, with a blue accent. | Heavier weight |
-| Classic VGA | Grey text on black, with the 16 colours of the PC text screen. | Brighter colour |
-| Phosphor | Green text on a black-green background, like a monochrome monitor. Every ANSI colour is a shade of green. | Brighter colour and heavier weight |
+The same moment of play in each theme. Select a picture to see it at full size.
+
+<div class="themes">
+<figure><a href="/static/screenshots/theme-night.png"><img src="/static/screenshots/theme-night.png" width="720" height="440" loading="lazy" alt="The Night theme: cream text on dark brown, amber title and status dot, showing a room, a tell, a guild channel, a fight and a prompt"></a><figcaption><strong>Night</strong> Warm cream text on a dark brown background, with an amber accent. <span class="bold-note">Bold text: brighter colour and heavier weight</span></figcaption></figure>
+<figure><a href="/static/screenshots/theme-paper.png"><img src="/static/screenshots/theme-paper.png" width="720" height="440" loading="lazy" alt="The Paper theme: dark brown text on warm off-white, showing a room, a tell, a guild channel, a fight and a prompt"></a><figcaption><strong>Paper</strong> Dark brown text on a warm off-white background. <span class="bold-note">Bold text: heavier weight</span></figcaption></figure>
+<figure><a href="/static/screenshots/theme-sepia.png"><img src="/static/screenshots/theme-sepia.png" width="720" height="440" loading="lazy" alt="The Sepia theme: brown text on parchment, showing a room, a tell, a guild channel, a fight and a prompt"></a><figcaption><strong>Sepia</strong> Brown text on a parchment background, a little darker than Paper. <span class="bold-note">Bold text: heavier weight</span></figcaption></figure>
+<figure><a href="/static/screenshots/theme-newsprint.png"><img src="/static/screenshots/theme-newsprint.png" width="720" height="440" loading="lazy" alt="The Newsprint theme: near-black text on cool grey, blue accent, showing a room, a tell, a guild channel, a fight and a prompt"></a><figcaption><strong>Newsprint</strong> Near-black text on a cool grey background, with a blue accent. <span class="bold-note">Bold text: heavier weight</span></figcaption></figure>
+<figure><a href="/static/screenshots/theme-classic-vga.png"><img src="/static/screenshots/theme-classic-vga.png" width="720" height="440" loading="lazy" alt="The Classic VGA theme: grey text on black in the PC text-screen colours, showing a room, a tell, a guild channel, a fight and a prompt"></a><figcaption><strong>Classic VGA</strong> Grey text on black, with the 16 colours of the PC text screen. <span class="bold-note">Bold text: brighter colour</span></figcaption></figure>
+<figure><a href="/static/screenshots/theme-phosphor.png"><img src="/static/screenshots/theme-phosphor.png" width="720" height="440" loading="lazy" alt="The Phosphor theme: shades of green on black-green, showing a room, a tell, a guild channel, a fight and a prompt"></a><figcaption><strong>Phosphor</strong> Green text on a black-green background, like a monochrome monitor. Every ANSI colour is a shade of green. <span class="bold-note">Bold text: brighter colour and heavier weight</span></figcaption></figure>
+</div>
 
 ## Bold text
 

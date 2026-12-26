@@ -1,5 +1,6 @@
 #include "app/platform.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <utility>
@@ -108,6 +109,104 @@ namespace telnetica::app {
     return wxFont([NSFont monospacedSystemFontOfSize:points weight:NSFontWeightRegular]);
   }
 
+  namespace {
+    // Window corner radius: larger since macOS 26.
+    CGFloat windowCornerRadius() {
+      if (@available(macOS 26.0, *))
+        return 16;
+      return 10;
+    }
+
+    // The capture as the window looks on screen when it is the active one:
+    // rounded corners, the system's drop shadow on a transparent margin, the
+    // hairline edge and the title bar buttons in colour (an inactive window,
+    // as a window opened in the background is, has them grey).
+    NSBitmapImageRep *framedLikeOnScreen(NSBitmapImageRep *rep, NSWindow *w, NSView *frame) {
+      const NSSize  size  = rep.size;
+      const CGFloat scale = rep.pixelsWide / size.width;
+      const CGFloat side = 40, top = 28, bottom = 56;
+      const NSSize  out   = NSMakeSize(size.width + 2 * side, size.height + top + bottom);
+      NSBitmapImageRep *canvas = [[NSBitmapImageRep alloc]
+          initWithBitmapDataPlanes:nullptr
+                        pixelsWide:static_cast<NSInteger>(std::lround(out.width * scale))
+                        pixelsHigh:static_cast<NSInteger>(std::lround(out.height * scale))
+                     bitsPerSample:8
+                   samplesPerPixel:4
+                          hasAlpha:YES
+                          isPlanar:NO
+                    colorSpaceName:NSCalibratedRGBColorSpace
+                       bytesPerRow:0
+                      bitsPerPixel:0];
+      if (!canvas)
+        return rep;
+      canvas.size = out;
+      const bool dark =
+          [[w.effectiveAppearance bestMatchFromAppearancesWithNames:@[
+            NSAppearanceNameAqua, NSAppearanceNameDarkAqua
+          ]] isEqualToString:NSAppearanceNameDarkAqua];
+      const NSRect  window = NSMakeRect(side, bottom, size.width, size.height);
+      const CGFloat radius = windowCornerRadius();
+      NSBezierPath *shape  = [NSBezierPath bezierPathWithRoundedRect:window
+                                                            xRadius:radius
+                                                            yRadius:radius];
+      [NSGraphicsContext saveGraphicsState];
+      NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:canvas];
+
+      NSShadow *shadow       = [[NSShadow alloc] init];
+      shadow.shadowBlurRadius = 30;
+      shadow.shadowOffset     = NSMakeSize(0, -14);
+      shadow.shadowColor      = [NSColor colorWithWhite:0 alpha:dark ? 0.55 : 0.30];
+      [NSGraphicsContext saveGraphicsState];
+      [shadow set];
+      [[NSColor blackColor] setFill];
+      [shape fill];
+      [NSGraphicsContext restoreGraphicsState];
+
+      [NSGraphicsContext saveGraphicsState];
+      [shape addClip];
+      [rep drawInRect:window];
+      // The title bar buttons, where the frame view has them.
+      const struct {
+        NSWindowButton kind;
+        CGFloat        fill[3], edge[3];
+      } buttons[] = {
+          {NSWindowCloseButton, {1.00, 0.373, 0.341}, {0.886, 0.275, 0.247}},
+          {NSWindowMiniaturizeButton, {0.996, 0.737, 0.180}, {0.882, 0.631, 0.086}},
+          {NSWindowZoomButton, {0.157, 0.784, 0.251}, {0.078, 0.682, 0.161}},
+      };
+      for (const auto &b : buttons) {
+        NSButton *button = [w standardWindowButton:b.kind];
+        if (!button || button.hidden)
+          continue;
+        NSRect r = [button convertRect:button.bounds toView:frame];
+        if (frame.isFlipped)
+          r.origin.y = frame.bounds.size.height - r.origin.y - r.size.height;
+        const CGFloat d = std::min(r.size.width, r.size.height) - 2;
+        const NSRect  circle =
+            NSMakeRect(window.origin.x + NSMidX(r) - d / 2, window.origin.y + NSMidY(r) - d / 2, d, d);
+        NSBezierPath *dot = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(circle, 0.25, 0.25)];
+        [[NSColor colorWithSRGBRed:b.fill[0] green:b.fill[1] blue:b.fill[2] alpha:1] setFill];
+        [dot fill];
+        dot.lineWidth = 0.5;
+        [[NSColor colorWithSRGBRed:b.edge[0] green:b.edge[1] blue:b.edge[2] alpha:1] setStroke];
+        [dot stroke];
+      }
+      [NSGraphicsContext restoreGraphicsState];
+
+      // The hairline edge: dark around light windows, light inside dark ones.
+      NSBezierPath *edge = [NSBezierPath
+          bezierPathWithRoundedRect:NSInsetRect(window, 0.25, 0.25)
+                            xRadius:radius - 0.25
+                            yRadius:radius - 0.25];
+      edge.lineWidth = 0.5;
+      [[NSColor colorWithWhite:dark ? 1 : 0 alpha:dark ? 0.22 : 0.18] setStroke];
+      [edge stroke];
+
+      [NSGraphicsContext restoreGraphicsState];
+      return canvas;
+    }
+  }  // namespace
+
   bool captureWindow(wxTopLevelWindow *window, const wxString &pngFile) {
     NSWindow *w = window->GetWXWindow();
     // The frame view draws the title bar as well as the content.
@@ -143,7 +242,8 @@ namespace telnetica::app {
       [childRep drawInRect:at];
       [NSGraphicsContext restoreGraphicsState];
     }
-    NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    NSBitmapImageRep *framed = framedLikeOnScreen(rep, w, frame);
+    NSData *png = [framed representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
     return png && [png writeToFile:ns(pngFile) atomically:YES];
   }
 
