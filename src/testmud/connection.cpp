@@ -35,8 +35,8 @@ namespace testmud {
 
     constexpr std::string_view menu =
         "Telnetica test MUD\n"
-        "Scenarios: ansi, echo, prompt, flood [lines], disconnect, telnet,\n"
-        "           encodings [id], help, quit\n";
+        "Scenarios: ansi, room, echo, prompt, flood [lines], disconnect,\n"
+        "           telnet, encodings [id], help, quit\n";
 
     // One line per script the single-byte encodings cover; each encoding
     // shows its own lines and '?' for the rest.
@@ -99,6 +99,7 @@ namespace testmud {
       asio::awaitable<void> drain();
 
       asio::awaitable<void> ansi();
+      asio::awaitable<void> room();
       asio::awaitable<void> echo();
       asio::awaitable<void> prompts();
       asio::awaitable<void> flood(std::size_t lines);
@@ -135,6 +136,8 @@ namespace testmud {
           co_await send(menu);
         } else if (command == "ansi") {
           co_await ansi();
+        } else if (command == "room") {
+          co_await room();
         } else if (command == "echo") {
           co_await echo();
         } else if (command == "prompt") {
@@ -218,6 +221,24 @@ namespace testmud {
           co_return;
         co_await absorb({buffer.data(), n});
       }
+    }
+
+    // A moment of play in the eight basic colours, bright and bold, as MUDs
+    // mostly colour their text: what a theme is judged by.
+    asio::awaitable<void> Connection::room() {
+      co_await send(
+          "\x1b[1;33mThe Lantern Room\x1b[0m\n"
+          "Brass lanterns hang from the beams of this low room, and the air smells\n"
+          "of lamp oil. A narrow stair climbs into the dark.\n"
+          "\x1b[32m[ Exits: north up ]\x1b[0m\n"
+          "\x1b[36mA tinker\x1b[0m sorts gears on a workbench.\n"
+          "\x1b[33mA dented lantern\x1b[0m lies here.\n"
+          "\n"
+          "\x1b[35mMira tells you, 'Meet me at the bridge.'\x1b[0m\n"
+          "\x1b[1;34m[Guild]\x1b[0;34m Oren: anyone selling rope?\x1b[0m\n"
+          "You hit the \x1b[1;31mcellar rat\x1b[0m. \x1b[31mThe cellar rat bites you.\x1b[0m\n"
+          "\x1b[1mThe cellar rat is dead!\x1b[0m\n"
+          "\x1b[32m<\x1b[1m42\x1b[0;32mhp \x1b[1m30\x1b[0;32mm \x1b[1m90\x1b[0;32mmv>\x1b[0m\n");
     }
 
     asio::awaitable<void> Connection::ansi() {

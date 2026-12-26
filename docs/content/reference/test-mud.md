@@ -23,6 +23,7 @@ After connecting you get the list of scenarios and a `> ` prompt. Type a scenari
 | Command | What the server sends |
 |---|---|
 | `ansi` | The 16 colours as text and background, a 256-colour grid, a truecolour gradient, a colour in the colon form (`38:2::r:g:b`), the attributes bold, dim, italic, underline, blink, reverse, conceal and strike, then sequences that should not show: clear screen, hide cursor and a window title. |
+| `room` | A short moment of play in the eight basic colours, bright and bold: a room with its exits, a tell, a guild channel, a fight and a prompt. The theme pictures in [Themes](/guide/themes.html) show it. |
 | `echo` | A `Password:` prompt with the server echo turned on, so typing is hidden. After you answer, echo goes off and the server says how many characters it got. |
 | `prompt` | Two prompts without a line break: `HP 100> ` ended by GA, then `Mana 50> ` ended by EOR. |
 | `flood [lines]` | Numbered lines with some colour, 20000 by default and at most 1000000. Useful for scrolling and scrollback limits. |
