@@ -33,11 +33,20 @@ Planned, not implemented yet:
 - An MCP server so AI agents can drive the client and the MUD it is
   connected to.
 
+## Install
+
+Releases are on the [releases page](https://github.com/maldorne/telnetica/releases),
+with a disk image for macOS and archives for Windows and Linux;
+[Getting started](https://maldorne.github.io/telnetica/getting-started.html)
+explains how to install each. The first release is not out yet: until then,
+build it from source.
+
 ## Build and run
 
 Requires [xmake](https://xmake.io) 3, the Xcode command line tools and GNU
-gettext (`brew install gettext`). The full list, and where Telnetica keeps
-its settings, is in
+gettext (`brew install gettext`). The full list is in
+[Building from source](https://maldorne.github.io/telnetica/project/building.html);
+to install a released version instead, see
 [Getting started](https://maldorne.github.io/telnetica/getting-started.html).
 
     xmake                                   # first build fetches and builds wxWidgets and Boost

@@ -1,7 +1,7 @@
 ---
 title: Performance
 section: Project
-nav_order: 1
+nav_order: 2
 ---
 Telnetica aims to start fast and to stay small and quiet while you play. These are the targets for Phase 1 and the latest measurement.
 

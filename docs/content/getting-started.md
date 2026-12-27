@@ -3,46 +3,42 @@ title: Getting started
 section: Start
 nav_order: 1
 ---
-There are no packaged releases yet. To try Telnetica, build it from source on a Mac.
+Telnetica is made first for macOS on Apple Silicon, macOS 15 or later. Versions for Windows and Linux are built too, but they are not ready for everyday play yet.
 
-## Requirements
+## Download
 
-- A Mac with Apple Silicon and macOS 15 or later.
-- The Xcode command line tools (`xcode-select --install`).
-- [xmake](https://xmake.io) 3. The automated builds use xmake 3.1.
-- GNU gettext, for the interface translations: `brew install gettext`. The build stops with an error if gettext's `msgfmt` is not found.
-- Git and a network connection. The first build downloads and compiles wxWidgets and Boost, which takes a while.
+Each release of Telnetica is on the [releases page](https://github.com/maldorne/telnetica/releases), with one file per system:
 
-## Build
+| System | File |
+|---|---|
+| macOS (Apple Silicon) | `telnetica-<version>-macos-arm64.dmg` |
+| Windows (x64) | `telnetica-<version>-windows-x64.zip` |
+| Windows (ARM) | `telnetica-<version>-windows-arm64.zip` |
+| Linux (x86-64) | `telnetica-<version>-linux-x86_64.tar.gz` |
 
-```
-git clone https://github.com/maldorne/telnetica.git
-cd telnetica
-xmake
-```
+The first release is not out yet. Until then, the only way to try Telnetica is to [build it from source](/project/building.html).
 
-`xmake` with no arguments builds a debug version of the app and the [test MUD](/reference/test-mud.html). The app ends up in a folder named after the build mode:
+## Install
 
-```
-open build/macosx/arm64/debug/Telnetica.app
-```
+### macOS
 
-For an optimised build that still has debug symbols:
+Open the `.dmg` file and drag Telnetica to the Applications folder.
 
-```
-xmake f -m releasedbg && xmake
-open build/macosx/arm64/releasedbg/Telnetica.app
-```
+Telnetica is not signed by Apple yet, so the first time you open it macOS says it cannot check the app. Close that message, open System Settings > Privacy & Security, and choose Open Anyway next to the line about Telnetica. macOS asks once more; after that, Telnetica opens like any other app.
 
-To run the tests:
+### Windows
 
-```
-xmake build telnetica-tests && xmake run telnetica-tests
-```
+Extract the `.zip` file to a folder of your choice and run `telnetica.exe` from it. If Windows reports a missing `VCRUNTIME140.dll` or `MSVCP140.dll`, install the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) and try again.
+
+### Linux
+
+Extract the `.tar.gz` file and run `telnetica` from the folder it creates. Telnetica needs GTK 3, which most desktop distributions already have.
 
 ## First launch
 
-On first launch Telnetica picks a light or dark theme to match the system appearance, and the window shows the connection form. See [Connecting](/guide/connecting.html) to open your first connection. If you have no MUD at hand, start the [test MUD](/reference/test-mud.html) and connect to `127.0.0.1` port `4000`.
+On first launch Telnetica picks a light or dark theme to match the system appearance, and the window shows the connection form. Type the address and port of your MUD, or pick one you saved before, and connect. [Connecting](/guide/connecting.html) explains the form, and [Playing](/guide/playing.html) what you can do once you are in.
+
+If you have no MUD at hand, the [test MUD](/reference/test-mud.html) that comes with the source code serves a few sample scenes on your own computer.
 
 ## Where settings live
 

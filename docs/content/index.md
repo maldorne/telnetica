@@ -15,9 +15,10 @@ Phase 1 covers plain telnet connections, ANSI colour, a choice of character enco
 
 ## Where to go next
 
-- [Getting started](/getting-started.html): build Telnetica from source and launch it.
+- [Getting started](/getting-started.html): download, install and open Telnetica.
 - [Connecting](/guide/connecting.html): open a connection and save a MUD.
 - [Playing](/guide/playing.html), [Themes](/guide/themes.html), [Keyboard](/guide/keyboard.html), [Settings](/guide/settings.html) and [Accessibility](/guide/accessibility.html).
 - Reference: [Encodings](/reference/encodings.html), [Telnet](/reference/telnet.html) and the [Test MUD](/reference/test-mud.html).
+- [Building from source](/project/building.html), to try unreleased versions or work on Telnetica.
 
 The source code is at [github.com/maldorne/telnetica](https://github.com/maldorne/telnetica), under the MIT license.
