@@ -221,21 +221,20 @@ body::before {
   background: var(--cursor);
 }
 
-/* The light/dark switch: one quiet button at the foot of the running
-   order, in the page links' column. It names the theme it switches to,
-   with its icon: Night and a moon on Paper, Paper and a sun on Night. */
+/* The light/dark switch: one icon button at the foot of the running
+   order, as on most sites: a moon in light mode, a sun in dark mode, the
+   mode it switches to. Its name and tooltip say so. */
 .mode {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  /* The icon lines up with the page links; the padding is for the hover. */
-  margin: 2rem 0 0 calc(1.75rem - 0.375rem);
-  padding: 0.25rem 0.5rem 0.25rem 0.375rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  /* The icon lines up with the page links. */
+  margin: 2rem 0 0 calc(1.75rem - 0.5rem);
+  padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   background: none;
-  font: inherit;
-  font-size: 0.875rem;
   color: var(--muted);
   cursor: pointer;
 }
