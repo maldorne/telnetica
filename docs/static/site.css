@@ -1,7 +1,8 @@
 /* Telnetica documentation. The palette is the app's own Paper (light) and
    Night (dark) themes; system fonts only. Each colour is a light-dark()
-   pair: the system's appearance picks one, unless the reader chose Paper
-   or Night under Appearance. The only script remembers that choice. */
+   pair: the system's appearance picks one, unless the reader switched
+   with the button under the running order. The only script is that
+   button's; without it the site follows the system. */
 
 :root {
   --ground: light-dark(#FAF5EC, #1E1813);
@@ -25,20 +26,14 @@
   color-scheme: light dark;
 }
 
-/* The reader's choice: the radio while on the page, the attribute the
-   script sets from the last choice before the page paints. */
-:root[data-theme="paper"],
-:root:has(#theme-paper:checked) {
+/* The reader's choice, set by the button at the foot of the running order
+   and restored before the page paints. */
+:root[data-theme="paper"] {
   color-scheme: light;
 }
 
-:root[data-theme="night"],
-:root:has(#theme-night:checked) {
+:root[data-theme="night"] {
   color-scheme: dark;
-}
-
-:root:has(#theme-system:checked):not([data-theme]) {
-  color-scheme: light dark;
 }
 
 /* The mark's body is the Night ground itself: outline it there. */
@@ -226,56 +221,56 @@ body::before {
   background: var(--cursor);
 }
 
-/* Appearance: System, Paper or Night, under the running order. Native
-   radios, hidden but focusable; the chosen word reads like the current
-   page, in the ink colour and semibold, without the cursor. */
-.appearance {
-  margin: 2rem 0 0;
-  padding: 0;
+/* The light/dark switch: one quiet button at the foot of the running
+   order, in the page links' column. It names the theme it switches to,
+   with its icon: Night and a moon on Paper, Paper and a sun on Night. */
+.mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* The icon lines up with the page links; the padding is for the hover. */
+  margin: 2rem 0 0 calc(1.75rem - 0.375rem);
+  padding: 0.25rem 0.5rem 0.25rem 0.375rem;
   border: 0;
-  min-inline-size: 0;
-}
-
-.appearance legend {
-  padding: 0;
-  margin-bottom: 0.375rem;
-}
-
-.appearance .choices {
-  display: flex;
-  gap: 1rem;
-  padding-left: 1.75rem;  /* the page links' column, past the numbers */
-}
-
-.appearance label {
-  position: relative;
-  padding: 0.1875rem 0;
-  font-size: 0.9375rem;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
   color: var(--muted);
   cursor: pointer;
 }
 
-.appearance label:hover {
+.mode[hidden] {
+  display: none;
+}
+
+.mode:hover {
+  background: var(--tint);
   color: var(--ink);
 }
 
-.appearance input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.appearance label:has(:checked) {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.appearance label:has(:focus-visible) {
+.mode:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 2px;
+}
+
+.mode .sun,
+:root[data-theme="night"] .mode .moon {
+  display: none;
+}
+
+:root[data-theme="night"] .mode .sun {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="paper"]) .mode .moon {
+    display: none;
+  }
+
+  :root:not([data-theme="paper"]) .mode .sun {
+    display: block;
+  }
 }
 
 /* The scene: title, text column with a hanging margin, optional rail. */
@@ -812,10 +807,6 @@ blockquote {
   }
 
   .running-order a {
-    padding: 0.4375rem 0;
-  }
-
-  .appearance label {
     padding: 0.4375rem 0;
   }
 

@@ -22,15 +22,8 @@
 <nav aria-label="Documentation">
 {{nav}}
 </nav>
-<fieldset class="appearance">
-<legend class="nav-section">Appearance</legend>
-<div class="choices">
-<label><input type="radio" name="theme" value="system" id="theme-system" checked>System</label>
-<label><input type="radio" name="theme" value="paper" id="theme-paper">Paper</label>
-<label><input type="radio" name="theme" value="night" id="theme-night">Night</label>
-</div>
-</fieldset>
-<script>(function(){var r=document.documentElement,f=document.querySelector(".appearance"),c=f.querySelector('[value="'+(r.dataset.theme||"system")+'"]');if(c)c.checked=true;f.addEventListener("change",function(e){var v=e.target.value;try{if(v==="system"){delete r.dataset.theme;localStorage.removeItem("theme")}else{r.dataset.theme=v;localStorage.setItem("theme",v)}}catch(x){}})})()</script>
+<button type="button" class="mode" hidden><svg class="moon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.25 9.6A5.5 5.5 0 1 1 6.4 2.75a4.5 4.5 0 0 0 6.85 6.85z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><svg class="sun" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="mode-label"></span></button>
+<script>(function(){var r=document.documentElement,b=document.querySelector(".mode"),l=b.querySelector(".mode-label"),m=matchMedia("(prefers-color-scheme: dark)");function dark(){return r.dataset.theme?r.dataset.theme==="night":m.matches}function show(){var n=dark()?"Paper":"Night";l.textContent=n;b.title=dark()?"Switch to the light Paper theme":"Switch to the dark Night theme";b.setAttribute("aria-label",b.title)}b.hidden=false;show();m.addEventListener("change",show);b.addEventListener("click",function(){var t=dark()?"paper":"night";r.dataset.theme=t;try{localStorage.setItem("theme",t)}catch(e){}show()})})()</script>
 </div>
 <footer class="foot">
 <p>Telnetica is free software under the MIT license. <a href="https://github.com/maldorne/telnetica">Source code on GitHub</a>.</p>
