@@ -15,8 +15,30 @@ env:
   XMAKE_VERSION: "3.1.2"
 
 jobs:
+  # The translations, compiled once on Linux: the Windows runners have no
+  # GNU gettext, and without msgfmt the build leaves them out.
+  catalogs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gettext
+      - run: |
+          for po in locale/*.po; do
+            dir="catalogs/locale/$(basename "$po" .po)/LC_MESSAGES"
+            mkdir -p "$dir"
+            msgfmt --check -o "$dir/telnetica.mo" "$po"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: catalogs
+          path: catalogs
+          retention-days: 7
+
   package:
     name: package (${{ matrix.name }})
+    needs: catalogs
     strategy:
       fail-fast: false
       matrix:
@@ -57,6 +79,10 @@ jobs:
       - run: xmake f -m release -y
       - run: xmake build -y telnetica telnetica-tests
       - run: xmake run telnetica-tests
+      - uses: actions/download-artifact@v7
+        with:
+          name: catalogs
+          path: catalogs
       # The executable, its translations, the licence and the third-party
       # notices, in a folder named after the package.
       - name: package
@@ -67,7 +93,7 @@ jobs:
           exe=$(find build -path '*/release/telnetica' -o -path '*/release/telnetica.exe' | head -1)
           bin=$(dirname "$exe")
           mkdir -p "dist/$NAME"
-          cp -R "$exe" "$bin/locale" "$bin/third-party-notices.md" license.md "dist/$NAME/"
+          cp -R "$exe" catalogs/locale "$bin/third-party-notices.md" license.md "dist/$NAME/"
           cd dist
           if [ "${{ matrix.archive }}" = zip ]; then
             7z a "$NAME.zip" "$NAME" >/dev/null
@@ -76,7 +102,7 @@ jobs:
           fi
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.suffix }}
+          name: package-${{ matrix.suffix }}
           path: dist/*.${{ matrix.archive }}
           retention-days: 7
 
@@ -89,6 +115,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
+          pattern: package-*
           path: dist
           merge-multiple: true
       # Created as a draft, or added to the draft tools/release-macos.sh may
