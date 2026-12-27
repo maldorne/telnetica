@@ -27,9 +27,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       XMAKE_PKG_INSTALLDIR: ${{ github.workspace }}/.ci-packages
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v7
       - name: Linux packages
@@ -48,12 +45,15 @@ jobs:
           key: packages-build-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
           restore-keys: packages-build-${{ matrix.os }}-${{ hashFiles('xmake/*.lua') }}-
       - name: the tag matches the version
+        shell: bash
         run: |
           version=$(sed -n 's/^set_version("\(.*\)")$/\1/p' xmake.lua)
           test "v$version" = "$GITHUB_REF_NAME" || {
             echo "tag $GITHUB_REF_NAME does not match version $version in xmake.lua" >&2
             exit 1
           }
+      # From the default shell, as in the ci workflow: under bash on Windows
+      # xmake takes the platform for msys.
       - run: xmake f -m release -y
       - run: xmake build -y telnetica telnetica-tests
       - run: xmake run telnetica-tests
@@ -62,6 +62,7 @@ jobs:
       - name: package
         env:
           NAME: telnetica-${{ github.ref_name }}-${{ matrix.suffix }}
+        shell: bash
         run: |
           exe=$(find build -path '*/release/telnetica' -o -path '*/release/telnetica.exe' | head -1)
           bin=$(dirname "$exe")
