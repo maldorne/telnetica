@@ -87,8 +87,7 @@ for that commit. The release workflow builds and tests the Linux and
 Windows packages and puts them in a draft release. Then, on a Mac with a
 checkout of the tag, `tools/release-macos.sh vX.Y.Z` builds the disk image
 and adds it to the same release. Publish the draft on GitHub once all
-three platforms are in it. The Windows packages need the Microsoft Visual
-C++ Redistributable, which most systems already have.
+three platforms are in it.
 
 ## License
 

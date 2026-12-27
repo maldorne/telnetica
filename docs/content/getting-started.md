@@ -28,7 +28,7 @@ Telnetica is not signed by Apple yet, so the first time you open it macOS says i
 
 ### Windows
 
-Extract the `.zip` file to a folder of your choice and run `telnetica.exe` from it. If Windows reports a missing `VCRUNTIME140.dll` or `MSVCP140.dll`, install the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) and try again.
+Extract the `.zip` file to a folder of your choice and run `telnetica.exe` from it.
 
 ### Linux
 

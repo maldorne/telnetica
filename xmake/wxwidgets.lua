@@ -72,7 +72,8 @@ package("telnetica-wxwidgets")
             table.insert(configs, "-DCMAKE_POSITION_INDEPENDENT_CODE=ON")
         end
         if package:is_plat("windows") then
-            table.insert(configs, "-DwxBUILD_USE_STATIC_RUNTIME=OFF")
+            -- The static C runtime, as the app (see xmake.lua).
+            table.insert(configs, "-DwxBUILD_USE_STATIC_RUNTIME=ON")
         end
         table.insert(configs, "-DCMAKE_BUILD_TYPE=Release")
         import("package.tools.cmake").install(package, configs)
