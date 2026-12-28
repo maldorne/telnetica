@@ -16,7 +16,7 @@ Each release of Telnetica is on the [releases page](https://github.com/maldorne/
 | Windows (ARM) | `telnetica-<version>-windows-arm64.zip` |
 | Linux (x86-64) | `telnetica-<version>-linux-x86_64.tar.gz` |
 
-The first release is not out yet. Until then, the only way to try Telnetica is to [build it from source](/project/building.html).
+Telnetica is in early development, so the releases are marked as pre-releases: expect missing features and rough edges. You can also [build it from source](/project/building.html).
 
 ## Install
 

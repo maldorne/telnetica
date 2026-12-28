@@ -38,8 +38,8 @@ Planned, not implemented yet:
 Releases are on the [releases page](https://github.com/maldorne/telnetica/releases),
 with a disk image for macOS and archives for Windows and Linux;
 [Getting started](https://maldorne.github.io/telnetica/getting-started.html)
-explains how to install each. The first release is not out yet: until then,
-build it from source.
+explains how to install each. They are pre-releases while Telnetica is in
+early development.
 
 ## Build and run
 
