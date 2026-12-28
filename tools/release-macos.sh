@@ -30,8 +30,12 @@ mkdir -p "$stage"
 cp -R "$bin/Telnetica.app" "$stage/"
 ln -s /Applications "$stage/Applications"
 cp license.md third-party-notices.md "$stage/"
-# diskutil image (macOS 26 and later) replaces hdiutil create.
-diskutil image create from --format UDZO --volumeName "Telnetica $tag" "$stage" "$dmg" >/dev/null
+# diskutil image (macOS 26 and later) replaces hdiutil create. Its progress
+# is noise: its output is shown only when it fails.
+if ! out=$(diskutil image create from --format UDZO --volumeName "Telnetica $tag" "$stage" "$dmg" 2>&1); then
+  echo "$out" >&2
+  exit 1
+fi
 rm -rf "$stage"
 
 if gh release view "$tag" >/dev/null 2>&1; then
