@@ -8,7 +8,7 @@
 -- lives in xmake/wxwidgets.lua (it says why there).
 
 set_project("telnetica")
-set_version("0.1.0")
+set_version("0.1.1")
 set_xmakever("3.0.0")
 
 set_languages("cxx23")
