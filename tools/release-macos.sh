@@ -30,7 +30,8 @@ mkdir -p "$stage"
 cp -R "$bin/Telnetica.app" "$stage/"
 ln -s /Applications "$stage/Applications"
 cp license.md third-party-notices.md "$stage/"
-hdiutil create -volname "Telnetica $tag" -srcfolder "$stage" -format UDZO -fs APFS "$dmg" >/dev/null
+# diskutil image (macOS 26 and later) replaces hdiutil create.
+diskutil image create from --format UDZO --volumeName "Telnetica $tag" "$stage" "$dmg" >/dev/null
 rm -rf "$stage"
 
 if gh release view "$tag" >/dev/null 2>&1; then
