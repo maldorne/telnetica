@@ -1,7 +1,7 @@
-# Every check, on one machine per platform. The Linux build also builds the
-# documentation site; deploy needs the Linux and Windows checks, so nothing
-# is published from a broken commit. macOS runners are often unavailable on
-# GitHub, so the macOS build runs on its own and blocks nothing.
+# Every check, on Linux and Windows. The Linux build also builds the
+# documentation site; deploy needs every check, so nothing is published from
+# a broken commit. macOS is built and tested on the maintainer's Mac (GitHub's
+# macOS runners are often unavailable): see tools/release-macos.sh.
 name: ci
 
 on:
@@ -89,35 +89,6 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: docs/dist
-
-  # Same as build, on its own so that a macOS runner that never comes does
-  # not hold back the site or a release.
-  macos:
-    name: build and test (macOS 15)
-    runs-on: macos-15
-    env:
-      XMAKE_PKG_INSTALLDIR: ${{ github.workspace }}/.ci-packages
-    steps:
-      - uses: actions/checkout@v7
-      - run: brew install gettext
-      - uses: xmake-io/github-action-setup-xmake@v1
-        with:
-          xmake-version: ${{ env.XMAKE_VERSION }}
-      - uses: actions/cache/restore@v6
-        id: packages
-        with:
-          path: .ci-packages
-          key: packages-build-macos-15-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
-          restore-keys: packages-build-macos-15-${{ hashFiles('xmake/*.lua') }}-
-      - run: xmake f -m releasedbg -y
-      - if: always() && steps.packages.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: .ci-packages
-          key: packages-build-macos-15-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
-      - run: xmake build -y
-      - run: xmake build -y telnetica-tests
-      - run: xmake run telnetica-tests
 
   # The tests exercise the platform-independent core, so one platform is
   # enough; Linux also has LeakSanitizer.
