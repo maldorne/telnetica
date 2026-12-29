@@ -73,7 +73,7 @@ The output shows the state of the connection as it changes:
 - "Connected."
 - "Disconnected. Press ⌘R to reconnect."
 
-Connecting somewhere else while connected closes the current connection first, so "Disconnected." comes before the new "Connecting to…".
+Connecting somewhere else while connected closes the current connection first: "Disconnected from *host*:*port*." comes before the new "Connecting to…".
 
 When a connection fails or ends, one of these messages appears, followed by "Press ⌘R to reconnect.":
 

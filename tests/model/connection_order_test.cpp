@@ -27,6 +27,18 @@ TEST_CASE(
   CHECK(*order.current() == "b");
 }
 
+TEST_CASE("the current connection is replaced while another waits to start") {
+  Order order;
+  CHECK_FALSE(order.replaced());
+  order.requested("a");
+  order.started();
+  CHECK_FALSE(order.replaced());
+  order.requested("b");
+  CHECK(order.replaced());
+  order.started();
+  CHECK_FALSE(order.replaced());
+}
+
 TEST_CASE("requests made in a row start in order") {
   Order order;
   order.requested("a");

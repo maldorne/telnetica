@@ -660,10 +660,18 @@ namespace telnetica::app {
       break;
     case SessionState::Disconnected:
       storeHistory();
-      // Also when a new connection replaces it: the player reads that the
-      // old one is closed, before the new one starts.
-      output_->appendSystem(failureText(failure, error, wasConnected) + " " +
-                            reconnectHint());
+      // Also when a new connection replaces it: the player reads which one
+      // closed, before the new one starts. No reconnect hint then: Cmd+R
+      // would go to the new one.
+      if (failure == Failure::None && running_.replaced()) {
+        if (const auto *r = running_.current())
+          output_->appendSystem(wxString::Format(
+              tr("Disconnected from %s:%u."), fromUtf8(r->options.host),
+              static_cast<unsigned>(r->options.port)));
+      } else {
+        output_->appendSystem(failureText(failure, error, wasConnected) + " " +
+                              reconnectHint());
+      }
       input_->setPasswordMode(false);
       break;
     }

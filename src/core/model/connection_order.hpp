@@ -25,6 +25,10 @@ namespace telnetica {
       pending_.pop_front();
     }
 
+    // Whether another connection was asked for after the current one: its
+    // end then comes from being replaced.
+    bool replaced() const { return !pending_.empty(); }
+
     // The connection the latest events are about; none before the first.
     const Request *current() const {
       return current_ ? &*current_ : nullptr;
