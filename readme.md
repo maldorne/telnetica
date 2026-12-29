@@ -1,3 +1,5 @@
+<img src="docs/static/favicon.svg" width="96" height="96" alt="Telnetica icon: a prompt chevron and an amber block cursor">
+
 # Telnetica
 
 [![ci](https://github.com/maldorne/telnetica/actions/workflows/ci.yml/badge.svg)](https://github.com/maldorne/telnetica/actions/workflows/ci.yml)
@@ -14,9 +16,9 @@ small in memory and quiet on the CPU.
 ## Status
 
 Early development (Phase 1). macOS on Apple Silicon, macOS 15 or later, is
-the platform it is built for first. The automated builds also compile and
-test it on Windows (x64 and ARM64) and Linux (Ubuntu 24.04), but those
-versions are not ready for use yet. There are no packaged releases.
+the platform it is built for first. Windows (x64 and ARM64) and Linux
+(x86-64) versions are built, tested and released too, but they are not
+ready for everyday play yet.
 
 Phase 1 covers plain telnet connections, ANSI colour, a choice of character
 encodings, saved MUDs, themes and settings. See the
@@ -36,7 +38,8 @@ Planned, not implemented yet:
 ## Install
 
 Releases are on the [releases page](https://github.com/maldorne/telnetica/releases),
-with a disk image for macOS and archives for Windows and Linux;
+with a disk image for macOS, zip archives for Windows (x64 and ARM64) and
+a tar.gz archive for Linux (x86-64);
 [Getting started](https://maldorne.github.io/telnetica/getting-started.html)
 explains how to install each. They are pre-releases while Telnetica is in
 early development.
@@ -79,15 +82,17 @@ taken on a Mac and kept in the repository; take them again after a change
 to the interface. To build the site locally:
 
     tools/build-docs.sh                     # writes docs/dist
-    xmake f -m releasedbg && xmake          # then, to refresh the screenshots:
-    tools/capture-screenshots.sh            # TELNETICA_DEMO_PORT=4111 if port 4000 is taken
+    xmake f -m releasedbg && xmake build telnetica telnetica-testmud
+    tools/capture-screenshots.sh            # refreshes the screenshots; TELNETICA_DEMO_PORT=4111 if port 4000 is taken
 
 Releases: set the version in `xmake.lua`, commit, and push a tag `vX.Y.Z`
 for that commit. The release workflow builds and tests the Linux and
-Windows packages and puts them in a draft release. Then, on a Mac with a
-checkout of the tag, `tools/release-macos.sh vX.Y.Z` builds the disk image
-and adds it to the same release. Publish the draft on GitHub once all
-three platforms are in it.
+Windows packages and puts them in a draft release; it fails if the tag
+does not match the version in `xmake.lua`. Then, on a Mac with macOS 26 or
+later and a checkout of the tag, `tools/release-macos.sh vX.Y.Z` builds
+and tests the disk image and adds it to the same release. Once the draft
+holds all four packages, publish it as a pre-release:
+`gh release edit vX.Y.Z --prerelease --draft=false`.
 
 ## License
 
