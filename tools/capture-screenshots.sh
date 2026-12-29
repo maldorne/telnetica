@@ -15,11 +15,14 @@ cfg=$(mktemp -d)
 mud=$!
 trap 'kill $mud 2>/dev/null; wait $mud 2>/dev/null || true; rm -rf "$cfg"' EXIT
 sleep 1
-# capture <scene> <png name> [theme preset]
+# capture <scene> <png name> [theme preset] [contrast: on, off or system]
 capture() {
   rm -rf "$cfg" && mkdir -p "$cfg"
   if [ -n "${3:-}" ]; then
     printf '[appearance]\npreset = "%s"\n' "$3" >"$cfg/settings.toml"
+  fi
+  if [ -n "${4:-}" ]; then
+    printf '[accessibility]\ncontrast = "%s"\n' "$4" >>"$cfg/settings.toml"
   fi
   open -g -n -W "$bundle" --args --config-dir "$cfg" --demo-scene "$1" \
     --demo-port "$port" --screenshot "$out/$2.png"
@@ -32,6 +35,8 @@ capture() {
 for scene in connect-form ansi palette settings password; do
   capture "$scene" "$scene"
 done
+# The readme's picture: the colour scene in Classic VGA with increased contrast.
+capture ansi readme-ansi-classic-vga classic-vga on
 # One per built-in theme, for the gallery on the Themes page.
 for preset in night paper sepia newsprint classic-vga phosphor; do
   capture theme "theme-$preset" "$preset"

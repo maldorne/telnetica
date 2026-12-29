@@ -1,26 +1,40 @@
-<img src="docs/static/favicon.svg" width="96" height="96" alt="Telnetica icon: a prompt chevron and an amber block cursor">
+<p align="center">
+  <img src="docs/static/favicon.svg" width="112" height="112" alt="Telnetica icon: a prompt chevron and an amber block cursor">
+</p>
 
-# Telnetica
+<h1 align="center">Telnetica</h1>
 
-[![ci](https://github.com/maldorne/telnetica/actions/workflows/ci.yml/badge.svg)](https://github.com/maldorne/telnetica/actions/workflows/ci.yml)
+<p align="center">A desktop client for MUDs, the text games played over telnet.</p>
 
-A desktop client for MUDs, the text games played over telnet. It uses each
-platform's own interface toolkit, so windows, menus and controls behave like
-the rest of the system and work with the screen reader, and it aims to stay
-small in memory and quiet on the CPU.
+<p align="center">
+  <a href="https://maldorne.github.io/telnetica/">Documentation</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/maldorne/telnetica/releases">Download</a>
+  &nbsp;·&nbsp;
+  <a href="https://maldorne.github.io/telnetica/project/building.html">Build from source</a>
+</p>
 
-**Documentation: [maldorne.github.io/telnetica](https://maldorne.github.io/telnetica/)**
+<p align="center">
+  <a href="https://github.com/maldorne/telnetica/actions/workflows/ci.yml"><img src="https://github.com/maldorne/telnetica/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
+</p>
 
-![Telnetica showing the test MUD's colour scenario: a 256-colour grid, a truecolour gradient and the text attributes bold, dim, italic, underline, reverse and strike](docs/static/screenshots/ansi.png)
+<p align="center">
+  <img src="docs/static/screenshots/readme-ansi-classic-vga.png" width="820" alt="Telnetica in the Classic VGA theme with increased contrast, showing the test MUD's colour scene: a 256-colour grid, a truecolour gradient and the text attributes bold, dim, italic, underline, blink, reverse and strike">
+</p>
+
+Telnetica uses each platform's own interface toolkit, so windows, menus and
+controls behave like the rest of the system and work with the screen reader.
+It aims to stay small in memory and quiet on the CPU.
 
 ## Status
 
-Early development (Phase 1). macOS on Apple Silicon, macOS 15 or later, is
+Early development: Phase 1 is complete, and Phase 2 (secure connections
+and the full telnet protocol) is next. macOS on Apple Silicon, macOS 15 or later, is
 the platform it is built for first. Windows (x64 and ARM64) and Linux
 (x86-64) versions are built, tested and released too, but they are not
 ready for everyday play yet.
 
-Phase 1 covers plain telnet connections, ANSI colour, a choice of character
+Phase 1 brought plain telnet connections, ANSI colour, a choice of character
 encodings, saved MUDs, themes and settings. See the
 [user guide](https://maldorne.github.io/telnetica/guide/connecting.html) for
 what works today.
