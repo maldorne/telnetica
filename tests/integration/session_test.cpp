@@ -155,6 +155,25 @@ TEST_CASE("the session connects and shows the menu and prompt") {
   CHECK((seen.partial.flags & StyledLine::Prompt) != 0);
 }
 
+// Connecting over a live session reports the old one's end before the new
+// one starts, so the player reads them in that order.
+TEST_CASE("connecting again ends the live connection before the new one starts") {
+  Fixture f;
+  telnetica::ConnectOptions o;
+  o.host = "127.0.0.1";
+  o.port = f.mud.port();
+  f.session->connect(o);
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return s.states.size() >= 5; }));
+  const auto states = f.recorder->snapshot().states;
+  using enum SessionState;
+  CHECK(states[0].first == Connecting);
+  CHECK(states[1].first == Connected);
+  CHECK(states[2] == std::pair{Disconnected, Failure::None});
+  CHECK(states[3].first == Connecting);
+  CHECK(states[4].first == Connected);
+}
+
 TEST_CASE("sent commands are echoed after the prompt") {
   Fixture f;
   f.session->sendInput("help");

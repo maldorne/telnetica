@@ -281,9 +281,8 @@ namespace telnetica::app {
 
     form_->onConnect = [this](const ConnectRequest &r) {
       // Connecting from the form over a live session is deliberate: no
-      // confirmation, and the old session's end is not news.
+      // confirmation.
       reconnectAsked_.reset();
-      reconnecting_ = state_ != SessionState::Disconnected;
       connect(r);
     };
     // Back to the session the form was opened over, live or ended.
@@ -546,8 +545,6 @@ namespace telnetica::app {
     }
     if (!confirmDroppingLive())
       return;
-    // Connecting over a live session ends it first; that is not news.
-    reconnecting_ = state_ != SessionState::Disconnected;
     connect(*last_);
   }
 
@@ -652,7 +649,6 @@ namespace telnetica::app {
     state_ = state;
     switch (state) {
     case SessionState::Connecting:
-      reconnecting_ = false;
       running_.started();
       if (const auto *r = running_.current())
         output_->appendSystem(wxString::Format(
@@ -664,8 +660,8 @@ namespace telnetica::app {
       break;
     case SessionState::Disconnected:
       storeHistory();
-      if (reconnecting_ && failure == Failure::None)
-        break;
+      // Also when a new connection replaces it: the player reads that the
+      // old one is closed, before the new one starts.
       output_->appendSystem(failureText(failure, error, wasConnected) + " " +
                             reconnectHint());
       input_->setPasswordMode(false);
@@ -783,8 +779,6 @@ namespace telnetica::app {
       // with no shortcut: no confirmation.
       reconnectAsked_.reset();
     }
-    // The old session's end is not news.
-    reconnecting_ = live;
     connect(request);
   }
 

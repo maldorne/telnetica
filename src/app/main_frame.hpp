@@ -96,7 +96,6 @@ namespace telnetica::app {
     ConnectionOrder<ConnectRequest>            running_;  // the one events are about
     std::filesystem::path                      historyFile_;  // relative to historyDir()
     SessionState   state_     = SessionState::Disconnected;
-    bool           reconnecting_ = false;
     std::optional<std::chrono::steady_clock::time_point> reconnectAsked_;
     TitleBand     *band_      = nullptr;
     wxMenu        *connectTo_ = nullptr;
