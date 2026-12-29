@@ -73,7 +73,7 @@ When the MUD asks for a password, it tells the client to stop showing what you t
 In password mode:
 
 - The word "Password" appears before the input, and what you type is shown as dots.
-- Anything already in the input line is cleared when the mode starts.
+- Anything already in the input line is put aside, not sent, and comes back when the mode ends.
 - The line is sent whole, so a `;` in a password is sent as it is.
 - Nothing is stored in the history, and nothing is shown in the output.
 - The field cannot be copied or cut.

@@ -96,10 +96,10 @@ namespace telnetica::app {
       return;
     password_ = on;
     secret_->Clear();
-    if (on) {
-      text_->Clear();
+    // What was typed before the MUD asked for a password stays in the
+    // hidden normal field and comes back when the prompt is over.
+    if (on)
       history_.add("");  // empty entry only rewinds the cursor
-    }
     text_->Show(!on);
     secret_->Show(on);
     lock_->Show(on);
