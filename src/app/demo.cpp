@@ -89,7 +89,7 @@ namespace telnetica::app {
                                 : scene == "flood"  ? "flood 10000"
                                 : scene == "theme"  ? "room"
                                                     : "ansi";
-    after(this, 800, [this, command] { submit(command); });
+    after(this, 800, [this, command] { submit(command, false); });
     if (scene == "flood")
       return;  // stays open, idle, for measuring; quit by signal
     if (scene == "palette")

@@ -167,11 +167,27 @@ TEST_CASE("password mode hides input, sends it whole, then ends") {
   f.session->sendInput("echo");
   REQUIRE(f.recorder->waitFor(
       [](const auto &s) { return !s.echoes.empty() && s.echoes.back(); }));
-  f.session->sendInput("secret;x");
+  f.session->sendInput("secret;x", telnetica::InputKind::Password);
   CHECK(f.recorder->waitFor(has("Password accepted (8 characters).")));
   CHECK(f.recorder->waitFor(
       [](const auto &s) { return s.echoes.size() == 2 && !s.echoes.back(); }));
   CHECK_FALSE(contains(f.recorder->snapshot().text, "secret"));
+}
+
+// The input line follows the server's echo mode a moment late; the kind it
+// gives is what decides, so a line is sent the way it was kept.
+TEST_CASE("a line is sent as the input line typed it, whatever the echo mode") {
+  Fixture f;
+  f.session->sendInput("help", telnetica::InputKind::Password);
+  CHECK(f.recorder->waitFor(has("Scenarios:")));
+  CHECK_FALSE(contains(f.recorder->snapshot().text, "> help"));
+
+  f.session->sendInput("echo");
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return !s.echoes.empty() && s.echoes.back(); }));
+  // Typed before the input line hid itself: a command, split and echoed.
+  f.session->sendInput("ab;cd");
+  CHECK(f.recorder->waitFor(has("Password: ab\ncd\n")));
 }
 
 TEST_CASE("GA and EOR end prompts") {
@@ -282,7 +298,7 @@ TEST_CASE("the debug log records the connection but never what is typed") {
     f.session->sendInput("echo");
     REQUIRE(f.recorder->waitFor(
         [](const auto &s) { return !s.echoes.empty() && s.echoes.back(); }));
-    f.session->sendInput("secret;x");
+    f.session->sendInput("secret;x", telnetica::InputKind::Password);
     REQUIRE(f.recorder->waitFor(has("Password accepted (8 characters).")));
   }
   telnetica::log::setSink(nullptr);

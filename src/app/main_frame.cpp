@@ -303,7 +303,9 @@ namespace telnetica::app {
       }
       form_->showNotice(text);
     }
-    input_->onSubmit = [this](const std::string &line) { submit(line); };
+    input_->onSubmit = [this](const std::string &line, bool password) {
+      submit(line, password);
+    };
     input_->onPage   = [this](int pages) { output_->scrollByPages(pages); };
     input_->onFocusChanged = [this](bool focused) {
       inputFocused_ = focused;
@@ -574,9 +576,9 @@ namespace telnetica::app {
       session_->disconnect();
   }
 
-  void MainFrame::submit(const std::string &line) {
+  void MainFrame::submit(const std::string &line, bool password) {
     if (session_ && state_ == SessionState::Connected)
-      session_->sendInput(line);
+      session_->sendInput(line, password ? InputKind::Password : InputKind::Command);
     else
       output_->appendSystem(tr("Not connected.") + " " + reconnectHint());
   }

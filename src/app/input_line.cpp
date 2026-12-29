@@ -114,7 +114,7 @@ namespace telnetica::app {
       history_.add(value);
     ctrl->Clear();
     if (onSubmit)
-      onSubmit(value);
+      onSubmit(value, password_);
   }
 
   void InputLine::show(const std::string &text) {

@@ -54,7 +54,7 @@ namespace telnetica::app {
     void     connect(const ConnectRequest &request);
     void     reconnect();
     void     disconnect();
-    void     submit(const std::string &line);
+    void     submit(const std::string &line, bool password);
     void     copy();
     void     cut();
     void     selectAll();

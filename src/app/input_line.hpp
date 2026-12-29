@@ -28,7 +28,8 @@ namespace telnetica::app {
       return history_;
     }
 
-    std::function<void(const std::string &)> onSubmit;  // UTF-8
+    // UTF-8; `password` when typed in the hidden field.
+    std::function<void(const std::string &, bool password)> onSubmit;
     std::function<void(int pages)>           onPage;
     std::function<void(bool focused)>        onFocusChanged;
 

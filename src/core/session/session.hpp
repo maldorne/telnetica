@@ -61,6 +61,11 @@ namespace telnetica {
     std::chrono::milliseconds timeout{15000};
   };
 
+  // How a typed line is sent. The input line decides, as it is the one that
+  // hid it (and kept it out of the history): a password is sent whole, as
+  // it may contain ';', and never echoed.
+  enum class InputKind { Command, Password };
+
   // What a session reports. Called on the engine thread, in order.
   class SessionListener {
   public:
@@ -84,12 +89,12 @@ namespace telnetica {
 
     // Thread-safe: each posts its work to the engine thread.
     void connect(ConnectOptions options);
-    void sendInput(std::string line);
+    void sendInput(std::string line, InputKind kind = InputKind::Command);
     void disconnect();
 
   private:
     void doConnect(ConnectOptions options);
-    void doSend(const std::string &line);
+    void doSend(const std::string &line, InputKind kind);
     void startRead();
     void receive(std::string_view bytes);
     void write(std::string bytes);

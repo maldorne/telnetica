@@ -84,9 +84,9 @@ namespace telnetica {
     });
   }
 
-  void Session::sendInput(std::string line) {
-    asio::post(io_, [self = shared_from_this(), line = std::move(line)] {
-      self->doSend(line);
+  void Session::sendInput(std::string line, InputKind kind) {
+    asio::post(io_, [self = shared_from_this(), line = std::move(line), kind] {
+      self->doSend(line, kind);
     });
   }
 
@@ -200,16 +200,18 @@ namespace telnetica {
     publish();
   }
 
-  void Session::doSend(const std::string &line) {
+  void Session::doSend(const std::string &line, InputKind kind) {
     if (state_ != SessionState::Connected)
       return;
-    // A password is sent whole: it may contain ';'.
+    // The kind, not passwordMode_: the input line follows the mode a moment
+    // later, and a line typed in between must be sent as it was kept.
+    const bool password = kind == InputKind::Password;
     const std::vector<std::string> commands =
-        passwordMode_ ? std::vector<std::string>{line} : splitCommands(line);
+        password ? std::vector<std::string>{line} : splitCommands(line);
     std::string bytes;
     std::string encoded;
     for (const auto &command : commands) {
-      if (localEcho_ && !passwordMode_)
+      if (localEcho_ && !password)
         lines_.echo(command);
       encoded.clear();
       encoder_->encode(command, encoded);
