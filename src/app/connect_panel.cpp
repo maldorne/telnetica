@@ -460,6 +460,9 @@ namespace telnetica::app {
   }
 
   void ConnectPanel::onKey(wxKeyEvent &event) {
+    if (event.GetKeyCode() == WXK_ESCAPE && event.GetModifiers() == wxMOD_NONE &&
+        onCancel && onCancel())
+      return;
     wxWindow  *focused = wxWindow::FindFocus();
     const bool inList  = list_->IsShown() && focused &&
                         (focused == list_ || list_->IsDescendant(focused));

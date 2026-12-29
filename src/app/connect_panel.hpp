@@ -56,6 +56,9 @@ namespace telnetica::app {
 
     std::function<void(const ConnectRequest &)> onConnect;
     std::function<void()>                       onMudsChanged;
+    // Escape: leaves the form when there is somewhere to go back to; false
+    // when there is not, and the key goes on.
+    std::function<bool()>                       onCancel;
 
   private:
     FormFields         fields() const;

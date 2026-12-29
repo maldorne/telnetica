@@ -279,7 +279,20 @@ namespace telnetica::app {
     });
     form_->onMudsChanged = [this] { rebuildConnectTo(); };
 
-    form_->onConnect = [this](const ConnectRequest &r) { connect(r); };
+    form_->onConnect = [this](const ConnectRequest &r) {
+      // Connecting from the form over a live session is deliberate: no
+      // confirmation, and the old session's end is not news.
+      reconnectAsked_.reset();
+      reconnecting_ = state_ != SessionState::Disconnected;
+      connect(r);
+    };
+    // Back to the session the form was opened over, live or ended.
+    form_->onCancel = [this] {
+      if (!session_)
+        return false;
+      showOutput();
+      return true;
+    };
     form_->prefill(ctx_.settings.get());
     if (!ctx_.problems.empty()) {
       wxString text;
