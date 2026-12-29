@@ -17,6 +17,7 @@
 #include "app/app_context.hpp"
 #include "app/command_palette.hpp"
 #include "app/connect_panel.hpp"
+#include "core/model/connection_order.hpp"
 #include "core/model/launch_options.hpp"
 
 class wxMenu;
@@ -90,7 +91,8 @@ namespace telnetica::app {
     std::shared_ptr<int>                       alive_ = std::make_shared<int>(0);
     std::shared_ptr<SessionBridge<MainFrame>>  bridge_;
     std::shared_ptr<Session>                   session_;
-    std::optional<ConnectRequest>              last_;
+    std::optional<ConnectRequest>              last_;     // the latest asked for
+    ConnectionOrder<ConnectRequest>            running_;  // the one events are about
     std::filesystem::path                      historyFile_;  // relative to historyDir()
     SessionState   state_     = SessionState::Disconnected;
     bool           reconnecting_ = false;

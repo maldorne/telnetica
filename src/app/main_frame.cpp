@@ -523,6 +523,7 @@ namespace telnetica::app {
 
   void MainFrame::connect(const ConnectRequest &request) {
     last_ = request;
+    running_.requested(request);
     switchHistory(historyFile(request.mudId, request.options.host,
                               request.options.port));
     const bool saved = ctx_.settings.update([&request](config::Settings &s) {
@@ -555,14 +556,15 @@ namespace telnetica::app {
   // cuts the player off. True when there is nothing live or this is the
   // second press.
   bool MainFrame::confirmDroppingLive() {
-    if (state_ != SessionState::Disconnected && last_) {
+    const ConnectRequest *live = running_.current();
+    if (state_ != SessionState::Disconnected && live) {
       const auto now = std::chrono::steady_clock::now();
       if (!reconnectAsked_ || now - *reconnectAsked_ > reconnectConfirmWindow) {
         reconnectAsked_ = now;
         output_->appendSystem(
             wxString::Format(tr("Still connected to %s:%u."),
-                             fromUtf8(last_->options.host),
-                             static_cast<unsigned>(last_->options.port)) +
+                             fromUtf8(live->options.host),
+                             static_cast<unsigned>(live->options.port)) +
             " " + reconnectAgainHint());
         return false;
       }
@@ -649,9 +651,11 @@ namespace telnetica::app {
     switch (state) {
     case SessionState::Connecting:
       reconnecting_ = false;
-      output_->appendSystem(wxString::Format(tr("Connecting to %s:%u…"),
-                                             fromUtf8(last_->options.host),
-                                             static_cast<unsigned>(last_->options.port)));
+      running_.started();
+      if (const auto *r = running_.current())
+        output_->appendSystem(wxString::Format(
+            tr("Connecting to %s:%u…"), fromUtf8(r->options.host),
+            static_cast<unsigned>(r->options.port)));
       break;
     case SessionState::Connected:
       output_->appendSystem(tr("Connected."));
@@ -670,10 +674,12 @@ namespace telnetica::app {
 
   wxString MainFrame::failureText(Failure failure, NetworkError error,
                                   bool wasConnected) const {
-    const wxString host = last_ ? fromUtf8(last_->options.host) : wxString();
-    const wxString where =
-        last_ ? wxString::Format("%s:%u", host, static_cast<unsigned>(last_->options.port))
-              : wxString();
+    const ConnectRequest *r    = running_.current();
+    const wxString        host = r ? fromUtf8(r->options.host) : wxString();
+    const wxString        where =
+        r ? wxString::Format("%s:%u", host,
+                             static_cast<unsigned>(r->options.port))
+          : wxString();
     switch (failure) {
     case Failure::None:
       return tr("Disconnected.");
@@ -706,7 +712,8 @@ namespace telnetica::app {
   }
 
   void MainFrame::updateTitle() {
-    if (!last_) {
+    const ConnectRequest *r = running_.current();
+    if (!r) {
       SetTitle("Telnetica");
       band_->setStatus(std::nullopt);
       return;
@@ -730,8 +737,8 @@ namespace telnetica::app {
       status = tr("disconnected");
       break;
     }
-    const wxString name = fromUtf8(last_->name);
-    const auto    *info = encoding::findEncoding(last_->options.encoding);
+    const wxString name = fromUtf8(r->name);
+    const auto    *info = encoding::findEncoding(r->options.encoding);
 #ifdef __WXOSX__
     SetTitle(name + ", " + status);  // hidden; read by VoiceOver and the Window menu
 #else
@@ -764,7 +771,8 @@ namespace telnetica::app {
     request.mudId            = mud->id;
     request.name             = mud->name;
     const bool live = state_ != SessionState::Disconnected;
-    if (live && last_ && last_->mudId == mud->id) {
+    const ConnectRequest *running = running_.current();
+    if (live && running && running->mudId == mud->id) {
       // The MUD that is live: that is a reconnect, and it asks twice like one.
       if (!confirmDroppingLive())
         return;
