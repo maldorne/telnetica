@@ -61,6 +61,7 @@ namespace telnetica::app {
     void     selectAll();
     void     undo();
     bool     inThisWindow() const;
+    bool     canUndoDelete() const;
     void     about();
     void     updateTitle();
     // `wasConnected`: the session had connected before it failed.

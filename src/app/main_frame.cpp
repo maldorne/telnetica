@@ -404,8 +404,7 @@ namespace telnetica::app {
     }, IdReconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { undo(); }, IdUndo);
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
-      e.Enable(focusInText() ? focusedTextCanUndo()
-                             : inThisWindow() && form_->IsShown() && ctx_.muds.canUndo());
+      e.Enable((focusInText() && focusedTextCanUndo()) || canUndoDelete());
     }, IdUndo);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { copy(); }, IdCopy);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, IdCut);
@@ -607,15 +606,18 @@ namespace telnetica::app {
       output_->selectAll();
   }
 
-  // Cmd+Z: in a text field, only that field's own undo, so typing is never
-  // overwritten; elsewhere in the form, the last deleted MUD.
+  // Cmd+Z: in a text field with edits of its own, that field's undo, so
+  // typing is never overwritten; otherwise the last deleted MUD. Deleting the
+  // only one hides the list and puts the focus in Host, which has none.
   void MainFrame::undo() {
-    if (focusInText()) {
+    if (focusInText() && focusedTextCanUndo())
       focusedTextUndo();
-      return;
-    }
-    if (inThisWindow() && form_->IsShown())
+    else if (canUndoDelete())
       form_->undoDelete();
+  }
+
+  bool MainFrame::canUndoDelete() const {
+    return inThisWindow() && form_->IsShown() && ctx_.muds.canUndo();
   }
 
   // Whether menu commands are meant for this window and not another one in
