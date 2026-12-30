@@ -334,7 +334,7 @@ target("telnetica")
 end
 
 if has_config("fuzz") then
-    for _, name in ipairs({"telnet", "utf8", "single_byte", "ansi"}) do
+    for _, name in ipairs({"telnet", "mccp", "utf8", "single_byte", "ansi"}) do
         target("fuzz-" .. name:gsub("_", "-"))
             set_kind("binary")
             set_default(false)
