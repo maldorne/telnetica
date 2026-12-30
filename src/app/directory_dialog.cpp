@@ -107,14 +107,14 @@ namespace telnetica::app {
     statusText_ = new wxStaticText(this, wxID_ANY, "");
 
     list_ = new wxDataViewListCtrl(this, wxID_ANY, wxDefaultPosition,
-                                   wxSize(FromDIP(380), FromDIP(260)),
+                                   wxSize(FromDIP(480), FromDIP(260)),
                                    wxDV_SINGLE | wxDV_ROW_LINES);
-    list_->AppendTextColumn(tr("Name"), wxDATAVIEW_CELL_INERT, FromDIP(170));
+    list_->AppendTextColumn(tr("Name"), wxDATAVIEW_CELL_INERT, FromDIP(160));
     // TRANSLATORS: a column of the MUD directory: the MUD's language.
     list_->AppendTextColumn(tr("Language"), wxDATAVIEW_CELL_INERT, FromDIP(70));
     // TRANSLATORS: a column of the MUD directory: words that describe the
     // MUD (fantasy, roleplay, ...).
-    list_->AppendTextColumn(tr("Tags"), wxDATAVIEW_CELL_INERT, FromDIP(130));
+    list_->AppendTextColumn(tr("Tags"), wxDATAVIEW_CELL_INERT, FromDIP(240));
     setAccessibleLabel(list_, tr("MUDs in the directory"));
 
     name_ = new wxStaticText(this, wxID_ANY, "");
