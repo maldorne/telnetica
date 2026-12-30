@@ -129,22 +129,9 @@ namespace telnetica::directory {
                  std::shared_ptr<Fetcher> fetcher)
       : cacheFile_(std::move(cacheFile)), fetcher_(std::move(fetcher)) {}
 
-  Loader::~Loader() {
-    cancel_ = true;
-    if (thread_.joinable())
-      thread_.join();
-  }
-
   void Loader::start(std::function<void(State)> done) {
-    if (running_.exchange(true))
-      return;
-    if (thread_.joinable())
-      thread_.join();  // the last one, finished
-    thread_ = std::thread([this, done = std::move(done)] {
-      State state =
-          load(cacheFile_, fetcher_.get(), system_clock::now(), cancel_);
-      running_ = false;
-      done(std::move(state));
+    thread_.start([this, done = std::move(done)](const std::atomic<bool> &cancel) {
+      done(load(cacheFile_, fetcher_.get(), system_clock::now(), cancel));
     });
   }
 

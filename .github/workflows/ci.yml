@@ -163,12 +163,12 @@ jobs:
         with:
           path: .ci-packages
           key: packages-fuzz-${{ hashFiles('xmake/*.lua') }}-${{ hashFiles('xmake.lua') }}
-      - run: xmake build -y fuzz-telnet fuzz-mccp fuzz-utf8 fuzz-single-byte fuzz-cjk fuzz-ansi
+      - run: xmake build -y fuzz-telnet fuzz-mccp fuzz-utf8 fuzz-single-byte fuzz-cjk fuzz-ansi fuzz-releases
       - name: run
         run: |
           mkdir -p "$RUNNER_TEMP/crashes"
           cp -r fuzz/corpus "$RUNNER_TEMP/corpus"
-          for t in telnet mccp utf8 single-byte cjk ansi; do
+          for t in telnet mccp utf8 single-byte cjk ansi releases; do
             xmake run fuzz-$t -max_total_time=60 \
               -artifact_prefix="$RUNNER_TEMP/crashes/$t-" "$RUNNER_TEMP/corpus/$t"
           done

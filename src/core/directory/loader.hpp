@@ -7,10 +7,10 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <thread>
 
 #include "core/directory/directory.hpp"
 #include "core/directory/fetch.hpp"
+#include "core/directory/fetch_thread.hpp"
 
 namespace telnetica::directory {
 
@@ -50,7 +50,6 @@ namespace telnetica::directory {
   class Loader {
   public:
     Loader(std::filesystem::path cacheFile, std::shared_ptr<Fetcher> fetcher);
-    ~Loader();
     Loader(const Loader &)            = delete;
     Loader &operator=(const Loader &) = delete;
 
@@ -61,9 +60,7 @@ namespace telnetica::directory {
   private:
     std::filesystem::path    cacheFile_;
     std::shared_ptr<Fetcher> fetcher_;
-    std::atomic<bool>        cancel_{false};
-    std::atomic<bool>        running_{false};
-    std::thread              thread_;
+    FetchThread              thread_;
   };
 
 }  // namespace telnetica::directory

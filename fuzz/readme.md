@@ -8,6 +8,7 @@ libFuzzer targets for the code that reads what a server sends:
 - `fuzz-single-byte`: any single-byte encoding decodes and encodes back to one byte per character.
 - `fuzz-cjk`: any multi-byte encoding (GBK, gb18030, Big5, Shift_JIS, EUC-JP, ISO-2022-JP, EUC-KR) gives the same text whole or split, valid UTF-8, and text its encoder writes the same way again.
 - `fuzz-ansi`: every style run the ANSI parser produces lies inside its line.
+- `fuzz-releases`: any answer to the update check reads without a crash; every release kept links under the repository, and the one offered is newer than the one running.
 
 They need LLVM clang (Apple's clang has no libFuzzer) and build no GUI:
 
