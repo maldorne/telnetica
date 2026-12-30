@@ -65,6 +65,10 @@ else
     add_requires("telnetica-wxwidgets 3.4.0")
 end
 
+-- MCCP2 and MCCP3 (src/core/net/compression.cpp). zlib-ng's own API
+-- (zng_ prefix), so it cannot clash with a system zlib; Zlib licence.
+add_requires("zlib-ng 2.3.3", {configs = {zlib_compat = false}})
+
 -- Asio only; header-only, nothing of Boost is linked.
 add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
 
@@ -227,7 +231,7 @@ target("telnetica-core")
     add_files("src/core/**.cpp")
     add_includedirs("src", {public = true})
     add_packages("boost", {public = true})
-    add_packages("toml++")
+    add_packages("toml++", "zlib-ng")
     on_load(function (target)
         target:add("includedirs", path.join(target:autogendir(), "generated"))
     end)
