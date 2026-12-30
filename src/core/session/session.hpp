@@ -19,6 +19,7 @@
 #include "core/net/certificate.hpp"
 #include "core/net/compression.hpp"
 #include "core/net/transport.hpp"
+#include "core/session/auto_login.hpp"
 #include "core/text/ansi.hpp"
 #include "core/text/line_builder.hpp"
 #include "telnet/parser.hpp"
@@ -70,6 +71,14 @@ namespace telnetica {
 
   NetworkError networkErrorFor(const boost::system::error_code &ec);
 
+  // A character to log in with (see AutoLogin). The password is sent as
+  // InputKind::Password and never written anywhere; empty when there is
+  // none, and then only the name is sent.
+  struct LoginDetails {
+    std::string name;
+    std::string password;
+  };
+
   struct ConnectOptions {
     std::string               host;
     std::uint16_t             port      = 23;
@@ -87,12 +96,22 @@ namespace telnetica {
     // Certificates trusted on first use. Without it nothing is pinned: a
     // certificate trusted is trusted for that connection only.
     std::shared_ptr<config::KnownHosts> knownHosts;
+    // Logs in on connecting when set.
+    std::optional<LoginDetails> login;
   };
 
   // How a typed line is sent. The input line decides, as it is the one that
   // hid it (and kept it out of the history): a password is sent whole, as
-  // it may contain ';', and never echoed.
+  // it may contain ';', and never echoed as typed: when the server has not
+  // turned its echo off, kMaskedEcho stands for it.
   enum class InputKind { Command, Password };
+
+  inline constexpr std::string_view kMaskedEcho =
+      "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
+
+  // How long a partial line must stay unchanged to count as a prompt when
+  // the server ends it with neither GA nor EOR.
+  inline constexpr std::chrono::milliseconds kPromptDelay{500};
 
   // What a session reports. Called on the engine thread, in order.
   class SessionListener {
@@ -104,6 +123,9 @@ namespace telnetica {
     // none; its text goes to the debug log only.
     virtual void stateChanged(SessionState state, Failure failure,
                               NetworkError error) = 0;
+    // Whether what the user types next should be hidden: the server turned
+    // its echo off, or a prompt asked for a password without turning it off
+    // (until the next line is sent or another prompt arrives).
     virtual void echoModeChanged(bool hidden) = 0;
     // The server switched the encoding through CHARSET; `id` is the
     // registry's id of the new one. Lines decoded before the switch have
@@ -163,7 +185,13 @@ namespace telnetica {
     void fail(Failure failure, const boost::system::error_code &ec = {});
     void close();
     void publish();
-    void setPasswordMode(bool on);
+    void        setServerEcho(bool hidden);
+    void        setPromptAsksPassword(bool asks);
+    void        updateHidden();
+    void        watchPartial();
+    void        promptArrived(const std::string &text);
+    void        sendLine(const std::string &line, InputKind kind);
+    void        stopLogin(std::string_view why);
     void doSetWindowSize(unsigned columns, unsigned rows);
     void sendWindowSize(std::string &out);
     void subnegotiation(const telnet::SubnegotiationEvent &event,
@@ -179,6 +207,12 @@ namespace telnetica {
     // The certificate waiting for the user's answer.
     std::optional<net::CertificateInfo>     pendingTrust_;
     boost::asio::steady_timer               timer_;
+    // A partial line counts as a prompt once it holds for kPromptDelay.
+    boost::asio::steady_timer               promptTimer_;
+    std::uint64_t                           partialVersion_ = 0;
+    std::vector<std::string>                prompts_;  // GA/EOR in this read
+    std::optional<AutoLogin>                autoLogin_;
+    LoginDetails                            login_;
     std::array<char, 16384>                 readBuffer_{};
     std::deque<std::string>                 writeQueue_;
     telnet::Parser                          telnet_;
@@ -201,7 +235,9 @@ namespace telnetica {
     std::uint64_t mccp3Plain_ = 0;
     std::string                             where_;  // "host:port", for the debug log
     SessionState                            state_        = SessionState::Disconnected;
-    bool                                    passwordMode_ = false;
+    bool                                    serverHidesEcho_    = false;
+    bool                                    promptAsksPassword_ = false;
+    bool                                    inputHidden_        = false;
     bool                                    localEcho_    = true;
     bool                                    screenReader_ = false;
     unsigned                                columns_      = 80;

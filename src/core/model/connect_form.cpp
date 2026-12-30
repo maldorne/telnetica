@@ -83,6 +83,9 @@ namespace telnetica {
       case config::MudError::BadPath:
       case config::MudError::EmptyName:
       case config::MudError::DuplicateName:
+      case config::MudError::EmptyCharacterName:
+      case config::MudError::BadCharacterName:
+      case config::MudError::DuplicateCharacterName:
       case config::MudError::NotFound:
       case config::MudError::WriteFailed:
         return std::unexpected(FormError::BadPort);

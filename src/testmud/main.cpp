@@ -1,10 +1,13 @@
 // telnetica-testmud: a local MUD-like server with one scenario per feature
 // the client must handle.
-//   telnetica-testmud [port [tls-port [ws-port]]]
+//   telnetica-testmud [port [tls-port [ws-port [login-port]]]]
 // Telnet on `port` (default 4000); in builds with TLS the same scenarios
 // over TLS on `tls-port` (default `port` + 443: 4443); and over WebSocket on
 // `ws-port` (default `port` + 80: 4080), plain (ws) and, in builds with TLS,
-// encrypted (wss) with the TLS listener's certificate.
+// encrypted (wss) with the TLS listener's certificate. On `login-port`
+// (default `port` + 23: 4023) a login comes before the menu, its password
+// asked with the echo turned off; on the port after it, with the echo left
+// on.
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
@@ -32,8 +35,8 @@ namespace {
 
 int main(int argc, char **argv) {
   const auto usage = [] {
-    std::fprintf(stderr,
-                 "usage: telnetica-testmud [port [tls-port [ws-port]]]\n");
+    std::fprintf(stderr, "usage: telnetica-testmud [port [tls-port [ws-port "
+                         "[login-port]]]]\n");
     return 2;
   };
   // A port next to `port`, or any free one when it would not fit.
@@ -43,18 +46,27 @@ int main(int argc, char **argv) {
                : static_cast<std::uint16_t>(port + offset);
   };
   std::uint16_t port = 4000;
-  if (argc > 4 || (argc > 1 && !parsePort(argv[1], port)))
+  if (argc > 5 || (argc > 1 && !parsePort(argv[1], port)))
     return usage();
-  std::uint16_t tlsPort = after(port, 443);
-  std::uint16_t wsPort  = after(port, 80);
+  std::uint16_t tlsPort   = after(port, 443);
+  std::uint16_t wsPort    = after(port, 80);
+  std::uint16_t loginPort = after(port, 23);
   if ((argc > 2 && !parsePort(argv[2], tlsPort)) ||
-      (argc > 3 && !parsePort(argv[3], wsPort)))
+      (argc > 3 && !parsePort(argv[3], wsPort)) ||
+      (argc > 4 && !parsePort(argv[4], loginPort)))
     return usage();
   boost::asio::io_context io;
   const auto              address = boost::asio::ip::make_address("127.0.0.1");
   testmud::Server         server(io, address, port);
   std::printf("telnetica-testmud listening on 127.0.0.1:%u\n",
               static_cast<unsigned>(server.port()));
+  testmud::Server login(io, address, loginPort, testmud::Greeting::Login);
+  testmud::Server plainLogin(io, address, after(login.port(), 1),
+                             testmud::Greeting::LoginWithoutEcho);
+  std::printf("Login on 127.0.0.1:%u (password with the echo off) and "
+              "127.0.0.1:%u (with the echo on)\n",
+              static_cast<unsigned>(login.port()),
+              static_cast<unsigned>(plainLogin.port()));
 #ifdef TELNETICA_TLS
   testmud::TlsServer tls(io, address, tlsPort);
   std::printf("TLS on 127.0.0.1:%u, key fingerprint (SHA-256)\n  %s\n",

@@ -112,6 +112,10 @@ namespace {
   public:
     TestMud()
         : server_(io_, asio::ip::make_address("127.0.0.1"), 0),
+          login_(io_, asio::ip::make_address("127.0.0.1"), 0,
+                 testmud::Greeting::Login),
+          plainLogin_(io_, asio::ip::make_address("127.0.0.1"), 0,
+                      testmud::Greeting::LoginWithoutEcho),
 #ifdef TELNETICA_TLS
           tls_(io_, asio::ip::make_address("127.0.0.1"), 0),
           ws_(io_, asio::ip::make_address("127.0.0.1"), 0, tls_.context()),
@@ -134,6 +138,16 @@ namespace {
       return ws_.port();
     }
 
+    // A login before the menu, the password asked with the echo off.
+    std::uint16_t loginPort() const {
+      return login_.port();
+    }
+
+    // The same, with the echo left on.
+    std::uint16_t plainLoginPort() const {
+      return plainLogin_.port();
+    }
+
 #ifdef TELNETICA_TLS
     std::uint16_t tlsPort() const {
       return tls_.port();
@@ -146,6 +160,8 @@ namespace {
   private:
     asio::io_context io_;
     testmud::Server  server_;
+    testmud::Server  login_;
+    testmud::Server  plainLogin_;
 #ifdef TELNETICA_TLS
     testmud::TlsServer tls_;
 #endif
@@ -849,3 +865,104 @@ TEST_CASE("wss refused by the user, or to a telnet port, does not connect") {
 }
 
 #endif
+
+namespace {
+
+  // A session connected to one of the test MUD's login ports, logging in as
+  // `name` with `password`.
+  struct LoginFixture {
+    TestMud                             mud;
+    telnetica::Engine                   engine;
+    std::shared_ptr<Recorder>           recorder = std::make_shared<Recorder>();
+    std::shared_ptr<telnetica::Session> session =
+        engine.createSession(recorder);
+
+    LoginFixture(bool echoOff, std::string name, std::string password) {
+      telnetica::ConnectOptions o;
+      o.host  = "127.0.0.1";
+      o.port  = echoOff ? mud.loginPort() : mud.plainLoginPort();
+      o.login = telnetica::LoginDetails{std::move(name), std::move(password)};
+      session->connect(o);
+    }
+
+    ~LoginFixture() {
+      session->disconnect();
+      recorder->waitFor([](const Recorder::Seen &s) {
+        return !s.states.empty() &&
+               s.states.back().first == SessionState::Disconnected;
+      });
+    }
+  };
+
+}  // namespace
+
+TEST_CASE("auto-login sends the name, then the password once the echo is off") {
+  LoginFixture f(true, "Zoe", "s3cret;x");
+  REQUIRE(f.recorder->waitFor(
+      has("Welcome, Zoe. Your password has 8 characters.\n")));
+  CHECK(f.recorder->waitFor(
+      [](const auto &s) { return s.partial.text == "> "; }));
+  const auto seen = f.recorder->snapshot();
+  CHECK(contains(seen.text, "By what name are you known? Zoe\n"));
+  CHECK_FALSE(contains(seen.text, "s3cret"));
+  CHECK_FALSE(contains(seen.text, telnetica::kMaskedEcho));  // echo was off
+  CHECK(seen.echoes == std::vector<bool>{true, false});
+}
+
+TEST_CASE(
+    "auto-login sends the password at a password prompt with the echo on") {
+  LoginFixture f(false, "Zoe", "hunter2");
+  REQUIRE(f.recorder->waitFor(
+      has("Welcome, Zoe. Your password has 7 characters.\n")));
+  const auto seen = f.recorder->snapshot();
+  CHECK(contains(seen.text,
+                 "Password: " + std::string(telnetica::kMaskedEcho) + "\n"));
+  CHECK_FALSE(contains(seen.text, "hunter2"));
+  // Sent before the prompt could hide the input line.
+  CHECK(seen.echoes.empty());
+}
+
+TEST_CASE("a second name prompt stops auto-login") {
+  LoginFixture f(true, "nobody", "pw");
+  REQUIRE(f.recorder->waitFor(has("There is no one by that name.\n")));
+  // The name asked again is left to the user: nothing more is sent.
+  REQUIRE(f.recorder->waitFor([](const auto &s) {
+    return s.partial.text == "By what name are you known? ";
+  }));
+  std::this_thread::sleep_for(telnetica::kPromptDelay + 300ms);
+  const auto seen = f.recorder->snapshot();
+  CHECK(seen.partial.text == "By what name are you known? ");
+  CHECK_FALSE(contains(seen.text, "nobody\nThere is no one by that name.\n"
+                                  "By what name are you known? nobody"));
+  f.session->sendInput("Ana");
+  f.session->sendInput("pw", telnetica::InputKind::Password);
+  CHECK(f.recorder->waitFor(has("Welcome, Ana.")));
+}
+
+TEST_CASE("without a password auto-login sends only the name") {
+  LoginFixture f(false, "Zoe", "");
+  REQUIRE(f.recorder->waitFor(has("By what name are you known? Zoe\n")));
+  // The password prompt, echo on: the input line is asked to hide.
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return !s.echoes.empty() && s.echoes.back(); }));
+  CHECK(f.recorder->snapshot().partial.text == "Password: ");
+  f.session->sendInput("typed", telnetica::InputKind::Password);
+  CHECK(f.recorder->waitFor(has("Your password has 5 characters.")));
+  CHECK(f.recorder->waitFor(
+      [](const auto &s) { return !s.echoes.empty() && !s.echoes.back(); }));
+}
+
+TEST_CASE(
+    "a password prompt with the echo on hides the next line, shown masked") {
+  Fixture f;
+  f.session->sendInput("password-plain");
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return !s.echoes.empty() && s.echoes.back(); }));
+  f.session->sendInput("hunter2", telnetica::InputKind::Password);
+  CHECK(f.recorder->waitFor(has("Password accepted (7 characters).")));
+  const auto seen = f.recorder->snapshot();
+  CHECK(contains(seen.text,
+                 "Password: " + std::string(telnetica::kMaskedEcho) + "\n"));
+  CHECK_FALSE(contains(seen.text, "hunter2"));
+  CHECK(seen.echoes == std::vector<bool>{true, false});
+}

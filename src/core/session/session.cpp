@@ -15,6 +15,7 @@
 
 #include "core/log/debug_log.hpp"
 #include "core/session/commands.hpp"
+#include "core/text/fold.hpp"
 #include "telnet/payloads.hpp"
 
 namespace telnetica {
@@ -154,7 +155,7 @@ namespace telnetica {
 
   Session::Session(asio::io_context                &io,
                    std::shared_ptr<SessionListener> listener)
-      : io_(io), listener_(std::move(listener)), timer_(io),
+      : io_(io), listener_(std::move(listener)), timer_(io), promptTimer_(io),
         telnet_(clientParser()) {}
 
   void Session::connect(ConnectOptions options) {
@@ -239,6 +240,13 @@ namespace telnetica {
     localEcho_ = options.localEcho;
     transportKind_ = options.transport;
     knownHosts_    = std::move(options.knownHosts);
+    autoLogin_.reset();
+    login_ = {};
+    if (options.login && !trimAscii(options.login->name).empty()) {
+      login_ = std::move(*options.login);
+      autoLogin_.emplace(!login_.password.empty());
+      log::write("session", "auto-login on");
+    }
 
     state_ = SessionState::Connecting;
     listener_->stateChanged(state_, Failure::None, {});
@@ -385,6 +393,9 @@ namespace telnetica {
     }
     if (!reply.empty())
       write(std::move(reply));
+    for (const auto &prompt : std::exchange(prompts_, {}))
+      if (state_ == SessionState::Connected)
+        promptArrived(prompt);
     publish();
   }
 
@@ -399,15 +410,22 @@ namespace telnetica {
         decoder_->decode(data->bytes, decoded_);
         ansi_.feed(decoded_, lines_);
       } else if (const auto *c = std::get_if<telnet::CommandEvent>(&event)) {
-        if (c->command == telnet::cmd::Ga || c->command == telnet::cmd::Eor)
+        if (c->command == telnet::cmd::Ga || c->command == telnet::cmd::Eor) {
+          const bool already     = lines_.partial().flags & StyledLine::Prompt;
+          const std::string text = lines_.partial().text;
           lines_.endPrompt();
+          // Answered once the read is done and the replies it needs are
+          // sent: a server waits for those (a DO ECHO) before the line.
+          if (!already && !text.empty())
+            prompts_.push_back(text);
+        }
       } else if (const auto *o = std::get_if<telnet::OptionEvent>(&event)) {
         log::write("telnet", std::string(o->side == telnet::Side::Remote ? "remote" : "local") +
                                  " option " + std::to_string(o->option) +
                                  (o->enabled ? " on" : " off"));
         if (o->option == telnet::opt::Echo && o->side == telnet::Side::Remote) {
           publish();  // text before the change is shown before it
-          setPasswordMode(o->enabled);
+          setServerEcho(o->enabled);
         } else if (o->option == telnet::opt::WindowSize &&
                    o->side == telnet::Side::Local) {
           // After the WILL the parser has put in `reply`.
@@ -572,16 +590,25 @@ namespace telnetica {
     listener_->encodingChanged(std::string(info.id));
   }
 
+  // What the user typed: auto-login, if still going, gives way to them.
   void Session::doSend(const std::string &line, InputKind kind) {
     if (state_ != SessionState::Connected)
       return;
-    // The kind, not passwordMode_: the input line follows the mode a moment
+    stopLogin("the user typed");
+    sendLine(line, kind);
+  }
+
+  void Session::sendLine(const std::string &line, InputKind kind) {
+    // The kind, not the echo mode: the input line follows the mode a moment
     // later, and a line typed in between must be sent as it was kept.
     const bool password = kind == InputKind::Password;
     const std::vector<std::string> commands =
         password ? std::vector<std::string>{line} : splitCommands(line);
     std::string bytes;
     std::string encoded;
+    // A password the server would have echoed is shown masked.
+    if (localEcho_ && password && !serverHidesEcho_)
+      lines_.echo(kMaskedEcho);
     for (const auto &command : commands) {
       if (localEcho_ && !password)
         lines_.echo(command);
@@ -591,7 +618,44 @@ namespace telnetica {
       telnet::Parser::escape(encoded, bytes);
     }
     write(std::move(bytes));
+    setPromptAsksPassword(false);  // asked and answered
     publish();
+  }
+
+  // A prompt arrived (GA, EOR, or a partial line that held). Auto-login
+  // answers it if it is still going; otherwise a prompt that asks for a
+  // password with the echo still on hides the next line all the same.
+  void Session::promptArrived(const std::string &text) {
+    if (autoLogin_ && autoLogin_->active()) {
+      switch (autoLogin_->prompt(text)) {
+      case AutoLogin::Action::SendName:
+        log::write("session", "auto-login sent the character's name");
+        sendLine(login_.name, InputKind::Command);
+        if (!autoLogin_->active())
+          login_ = {};
+        return;
+      case AutoLogin::Action::SendPassword:
+        log::write("session", "auto-login sent the password");
+        sendLine(login_.password, InputKind::Password);
+        login_ = {};
+        return;
+      case AutoLogin::Action::None:
+        stopLogin("an unexpected prompt");
+        break;
+      }
+    }
+    setPromptAsksPassword(!serverHidesEcho_ && asksForPassword(text));
+  }
+
+  void Session::stopLogin(std::string_view why) {
+    if (!autoLogin_ || !autoLogin_->active()) {
+      autoLogin_.reset();
+      return;
+    }
+    autoLogin_->stop();
+    autoLogin_.reset();
+    login_ = {};
+    log::write("session", "auto-login stopped: " + std::string(why));
   }
 
   void Session::write(std::string bytes) {
@@ -640,34 +704,78 @@ namespace telnetica {
     decoder_->flush(tail);
     ansi_.feed(tail, lines_);
     publish();
-    setPasswordMode(false);
+    if (autoLogin_ && autoLogin_->active())
+      stopLogin("disconnected");
+    autoLogin_.reset();
+    login_              = {};
+    serverHidesEcho_    = false;
+    promptAsksPassword_ = false;
+    updateHidden();
     listener_->stateChanged(state_, failure, networkErrorFor(ec));
   }
 
   void Session::close() {
     ++generation_;  // every pending handler is now stale
     timer_.cancel();
+    promptTimer_.cancel();
     if (transport_) {
       transport_->close();
       transport_.reset();
     }
     pendingTrust_.reset();
     writeQueue_.clear();
+    prompts_.clear();
   }
 
   void Session::publish() {
     auto lines = lines_.takeLines();
     if (!lines.empty())
       listener_->linesAppended(std::move(lines));
-    if (lines_.takePartialChanged())
+    if (lines_.takePartialChanged()) {
       listener_->partialLineChanged(lines_.partial());
+      watchPartial();
+    }
   }
 
-  void Session::setPasswordMode(bool on) {
-    if (on == passwordMode_)
+  // A partial line with neither GA nor EOR after it is a prompt once it has
+  // stayed as it is for kPromptDelay.
+  void Session::watchPartial() {
+    const auto  version = ++partialVersion_;
+    const auto &partial = lines_.partial();
+    if (state_ != SessionState::Connected || partial.text.empty() ||
+        (partial.flags & StyledLine::Prompt))
       return;
-    passwordMode_ = on;
-    listener_->echoModeChanged(on);
+    const auto gen = generation_;
+    promptTimer_.expires_after(kPromptDelay);
+    promptTimer_.async_wait([self = shared_from_this(), gen,
+                             version](const error_code &ec) {
+      if (ec || gen != self->generation_ || version != self->partialVersion_ ||
+          self->state_ != SessionState::Connected)
+        return;
+      const std::string text = self->lines_.partial().text;
+      self->promptArrived(text);
+      self->publish();
+    });
+  }
+
+  void Session::setServerEcho(bool hidden) {
+    serverHidesEcho_ = hidden;
+    if (autoLogin_)
+      autoLogin_->echoChanged(hidden);
+    updateHidden();
+  }
+
+  void Session::setPromptAsksPassword(bool asks) {
+    promptAsksPassword_ = asks;
+    updateHidden();
+  }
+
+  void Session::updateHidden() {
+    const bool hidden = serverHidesEcho_ || promptAsksPassword_;
+    if (hidden == inputHidden_)
+      return;
+    inputHidden_ = hidden;
+    listener_->echoModeChanged(hidden);
   }
 
 }  // namespace telnetica

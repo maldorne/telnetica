@@ -15,6 +15,14 @@
 
 namespace telnetica::config {
 
+  // A character the player logs in with on a saved MUD. Its password, when
+  // it has one, is kept by a secrets::SecretStore, never in the MUD's file.
+  struct Character {
+    std::string name{};
+    bool        autoLogin = true;  // log in on connecting with it
+    bool        operator==(const Character &) const = default;
+  };
+
   // A saved MUD. `id` names its file (muds/<id>.toml) and never changes,
   // even when the MUD is renamed. Passwords are never part of it.
   struct Mud {
@@ -30,6 +38,9 @@ namespace telnetica::config {
     std::string   encoding = "utf-8";
     std::string   preset{};  // reserved: per-MUD theme, Phase 2
     std::string   notes{};
+    // In the order the player keeps them; names unique ignoring case and
+    // accents.
+    std::vector<Character> characters{};
     bool operator==(const Mud &) const = default;
   };
 
@@ -40,6 +51,9 @@ namespace telnetica::config {
     BadPort,
     BadPath,
     DuplicateName,
+    EmptyCharacterName,
+    BadCharacterName,  // control characters: it is sent to the MUD
+    DuplicateCharacterName,
     NotFound,
     WriteFailed
   };
@@ -61,6 +75,16 @@ namespace telnetica::config {
   // Whether `text` can be offered as WebSocket subprotocols: empty, or HTTP
   // tokens separated by commas (and spaces).
   bool isSubprotocolList(std::string_view text);
+
+  // Trims the characters' names and checks them: not empty, no control
+  // characters, unique ignoring case and accents. `add` and `update` check
+  // the same way.
+  std::expected<void, MudError>
+  normalizeCharacters(std::vector<Character> &characters);
+
+  // The character of `mud` called `name` (ignoring case and accents), or
+  // null.
+  const Character *findCharacter(const Mud &mud, std::string_view name);
 
   // True for names Windows keeps for devices (con, prn, aux, nul, com1-9,
   // lpt1-9), ignoring case. They are never used as ids, on any platform.

@@ -429,6 +429,7 @@ namespace telnetica::app {
     mud->preset         = current->preset;
     mud->notes          = current->notes;
     mud->subprotocol    = current->subprotocol;
+    mud->characters     = current->characters;
     const wxString name = fromUtf8(mud->name);
     if (const auto done = muds_.update(*mud); !done) {
       showMudError(done.error(), name);
@@ -586,6 +587,9 @@ namespace telnetica::app {
     case config::MudError::BadPath:
       showFormError(FormError::BadPath);
       return;
+    case config::MudError::EmptyCharacterName:
+    case config::MudError::BadCharacterName:
+    case config::MudError::DuplicateCharacterName:
     case config::MudError::NotFound:
     case config::MudError::WriteFailed:
       showError(wxString::Format(tr("Could not save %s."), name), name_, error_);

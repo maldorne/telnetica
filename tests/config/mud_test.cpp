@@ -559,3 +559,85 @@ TEST_CASE("subprotocols are HTTP tokens separated by commas") {
   CHECK_FALSE(isSubprotocolList("a,"));
   CHECK_FALSE(isSubprotocolList("a;b"));
 }
+
+TEST_CASE("a MUD keeps its characters, in order, without passwords") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  Mud mud        = maldorne();
+  mud.characters = {{.name = " Zoe ", .autoLogin = true},
+                    {.name = "Ánxel", .autoLogin = false}};
+  REQUIRE(lib.add(mud));
+  const auto text = readFile(dir / "maldorne.toml");
+  REQUIRE(text);
+  CHECK(text->find("[[characters]]") != std::string::npos);
+  CHECK(text->find("name = 'Zoe'") != std::string::npos);
+  CHECK(text->find("auto_login = false") != std::string::npos);
+  CHECK(text->find("password") == std::string::npos);
+
+  MudLibrary again(dir.path());
+  CHECK(again.load().empty());
+  const Mud *m = again.find("maldorne");
+  REQUIRE(m);
+  REQUIRE(m->characters.size() == 2);
+  CHECK(m->characters[0] == Character{.name = "Zoe", .autoLogin = true});
+  CHECK(m->characters[1] == Character{.name = "Ánxel", .autoLogin = false});
+  CHECK(findCharacter(*m, "anxel") == &m->characters[1]);
+  CHECK(findCharacter(*m, "nobody") == nullptr);
+}
+
+TEST_CASE("a MUD without characters writes none") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  REQUIRE(lib.add(maldorne()));
+  CHECK(readFile(dir / "maldorne.toml")->find("characters") ==
+        std::string::npos);
+}
+
+TEST_CASE("character names are checked when saving") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  Mud mud        = maldorne();
+  mud.characters = {{.name = "  "}};
+  CHECK(lib.add(mud).error() == MudError::EmptyCharacterName);
+  mud.characters = {{.name = "Zoe"}, {.name = "ZOÉ"}};
+  CHECK(lib.add(mud).error() == MudError::DuplicateCharacterName);
+  mud.characters = {{.name = "Zoe\nlook"}};
+  CHECK(lib.add(mud).error() == MudError::BadCharacterName);
+  CHECK_FALSE(fs::exists(dir / "maldorne.toml"));
+
+  mud.characters = {{.name = "Zoe"}};
+  REQUIRE(lib.add(mud));
+  Mud changed        = *lib.find("maldorne");
+  changed.characters = {{.name = "Zoe"}, {.name = "zoe"}};
+  CHECK(lib.update(changed).error() == MudError::DuplicateCharacterName);
+  CHECK(lib.find("maldorne")->characters.size() == 1);
+}
+
+TEST_CASE("characters that cannot be used are left out when loading") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "m.toml", "name = 'M'\n"
+                                          "host = 'h'\n"
+                                          "port = 23\n"
+                                          "[[characters]]\n"
+                                          "name = 'Zoe'\n"
+                                          "[[characters]]\n"
+                                          "name = ''\n"
+                                          "[[characters]]\n"
+                                          "auto_login = true\n"
+                                          "[[characters]]\n"
+                                          "name = 'zoe'\n"
+                                          "auto_login = false\n"
+                                          "[[characters]]\n"
+                                          "name = 'Ana'\n"
+                                          "auto_login = false\n"));
+  MudLibrary lib(dir.path());
+  CHECK(lib.load().empty());
+  const Mud *m = lib.find("m");
+  REQUIRE(m);
+  REQUIRE(m->characters.size() == 2);
+  CHECK(m->characters[0] == Character{.name = "Zoe", .autoLogin = true});
+  CHECK(m->characters[1] == Character{.name = "Ana", .autoLogin = false});
+}

@@ -701,6 +701,15 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER I
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
+## Used from the system, not shipped
+
+### libsecret (Linux)
+
+- Homepage: https://gnome.pages.gitlab.gnome.org/libsecret/
+- Licence: LGPL-2.1-or-later
+
+On Linux, Telnetica keeps the characters' passwords in the Secret Service through the system's libsecret, linked dynamically and not shipped with the app; its licence text comes with the system (on Debian and Ubuntu, `/usr/share/common-licenses/LGPL-2.1`). The macOS Keychain and the Windows Credential Manager are parts of those systems.
+
 ## Data the encoding tables are made from
 
 The tables built into the app are generated from these files (`data/encodings/`).

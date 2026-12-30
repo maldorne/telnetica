@@ -90,6 +90,13 @@ if has_config("tls") then
     end
 end
 
+-- Linux password store (src/app/secrets/libsecret.cpp): the system's
+-- libsecret (libsecret-1-dev), LGPL-2.1+, linked dynamically. Without it the
+-- app builds with no password store: characters log in by name only.
+if is_plat("linux") and not has_config("fuzz") then
+    add_requires("pkgconfig::libsecret-1", {optional = true})
+end
+
 -- Asio and Beast (WebSocket); header-only, nothing of Boost is linked.
 add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
 
@@ -341,7 +348,7 @@ target("a11y-spike")
 -- The application.
 target("telnetica")
     set_kind("binary")
-    add_files("src/app/*.cpp")
+    add_files("src/app/*.cpp", "src/app/secrets/*.cpp")
     add_includedirs("src")
     add_deps("telnetica-core")
     add_packages("telnetica-wxwidgets")
@@ -353,18 +360,26 @@ target("telnetica")
         remove_files("src/app/platform_other.cpp")
         add_files("src/app/mac/*.mm")
         add_mxflags("-fobjc-arc")
-        add_frameworks("Cocoa", "QuartzCore")
+        -- Security and CoreFoundation: the keychain.
+        add_frameworks("Cocoa", "QuartzCore", "Security", "CoreFoundation")
         mac_bundle("Telnetica", "telnetica", "org.maldorne.telnetica")
     else
         stage_locale()
     end
     if is_plat("linux") then
+        add_packages("pkgconfig::libsecret-1")
+        on_config(function (target)
+            if target:pkg("pkgconfig::libsecret-1") then
+                target:add("defines", "TELNETICA_LIBSECRET")
+            end
+        end)
         -- The window icons, built into the binary (src/app/app_icon.cpp).
         add_rules("utils.bin2c", {extensions = {".png"}})
         add_files("resources/icon/window-*.png")
     end
     if is_plat("windows") then
         add_files("src/app/windows/telnetica.rc")
+        add_syslinks("advapi32")  -- Credential Manager
         -- A window app: wxIMPLEMENT_APP provides WinMain.
         add_ldflags("/SUBSYSTEM:WINDOWS", {force = true})
     end

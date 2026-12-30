@@ -71,6 +71,20 @@ namespace telnetica::config {
           m.encoding = std::string(info->id);
       m.preset = t["preset"].value_or(std::string{});
       m.notes  = t["notes"].value_or(std::string{});
+      // A character that cannot be used (no name, a name used already) is
+      // left out; the MUD is still loaded, and the next save drops it.
+      if (const auto *list = t["characters"].as_array()) {
+        for (const auto &node : *list) {
+          const auto *entry = node.as_table();
+          if (!entry)
+            continue;
+          std::vector<Character> one = m.characters;
+          one.push_back({.name      = (*entry)["name"].value_or(std::string{}),
+                         .autoLogin = (*entry)["auto_login"].value_or(true)});
+          if (normalizeCharacters(one))
+            m.characters = std::move(one);
+        }
+      }
       return m;
     }
 
@@ -87,7 +101,7 @@ namespace telnetica::config {
       if (!path || !isSubprotocolList(mud.subprotocol))
         return std::unexpected(MudError::BadPath);
       mud.path = *path;
-      return {};
+      return normalizeCharacters(mud.characters);
     }
 
     std::string formatMud(const Mud &m) {
@@ -105,6 +119,13 @@ namespace telnetica::config {
         t.insert("preset", m.preset);
       if (!m.notes.empty())
         t.insert("notes", m.notes);
+      if (!m.characters.empty()) {
+        toml::array list;
+        for (const auto &c : m.characters)
+          list.push_back(
+              toml::table{{"name", c.name}, {"auto_login", c.autoLogin}});
+        t.insert("characters", std::move(list));
+      }
       return formatToml(t);
     }
 
@@ -169,6 +190,30 @@ namespace telnetica::config {
         return true;
       text.remove_prefix(comma + 1);
     }
+  }
+
+  std::expected<void, MudError>
+  normalizeCharacters(std::vector<Character> &characters) {
+    std::set<std::string, std::less<>> seen;
+    for (auto &c : characters) {
+      c.name = std::string(trimAscii(c.name));
+      if (c.name.empty())
+        return std::unexpected(MudError::EmptyCharacterName);
+      for (const char ch : c.name)
+        if (static_cast<unsigned char>(ch) < 0x20 || ch == 0x7F)
+          return std::unexpected(MudError::BadCharacterName);
+      if (!seen.insert(foldForSearch(c.name)).second)
+        return std::unexpected(MudError::DuplicateCharacterName);
+    }
+    return {};
+  }
+
+  const Character *findCharacter(const Mud &mud, std::string_view name) {
+    const std::string key = foldForSearch(trimAscii(name));
+    for (const auto &c : mud.characters)
+      if (foldForSearch(c.name) == key)
+        return &c;
+    return nullptr;
   }
 
   bool isReservedDeviceName(std::string_view id) {

@@ -6,6 +6,8 @@
 #include <boost/asio/ip/address.hpp>
 #include <boost/asio/ip/tcp.hpp>
 
+#include "testmud/connection.hpp"
+
 namespace testmud {
 
   // Accepts connections and runs the scenario menu on each one, for as long
@@ -13,7 +15,7 @@ namespace testmud {
   class Server {
   public:
     Server(boost::asio::io_context &io, const boost::asio::ip::address &address,
-           std::uint16_t port);
+           std::uint16_t port, Greeting greeting = Greeting::Menu);
 
     std::uint16_t port() const;
 

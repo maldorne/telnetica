@@ -41,8 +41,8 @@ namespace testmud {
         "Telnetica test MUD\n"
         "Scenarios: ansi, room, echo, prompt, flood [lines], disconnect,\n"
         "           telnet, telnet-options [charsets], encodings [id],\n"
-        "           compress [split|broken], compress-input, say <text>,\n"
-        "           help, quit\n";
+        "           compress [split|broken], compress-input, password-plain,\n"
+        "           say <text>, help, quit\n";
 
     // One line per script the single-byte encodings cover; each encoding
     // shows its own lines and '?' for the rest.
@@ -104,7 +104,7 @@ namespace testmud {
       explicit Connection(std::unique_ptr<Stream> stream)
           : stream_(std::move(stream)), telnet_(serverParser()) {}
 
-      asio::awaitable<void> run();
+      asio::awaitable<void> run(Greeting greeting);
 
     private:
       asio::awaitable<void> send(std::string_view text);
@@ -120,6 +120,8 @@ namespace testmud {
       asio::awaitable<void> ansi();
       asio::awaitable<void> room();
       asio::awaitable<void> echo();
+      asio::awaitable<bool> login(bool hideEcho);
+      asio::awaitable<void> plainPassword();
       asio::awaitable<void> prompts();
       asio::awaitable<void> flood(std::size_t lines);
       asio::awaitable<void> cut();
@@ -143,7 +145,10 @@ namespace testmud {
       bool                                      broken_ = false;
     };
 
-    asio::awaitable<void> Connection::run() {
+    asio::awaitable<void> Connection::run(Greeting greeting) {
+      if (greeting != Greeting::Menu &&
+          !co_await login(greeting == Greeting::Login))
+        co_return;
       co_await send(menu);
       co_await prompt();
       while (auto line = co_await readLine()) {
@@ -171,6 +176,8 @@ namespace testmud {
           co_await room();
         } else if (command == "echo") {
           co_await echo();
+        } else if (command == "password-plain") {
+          co_await plainPassword();
         } else if (command == "prompt") {
           co_await prompts();
         } else if (command == "flood") {
@@ -367,6 +374,60 @@ namespace testmud {
       co_await sendRaw(std::move(wont));
       co_await send(std::format("\nPassword accepted ({} characters).\n",
                                 characters(*line)));
+    }
+
+    // A login as MUDs ask for one: the name at a prompt with no GA after it
+    // (a partial line), "nobody" or a blank line asking again; then the
+    // password, with the echo turned off and a GA (`hideEcho`) or with the
+    // echo left on and no GA. Any password is accepted. False when the
+    // client left.
+    asio::awaitable<bool> Connection::login(bool hideEcho) {
+      co_await send("Welcome to the Telnetica test MUD.\n");
+      std::string name;
+      for (;;) {
+        co_await send("By what name are you known? ");
+        const auto line = co_await readLine();
+        if (!line)
+          co_return false;
+        name = *line;
+        if (name == "nobody") {
+          co_await send("There is no one by that name.\n");
+          continue;
+        }
+        if (!name.empty())
+          break;
+      }
+      std::string bytes = wire("Password: ");
+      if (hideEcho) {
+        telnet_.enable(telnet::Side::Local, opt::Echo, bytes);
+        telnet::Parser::commandBytes(cmd::Ga, bytes);
+      }
+      co_await sendRaw(std::move(bytes));
+      const auto password = co_await readLine();
+      if (!password)
+        co_return false;
+      if (hideEcho) {
+        // The client did not echo the end of the line either.
+        std::string wont;
+        telnet_.disable(telnet::Side::Local, opt::Echo, wont);
+        co_await sendRaw(std::move(wont));
+        co_await send("\n");
+      }
+      co_await send(std::format("Welcome, {}. Your password has {} "
+                                "characters.\n",
+                                name, characters(*password)));
+      co_return true;
+    }
+
+    // A password asked for with the echo left on, as some MUDs do: the
+    // client should hide the line typed next all the same.
+    asio::awaitable<void> Connection::plainPassword() {
+      std::string bytes = wire("Password: ");
+      telnet::Parser::commandBytes(cmd::Ga, bytes);
+      co_await sendRaw(std::move(bytes));
+      if (const auto line = co_await readLine())
+        co_await send(std::format("Password accepted ({} characters).\n",
+                                  characters(*line)));
     }
 
     asio::awaitable<void> Connection::prompts() {
@@ -651,9 +712,10 @@ namespace testmud {
 
   }  // namespace
 
-  asio::awaitable<void> runConnection(std::unique_ptr<Stream> stream) {
+  asio::awaitable<void> runConnection(std::unique_ptr<Stream> stream,
+                                      Greeting                greeting) {
     Connection connection(std::move(stream));
-    co_await connection.run();
+    co_await connection.run(greeting);
   }
 
 }  // namespace testmud

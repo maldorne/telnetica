@@ -15,11 +15,12 @@ namespace testmud {
 
   namespace {
 
-    asio::awaitable<void> acceptLoop(tcp::acceptor &acceptor) {
+    asio::awaitable<void> acceptLoop(tcp::acceptor &acceptor,
+                                     Greeting       greeting) {
       for (;;) {
         tcp::socket socket = co_await acceptor.async_accept(asio::use_awaitable);
         asio::co_spawn(acceptor.get_executor(),
-                       runConnection(makeStream(std::move(socket))),
+                       runConnection(makeStream(std::move(socket)), greeting),
                        asio::detached);
       }
     }
@@ -27,9 +28,9 @@ namespace testmud {
   }  // namespace
 
   Server::Server(asio::io_context &io, const asio::ip::address &address,
-                 std::uint16_t port)
+                 std::uint16_t port, Greeting greeting)
       : acceptor_(io, tcp::endpoint(address, port)) {
-    asio::co_spawn(io, acceptLoop(acceptor_), asio::detached);
+    asio::co_spawn(io, acceptLoop(acceptor_, greeting), asio::detached);
   }
 
   std::uint16_t Server::port() const {
