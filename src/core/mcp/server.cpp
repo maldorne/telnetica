@@ -316,6 +316,9 @@ namespace telnetica::mcp {
         return static_cast<std::int64_t>(v->as_uint64());
       if (v->is_double()) {
         const double d = v->as_double();
+        // Out of range, the conversion below is undefined.
+        if (!(d > -9.0e18 && d < 9.0e18))
+          return std::nullopt;
         if (d == static_cast<double>(static_cast<std::int64_t>(d)))
           return static_cast<std::int64_t>(d);
       }

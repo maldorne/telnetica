@@ -561,6 +561,17 @@ TEST_CASE("mcp: wait_for looks at the start of long lines, a little at a "
   CHECK(text(result).find("done x") != std::string::npos);
 }
 
+TEST_CASE("mcp: a number too large for a whole number is refused") {
+  // Converting it would be undefined behaviour (caught by UBSan builds).
+  Fixture f;
+  f.host->connectNow();
+  for (const double n : {1e300, -1e300, 9.3e18}) {
+    CHECK(isError(f.tool("send", {{"command", "look"}, {"timeout_ms", n}})));
+    CHECK(isError(f.tool("read_output", {{"lines", n}})));
+  }
+  CHECK(f.host->sent.empty());
+}
+
 TEST_CASE("mcp: a wait_for that is not a regular expression is refused") {
   Fixture f;
   f.host->connectNow();
