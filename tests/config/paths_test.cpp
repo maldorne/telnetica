@@ -37,6 +37,7 @@ TEST_CASE("macOS keeps configuration and data in Application Support") {
   CHECK(p->mudsDir() == dir / "muds");
   CHECK(p->historyDir() == dir / "history");
   CHECK(p->logFile() == dir / "telnetica.log");
+  CHECK(p->sessionLogsDir() == dir / "logs");
 }
 
 TEST_CASE("Windows keeps everything under APPDATA") {

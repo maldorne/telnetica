@@ -131,6 +131,8 @@ namespace telnetica::config {
             static_cast<std::int64_t>(kMaxScrollback)));
       if (auto v = r.get<bool>("general.local_echo"))
         s.localEcho = *v;
+      if (auto v = r.get<bool>("logging.every_session"))
+        s.logSessions = *v;
       if (auto v = r.get<bool>("accessibility.announce_lines"))
         s.announceLines = *v;
       if (auto v = r.get<std::string>("accessibility.contrast")) {
@@ -178,6 +180,7 @@ namespace telnetica::config {
                          {"scrollback_lines",
                           static_cast<std::int64_t>(s.scrollbackLines)},
                          {"local_echo", s.localEcho}});
+    t.insert("logging", toml::table{{"every_session", s.logSessions}});
     t.insert("accessibility", toml::table{{"announce_lines", s.announceLines},
                                           {"contrast", contrastWord(s.contrast)}});
     if (s.last)

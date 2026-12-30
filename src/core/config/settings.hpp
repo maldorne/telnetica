@@ -53,6 +53,7 @@ namespace telnetica::config {
     Contrast                      contrast        = Contrast::System;
     std::size_t                   scrollbackLines = kDefaultScrollback;
     std::string                   defaultEncoding = "utf-8";
+    bool logSessions = false;  // a log file for every session
     std::optional<LastConnection> last;
     bool operator==(const Settings &) const = default;
   };

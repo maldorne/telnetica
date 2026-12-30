@@ -30,6 +30,7 @@ TEST_CASE("settings survive a save and a load") {
   s.announceLines   = false;
   s.scrollbackLines = 5000;
   s.defaultEncoding = "iso-8859-1";
+  s.logSessions     = true;
   s.last = LastConnection{"maldorne", "mud.maldorne.org", 4000, "iso-8859-1"};
   REQUIRE(writeFileAtomic(dir / "settings.toml", formatSettings(s)));
   CHECK(loadSettings(dir / "settings.toml").settings == s);
@@ -55,8 +56,10 @@ TEST_CASE("out-of-range values are clamped and wrong ones ignored") {
                           "[appearance]\nsize = 200\n"
                           "[general]\nscrollback_lines = 10\n"
                           "local_echo = \"yes\"\nlanguage = \"tlh\"\n"
-                          "default_encoding = \"nope\"\n"));
+                          "default_encoding = \"nope\"\n"
+                          "[logging]\nevery_session = \"always\"\n"));
   const auto s = loadSettings(dir / "settings.toml").settings;
+  CHECK_FALSE(s.logSessions);
   CHECK(s.fontSize == kMaxFontSize);
   CHECK(s.scrollbackLines == kMinScrollback);
   CHECK(s.localEcho);
