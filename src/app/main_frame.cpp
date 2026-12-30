@@ -1080,7 +1080,7 @@ namespace telnetica::app {
       output_->appendSystem(
           wxString::Format(tr("Trusted the certificate of %s."), where));
     if (session_)
-      session_->trustCertificate(trust);
+      session_->trustCertificate(std::move(c), trust);
   }
 
   void MainFrame::onState(SessionState state, Failure failure, NetworkError error) {

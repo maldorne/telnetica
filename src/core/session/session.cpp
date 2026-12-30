@@ -177,9 +177,12 @@ namespace telnetica {
     });
   }
 
-  void Session::trustCertificate(bool trust) {
-    asio::post(io_,
-               [self = shared_from_this(), trust] { self->doTrust(trust); });
+  void Session::trustCertificate(net::CertificateInfo certificate,
+                                 bool                 trust) {
+    asio::post(io_, [self = shared_from_this(),
+                     certificate = std::move(certificate), trust] {
+      self->doTrust(certificate, trust);
+    });
   }
 
   void Session::setWindowSize(unsigned columns, unsigned rows) {
@@ -335,8 +338,9 @@ namespace telnetica {
     }
   }
 
-  void Session::doTrust(bool trust) {
-    if (!pendingTrust_ || state_ != SessionState::Connecting)
+  void Session::doTrust(const net::CertificateInfo &certificate, bool trust) {
+    if (!pendingTrust_ || state_ != SessionState::Connecting ||
+        *pendingTrust_ != certificate)
       return;
     if (!trust) {
       fail(Failure::CertificateRejected);

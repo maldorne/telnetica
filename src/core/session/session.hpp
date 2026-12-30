@@ -162,16 +162,17 @@ namespace telnetica {
     // NAWS when it asks for it, and again whenever it changes. Kept across
     // connections.
     void setWindowSize(unsigned columns, unsigned rows);
-    // The answer to certificateNeedsTrust: true pins the key for the server
-    // and connects; false ends the attempt (CertificateRejected). Ignored
-    // when no certificate is waiting.
-    void trustCertificate(bool trust);
+    // The answer to certificateNeedsTrust about `certificate`: true pins
+    // the key for the server and connects; false ends the attempt
+    // (CertificateRejected). Ignored when that certificate is not the one
+    // waiting: a late answer never trusts another connection's.
+    void trustCertificate(net::CertificateInfo certificate, bool trust);
 
   private:
     void doConnect(ConnectOptions options);
     void        connected();
     void        checkCertificate();
-    void        doTrust(bool trust);
+    void        doTrust(const net::CertificateInfo &certificate, bool trust);
     void doSend(const std::string &line, InputKind kind);
     void startRead();
     void receive(std::string_view bytes);

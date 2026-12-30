@@ -656,7 +656,7 @@ TEST_CASE(
   CHECK(seen.states.back().first == SessionState::Connecting);
   CHECK(seen.text.empty());
 
-  f.session->trustCertificate(true);
+  f.session->trustCertificate(f.recorder->snapshot().certificates.back(), true);
   REQUIRE(f.recorder->waitFor(has("Telnetica test MUD")));
   const auto pin = f.hosts->find("127.0.0.1", f.mud.tlsPort());
   REQUIRE(pin);
@@ -675,13 +675,13 @@ TEST_CASE("a certificate not trusted ends the attempt and pins nothing") {
   f.connect();
   REQUIRE(f.recorder->waitFor(
       [](const auto &s) { return !s.certificates.empty(); }));
-  f.session->trustCertificate(false);
+  f.session->trustCertificate(f.recorder->snapshot().certificates.back(), false);
   CHECK(f.recorder->waitFor(
       lastState(SessionState::Disconnected, Failure::CertificateRejected)));
   CHECK_FALSE(f.hosts->find("127.0.0.1", f.mud.tlsPort()));
   CHECK(f.count(SessionState::Connected) == 0);
   // A late answer changes nothing.
-  f.session->trustCertificate(true);
+  f.session->trustCertificate(f.recorder->snapshot().certificates.back(), true);
   CHECK_FALSE(f.recorder->waitFor(connections(1), 300ms));
 }
 
@@ -711,7 +711,7 @@ TEST_CASE("over TLS the MTTS bitmask has the TLS bit") {
   f.connect();
   REQUIRE(f.recorder->waitFor(
       [](const auto &s) { return !s.certificates.empty(); }));
-  f.session->trustCertificate(true);
+  f.session->trustCertificate(f.recorder->snapshot().certificates.back(), true);
   REQUIRE(f.recorder->waitFor(has("Telnetica test MUD")));
   f.session->sendInput("telnet-options");
   CHECK(f.recorder->waitFor(
@@ -832,7 +832,7 @@ TEST_CASE("over wss the certificate is trusted on first use, as over TLS") {
   CHECK(seen.states.back().first == SessionState::Connecting);
   CHECK(seen.text.empty());
 
-  f.session->trustCertificate(true);
+  f.session->trustCertificate(f.recorder->snapshot().certificates.back(), true);
   REQUIRE(f.recorder->waitFor(has("Telnetica test MUD")));
   REQUIRE(f.hosts->find("127.0.0.1", f.mud.wsPort()));
   f.session->sendInput("telnet-options");
@@ -851,7 +851,7 @@ TEST_CASE("wss refused by the user, or to a telnet port, does not connect") {
     f.connect(telnetica::TransportKind::Wss);
     REQUIRE(f.recorder->waitFor(
         [](const auto &s) { return !s.certificates.empty(); }));
-    f.session->trustCertificate(false);
+    f.session->trustCertificate(f.recorder->snapshot().certificates.back(), false);
     CHECK(f.recorder->waitFor(
         lastState(SessionState::Disconnected, Failure::CertificateRejected)));
     CHECK_FALSE(f.hosts->find("127.0.0.1", f.mud.wsPort()));
@@ -862,6 +862,36 @@ TEST_CASE("wss refused by the user, or to a telnet port, does not connect") {
     CHECK(f.recorder->waitFor(
         lastState(SessionState::Disconnected, Failure::TlsHandshake)));
   }
+}
+
+TEST_CASE("a late trust answer never trusts another connection's certificate") {
+  WsFixture f;
+  // Asked about the TLS port's certificate...
+  telnetica::ConnectOptions o;
+  o.host       = "127.0.0.1";
+  o.port       = f.mud.tlsPort();
+  o.transport  = telnetica::TransportKind::Tls;
+  o.knownHosts = f.hosts;
+  f.session->connect(o);
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return s.certificates.size() == 1; }));
+  const auto first = f.recorder->snapshot().certificates[0];
+  // ...then another connection is asked for before the answer.
+  f.connect(telnetica::TransportKind::Wss);
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return s.certificates.size() == 2; }));
+  const auto second = f.recorder->snapshot().certificates[1];
+  REQUIRE(second.port == f.mud.wsPort());
+
+  // The answer about the first one is not taken for the second.
+  f.session->trustCertificate(first, true);
+  CHECK_FALSE(f.recorder->waitFor(has("Telnetica test MUD"), 300ms));
+  CHECK_FALSE(f.hosts->find("127.0.0.1", f.mud.wsPort()));
+  CHECK_FALSE(f.hosts->find("127.0.0.1", f.mud.tlsPort()));
+
+  f.session->trustCertificate(second, true);
+  CHECK(f.recorder->waitFor(has("Telnetica test MUD")));
+  CHECK(f.hosts->find("127.0.0.1", f.mud.wsPort()));
 }
 
 #endif
