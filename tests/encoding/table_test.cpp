@@ -16,6 +16,8 @@ TEST_CASE("every single-byte encoding decodes as its public data file says") {
     CAPTURE(entry.id);
     const auto *info = enc::findEncoding(entry.id);
     REQUIRE(info);
+    if (info->kind != enc::Kind::SingleByte)
+      continue;  // multi-byte: cjk_test.cpp
     const auto mapping = readMapping(entry.file);
     REQUIRE(mapping.size() >= 64);
     auto decoder = enc::makeDecoder(*info);
@@ -40,7 +42,7 @@ TEST_CASE("every single-byte encoding decodes as its public data file says") {
 
 TEST_CASE("every defined byte survives a round trip") {
   for (const auto &info : enc::encodings()) {
-    if (info.kind == enc::Kind::Utf8)
+    if (info.kind != enc::Kind::SingleByte && info.kind != enc::Kind::Ascii)
       continue;
     auto decoder = enc::makeDecoder(info);
     auto encoder = enc::makeEncoder(info);

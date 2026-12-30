@@ -1,5 +1,6 @@
 # Encodings Telnetica supports, in menu order.
-# id | display name | aliases (comma-separated) | data file ("-": built in)
+# id | display name | aliases (comma-separated) | data files ("-": built in;
+# several, comma-separated, for the multi-byte encodings)
 utf-8 | Unicode (UTF-8) | utf8,unicode-1-1-utf-8 | -
 ascii | ASCII | us-ascii,ansi_x3.4-1968 | -
 iso-8859-1 | Western (ISO-8859-1) | latin1,iso8859-1,l1 | 8859-1.txt
@@ -36,3 +37,10 @@ windows-1256 | Arabic (Windows-1256) | cp1256 | index-windows-1256.txt
 iso-8859-11 | Thai (ISO-8859-11) | iso8859-11 | 8859-11.txt
 windows-874 | Thai (Windows-874) | cp874 | index-windows-874.txt
 windows-1258 | Vietnamese (Windows-1258) | cp1258 | index-windows-1258.txt
+gbk | Chinese Simplified (GBK) | gb2312,chinese,csgb2312,csiso58gb231280,gb_2312,gb_2312-80,iso-ir-58,x-gbk,euc-cn,cp936,ms936,windows-936 | index-gb18030.txt,index-gb18030-ranges.txt
+gb18030 | Chinese Simplified (GB18030) | csgb18030 | index-gb18030.txt,index-gb18030-ranges.txt
+big5 | Chinese Traditional (Big5-HKSCS) | big5-hkscs,cn-big5,csbig5,x-x-big5,cp950 | index-big5.txt
+shift_jis | Japanese (Shift_JIS) | sjis,shift-jis,ms_kanji,csshiftjis,ms932,cp932,windows-31j,x-sjis | index-jis0208.txt
+euc-jp | Japanese (EUC-JP) | eucjp,x-euc-jp,cseucpkdfmtjapanese,ujis | index-jis0208.txt,index-jis0212.txt
+iso-2022-jp | Japanese (ISO-2022-JP) | csiso2022jp | index-jis0208.txt,index-iso-2022-jp-katakana.txt
+euc-kr | Korean (EUC-KR) | cp949,windows-949,uhc,korean,ks_c_5601-1987,ks_c_5601-1989,ksc5601,ksc_5601,cseuckr,csksc56011987,iso-ir-149 | index-euc-kr.txt

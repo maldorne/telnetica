@@ -11,7 +11,15 @@ namespace telnetica::encoding {
   enum class Kind : std::uint8_t {
     Utf8,
     Ascii,
-    SingleByte
+    SingleByte,
+    // The multi-byte encodings of the WHATWG Encoding Standard.
+    Gbk,
+    Gb18030,
+    Big5,
+    ShiftJis,
+    EucJp,
+    Iso2022Jp,
+    EucKr
   };
 
   struct EncodingInfo {

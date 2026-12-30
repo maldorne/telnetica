@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/encoding/cjk.hpp"
 #include "core/encoding/utf8.hpp"
 
 namespace telnetica::encoding {
@@ -210,12 +211,16 @@ namespace telnetica::encoding {
   std::unique_ptr<Decoder> makeDecoder(const EncodingInfo &info) {
     if (info.kind == Kind::Utf8)
       return std::make_unique<Utf8Decoder>();
+    if (auto decoder = cjk::makeDecoder(info.kind))
+      return decoder;
     return std::make_unique<SingleByteDecoder>(info.table);
   }
 
   std::unique_ptr<Encoder> makeEncoder(const EncodingInfo &info) {
     if (info.kind == Kind::Utf8)
       return std::make_unique<Utf8Encoder>();
+    if (auto encoder = cjk::makeEncoder(info.kind))
+      return encoder;
     return std::make_unique<SingleByteEncoder>(info.table);
   }
 

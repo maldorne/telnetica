@@ -18,7 +18,7 @@ TEST_CASE("encodings are found by id or alias, ignoring case") {
 }
 
 TEST_CASE("the registry is well formed") {
-  CHECK(enc::encodings().size() == 36);
+  CHECK(enc::encodings().size() == 43);
   CHECK(enc::encodings()[0].id == "utf-8");
   std::set<std::string> names;
   for (const auto &info : enc::encodings()) {
@@ -37,7 +37,6 @@ TEST_CASE("the registry is well formed") {
         break;
       start = comma + 1;
     }
-    if (info.kind == enc::Kind::SingleByte)
-      CHECK(info.table != nullptr);
+    CHECK((info.table != nullptr) == (info.kind == enc::Kind::SingleByte));
   }
 }
