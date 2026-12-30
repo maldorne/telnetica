@@ -133,6 +133,8 @@ namespace telnetica::config {
             static_cast<std::int64_t>(kMaxScrollback)));
       if (auto v = r.get<bool>("general.local_echo"))
         s.localEcho = *v;
+      if (auto v = r.get<bool>("general.check_updates"))
+        s.checkUpdates = *v;
       if (auto v = r.get<bool>("logging.every_session"))
         s.logSessions = *v;
       if (auto v = r.get<bool>("agents.enabled"))
@@ -201,7 +203,8 @@ namespace telnetica::config {
                          {"default_encoding", s.defaultEncoding},
                          {"scrollback_lines",
                           static_cast<std::int64_t>(s.scrollbackLines)},
-                         {"local_echo", s.localEcho}});
+                         {"local_echo", s.localEcho},
+                         {"check_updates", s.checkUpdates}});
     t.insert("logging", toml::table{{"every_session", s.logSessions}});
     t.insert("agents", toml::table{{"enabled", s.agentsEnabled},
                                    {"port", s.agentPort},

@@ -68,6 +68,9 @@ namespace telnetica::config {
     int  agentPort     = kDefaultAgentPort;
     // The warning that many MUDs forbid automated play was accepted.
     bool                          agentsNoticeShown = false;
+    // Telnetica asks GitHub once a day, at start, whether a newer release
+    // is out.
+    bool                          checkUpdates = true;
     std::optional<LastConnection> last;
     bool operator==(const Settings &) const = default;
   };

@@ -34,6 +34,7 @@ TEST_CASE("settings survive a save and a load") {
   s.agentsEnabled     = true;
   s.agentPort         = 5200;
   s.agentsNoticeShown = true;
+  s.checkUpdates      = false;
   s.last = LastConnection{"maldorne", "mud.maldorne.org", 4000, "iso-8859-1",
                           telnetica::TransportKind::Tls};
   s.last->character = "Zoe";
@@ -262,4 +263,18 @@ TEST_CASE("AI agents are off by default, on port 5155") {
   CHECK_FALSE(s.agentsEnabled);
   CHECK(s.agentPort == 5155);
   CHECK_FALSE(s.agentsNoticeShown);
+}
+
+TEST_CASE("updates are checked at start unless turned off") {
+  CHECK(Settings{}.checkUpdates);
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "settings.toml",
+                          "[general]\ncheck_updates = false\n"));
+  CHECK_FALSE(loadSettings(dir / "settings.toml").settings.checkUpdates);
+  REQUIRE(writeFileAtomic(dir / "settings.toml",
+                          "[general]\ncheck_updates = \"no\"\n"));
+  const auto load = loadSettings(dir / "settings.toml");
+  CHECK(load.settings.checkUpdates);
+  REQUIRE(load.problems.size() == 1);
+  CHECK(load.problems[0].detail == "general.check_updates");
 }
