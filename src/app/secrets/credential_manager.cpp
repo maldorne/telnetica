@@ -59,7 +59,8 @@ namespace telnetica::app {
             reinterpret_cast<const char *>(credential->CredentialBlob),
             credential->CredentialBlobSize);
         // The system's copy is wiped before it goes back to the heap.
-        SecureZeroMemory(credential->CredentialBlob, credential->CredentialBlobSize);
+        SecureZeroMemory(credential->CredentialBlob,
+                         credential->CredentialBlobSize);
         CredFree(credential);
         return std::optional<std::string>(std::move(password));
       }
