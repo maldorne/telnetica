@@ -32,7 +32,7 @@ Extract the `.zip` file to a folder of your choice and run `telnetica.exe` from 
 
 ### Linux
 
-Extract the `.tar.gz` file and run `telnetica` from the folder it creates. Telnetica needs GTK 3, which most desktop distributions already have.
+Extract the `.tar.gz` file and run `telnetica` from the folder it creates. Telnetica needs GTK 3 and OpenSSL 3, which most desktop distributions already have.
 
 To have Telnetica in the applications menu, with its icon, copy the `share` folder from the package into `~/.local/share` and put a link to `telnetica` somewhere on your `PATH`:
 
@@ -49,7 +49,7 @@ If you have no MUD at hand, the [test MUD](/reference/test-mud.html) that comes 
 
 ## Where settings live
 
-Telnetica keeps `settings.toml` and a `muds` folder (one file per saved MUD) in its configuration folder. Command history (`history`), [session logs](/guide/logging.html) (`logs`) and the debug log (`telnetica.log`) go in its data folder. Both are the same folder except on Linux.
+Telnetica keeps `settings.toml`, a `muds` folder (one file per saved MUD) and `known_hosts.toml` (the [certificates you trusted](/guide/connecting.html#certificates)) in its configuration folder. Command history (`history`), [session logs](/guide/logging.html) (`logs`) and the debug log (`telnetica.log`) go in its data folder. Both are the same folder except on Linux.
 
 | Platform | Configuration | Data |
 |---|---|---|

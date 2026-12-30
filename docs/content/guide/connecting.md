@@ -3,7 +3,7 @@ title: Connecting
 section: Guide
 nav_order: 0
 ---
-Telnetica opens on the connection form. You can connect to any host and port straight away, or save the MUDs you play so they are one click away next time. Connections use plain telnet.
+Telnetica opens on the connection form. You can connect to any host and port straight away, or save the MUDs you play so they are one click away next time. Connections use plain telnet, or telnet inside an encrypted TLS connection when the MUD offers it.
 
 <aside class="quick">
 
@@ -13,26 +13,59 @@ Telnetica opens on the connection form. You can connect to any host and port str
 - **Cmd+R**: reconnect
 - **Cmd+Shift+D**: disconnect
 - **Cmd+Z**: undo a deletion
-- **Port**: empty means 4000
+- **Port**: empty means 4000 (4443 for TLS)
 
 On Windows and Linux, Ctrl instead of Cmd.
 
 </aside>
 
-![The connection form, with a list of saved MUDs above the Name, Host, Port and Encoding fields and the Save as New, Save and Connect buttons](/static/screenshots/connect-form.png)
+![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection and Encoding fields and the Save as New, Save and Connect buttons](/static/screenshots/connect-form.png)
 
 ## The connection form
 
-The form has four fields:
+The form has five fields:
 
 - **Name**: only needed to save the MUD. Its hint reads "Needed only to save".
 - **Host**: a host name or an IP address, such as `mud.example.org`. Do not add a user name, a path or `telnet://`.
-- **Port**: a number from 1 to 65535. Leave it empty to use port 4000.
+- **Port**: a number from 1 to 65535. Leave it empty to use port 4000, or 4443 for TLS.
+- **Connection**, next to the port: "Telnet" or "Telnet over TLS". See [Connection types](#connection-types).
 - **Encoding**: how the MUD's text is turned into characters, in both directions. See [Encodings](/reference/encodings.html) for the list.
 
 Press Enter in any field, or click "Connect", to connect. The form hides and the game output takes its place, with the input line under it. If you did not type a name, the host is used as the name.
 
-On the next launch the form is filled in again: the MUD you last connected to is selected, or, if it was not a saved MUD, its host, port and encoding are filled in.
+On the next launch the form is filled in again: the MUD you last connected to is selected, or, if it was not a saved MUD, its host, port, connection type and encoding are filled in.
+
+## Connection types
+
+- **Telnet**: the usual way to reach a MUD. Everything travels as plain text, your password included, and anyone on the network path can read it.
+- **Telnet over TLS**: the same telnet session inside an encrypted TLS connection (TLS 1.2 or later), on a port the MUD keeps for it. Check the MUD's website or connection page for the port; 992 is the registered one, but most MUDs pick their own.
+
+When you change the connection type, a port that is the usual one for the old type changes to the usual one for the new type: 23 and 992, or 4000 and 4443. Any other port you typed stays as it is.
+
+While a TLS connection is open, the top of the window shows "TLS" after the encoding, for example "Maldorne · UTF-8 · TLS", and saved MUDs that use TLS show "TLS" after their host and port in the list.
+
+## Certificates
+
+A TLS server proves who it is with a certificate. Telnetica first checks it against the authorities your computer trusts, as a web browser does, and against the host name you typed. A certificate that passes connects without any question, and Telnetica does not keep anything about it.
+
+Many MUDs make their own certificate instead of buying one from an authority (a self-signed certificate). Telnetica then uses trust on first use, the way SSH does:
+
+- **The first time** you connect to that host and port, the connection waits and a dialog asks "Trust this certificate?". It says why the certificate could not be verified (for example "It is self-signed: it vouches for itself." or "It was issued for another name than *host*."), and shows the fingerprint of the server's key (SHA-256), who the certificate was issued to and by, and its dates. Nothing has been sent to the server yet, not even your name.
+- **Connect** trusts it: Telnetica remembers the key's fingerprint for that host and port (it pins it) and connects. The output shows "Trusted the certificate of *host*:*port*." **Cancel**, the default, does not connect.
+- **Later connections** with the same key connect without asking. A server that renews its certificate but keeps its key is still recognized.
+- **If the key changes**, Telnetica refuses to connect and says so. Someone may be intercepting the connection; or the MUD may have replaced its certificate. There is no button to connect anyway: if you know the change is genuine (the MUD announced it, or publishes the new fingerprint), remove the old certificate in [Settings](/guide/settings.html), Connections, and connect again to be asked about the new one.
+
+If the MUD publishes its fingerprint, compare it with the one in the dialog before you click Connect. You can also read it yourself with OpenSSL:
+
+```sh
+openssl s_client -connect mud.example.org:4443 </dev/null 2>/dev/null \
+  | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der \
+  | openssl dgst -sha256 -c
+```
+
+The trusted certificates are kept in `known_hosts.toml` in Telnetica's configuration folder, next to the settings.
+
+On macOS, Telnetica trusts the authorities that come with the system; on Windows, the ones in the system's trusted root store; on Linux, the system's certificate bundle. An authority you added yourself to the macOS keychain is not used: such servers go through trust on first use.
 
 ## Saved MUDs
 
@@ -69,7 +102,7 @@ If you type a command while disconnected, the output shows "Not connected. Press
 
 The output shows the state of the connection as it changes:
 
-- "Connecting to *host*:*port*…"
+- "Connecting to *host*:*port*…" ("Connecting to *host*:*port* over TLS…" for TLS)
 - "Connected."
 - "Disconnected. Press ⌘R to reconnect."
 
@@ -87,6 +120,9 @@ When a connection fails or ends, one of these messages appears, followed by "Pre
 | The server closed the connection. | The MUD ended the session. |
 | The connection to *host*:*port* was interrupted. | The connection was reset. |
 | The compressed stream from the server was corrupted. | The server's [compressed text](/reference/telnet-options.html#compression-mccp2-and-mccp3) arrived damaged, and nothing after it can be read. |
+| Could not set up a secure connection with *host*:*port*. Check that the port takes TLS. | The TLS handshake failed. Most often the port is a plain telnet one, or the server only speaks TLS versions older than 1.2. |
+| The certificate of *host*:*port* has a different key from the one you trusted. … | The key changed since you trusted it; see [Certificates](#certificates). |
+| Did not connect: the certificate of *host*:*port* was not trusted. | You chose Cancel when asked about the certificate. |
 | Connection lost: network error *n*. | Another error after the connection was made. |
 | Could not connect to *host*:*port*: network error *n*. | Another error while connecting. |
 
@@ -103,4 +139,4 @@ The form checks the fields before connecting or saving:
 
 ## Problems with saved files
 
-Saved MUDs are stored as one file each in Telnetica's configuration folder. If a file cannot be used when Telnetica starts, the form lists the problem, for example "Could not read *file*, line 3: the port must be a number from 1 to 65535". The other MUDs load as usual.
+Saved MUDs are stored as one file each in Telnetica's configuration folder. If a file cannot be used when Telnetica starts, the form lists the problem, for example "Could not read *file*, line 3: the port must be a number from 1 to 65535". The other MUDs load as usual. A MUD saved with a connection type this version does not know (by a newer Telnetica) is left out rather than connected some other way.

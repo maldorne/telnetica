@@ -14,7 +14,21 @@ xmake run telnetica-testmud          # port 4000
 xmake run telnetica-testmud 4111     # another port, if 4000 is taken
 ```
 
-The command is `telnetica-testmud [port]`, with port 4000 when none is given. It prints the address it listens on and runs until you stop it with Ctrl-C. Then connect Telnetica to host `127.0.0.1` and that port. Several connections can be open at once.
+The command is `telnetica-testmud [port [tls-port]]`, with port 4000 when none is given. It prints the address it listens on and runs until you stop it with Ctrl-C. Then connect Telnetica to host `127.0.0.1` and that port. Several connections can be open at once.
+
+## TLS
+
+The same scenarios are offered over TLS on a second port: *tls-port*, or the first port plus 443 when it is not given (4443 for 4000, 4554 for 4111). At start the server makes a new key and a certificate for it, signed by itself, for the name `localhost` and the address `127.0.0.1`, valid for a year. It prints the port and the key's fingerprint:
+
+```
+telnetica-testmud listening on 127.0.0.1:4000
+TLS on 127.0.0.1:4443, key fingerprint (SHA-256)
+  D8:F3:FB:99:C1:DB:82:FF:97:79:5B:B5:96:C7:FB:D6:93:EF:85:55:0C:03:EE:2D:E6:55:ED:5B:DF:A4:E9:8C
+```
+
+Connect with "Telnet over TLS" to that port and Telnetica asks whether to trust the certificate (see [Certificates](/guide/connecting.html#certificates)); compare the fingerprint with the one printed. As every start makes a new key, connecting again after restarting the test MUD shows the warning for a changed key: remove the old certificate in Settings, Connections, to be asked again.
+
+Builds without TLS (`xmake f --tls=n`) have only the telnet port.
 
 ## Scenarios
 

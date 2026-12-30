@@ -3,7 +3,7 @@ title: Settings
 section: Guide
 nav_order: 4
 ---
-Open the Settings window with Cmd+, (Ctrl+, on Windows and Linux), from the application menu on macOS, or with "Settings" in the command palette. It has three tabs: General, Appearance and Accessibility.
+Open the Settings window with Cmd+, (Ctrl+, on Windows and Linux), from the application menu on macOS, or with "Settings" in the command palette. It has four tabs: General, Appearance, Connections and Accessibility.
 
 Each change takes effect at once and is saved straight away. If the settings file cannot be written, the tab shows "Could not save settings."
 
@@ -33,6 +33,12 @@ Each change takes effect at once and is saved straight away. If the settings fil
 
 Below the controls, a preview shows a few lines of sample game text, a prompt and an echoed command in the chosen theme, font, size and contrast.
 
+## Connections
+
+**Trusted certificates:** the TLS servers whose certificate you trusted the first time you connected (see [Certificates](/guide/connecting.html#certificates)), one per host and port, with the date you trusted it and the start of its key's fingerprint. "None yet" shows while the list is empty. The note under it says "Certificates you trusted the first time you connected. Remove one to be asked again".
+
+**Remove:** forgets the selected certificate (the Delete key does the same in the list). The next connection to that server asks again. This is how you accept a server's new key after Telnetica refused to connect because it changed. Certificates the system's authorities vouch for never appear here.
+
 ## Accessibility
 
 **VoiceOver:** the "Announce new lines with VoiceOver" checkbox. When it is on and VoiceOver is running, new game text is read aloud as it arrives. The note under it says "New game text is read aloud as it arrives". It is on by default.
@@ -41,4 +47,4 @@ On Windows and Linux the label is "Screen reader:" and the checkbox reads "Annou
 
 ## Where settings are kept
 
-Settings are stored in a file named `settings.toml` in Telnetica's configuration folder, next to the `muds` folder that holds the saved MUDs. If the file cannot be read when Telnetica starts, the connection form shows why, for example "Could not read *file*, line 4: the file is not valid TOML", and the defaults are used. A setting with a value of the wrong type is ignored and reported, for example "*name* must be true or false, so it was ignored".
+Settings are stored in a file named `settings.toml` in Telnetica's configuration folder, next to the `muds` folder that holds the saved MUDs and `known_hosts.toml`, which holds the trusted certificates. If the file cannot be read when Telnetica starts, the connection form shows why, for example "Could not read *file*, line 4: the file is not valid TOML", and the defaults are used. A setting with a value of the wrong type is ignored and reported, for example "*name* must be true or false, so it was ignored".
