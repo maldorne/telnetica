@@ -2,6 +2,7 @@
 #include <functional>
 #include <string>
 
+#include <wx/app.h>
 #include <wx/timer.h>
 #include <wx/toplevel.h>
 
@@ -15,16 +16,15 @@
 namespace telnetica::app {
 
   namespace {
-    // Runs `step` once, `ms` from now. The timer deletes itself.
-    void after(wxEvtHandler *owner, int ms, std::function<void()> step) {
-      auto *timer = new wxTimer(owner);
-      owner->Bind(wxEVT_TIMER, [timer, step = std::move(step)](wxTimerEvent &event) {
-        if (event.GetTimer().GetId() != timer->GetId()) {
-          event.Skip();
-          return;
-        }
+    // Runs `step` once, `ms` from now. The timer is its own event handler,
+    // so its binding goes with it: a handler bound on the frame would
+    // outlive the timer and be called for the frame's other timers.
+    void after(int ms, std::function<void()> step) {
+      auto *timer = new wxTimer();
+      timer->Bind(wxEVT_TIMER, [timer, step = std::move(step)](wxTimerEvent &) {
         step();
-        delete timer;
+        // Not deleted inside its own event.
+        wxTheApp->CallAfter([timer] { delete timer; });
       });
       timer->StartOnce(ms);
     }
@@ -67,12 +67,12 @@ namespace telnetica::app {
       form_->reload(id);
       rebuildConnectTo();
       showForm();
-      after(this, 600, [this, finish] { finish(this); });
+      after(600, [this, finish] { finish(this); });
       return;
     }
     if (scene == "settings") {
       openSettings();
-      after(this, 600, [this, finish] { finish(otherWindow(this)); });
+      after(600, [this, finish] { finish(otherWindow(this)); });
       return;
     }
 
@@ -89,16 +89,16 @@ namespace telnetica::app {
                                 : scene == "flood"  ? "flood 10000"
                                 : scene == "theme"  ? "room"
                                                     : "ansi";
-    after(this, 800, [this, command] { submit(command, false); });
+    after(800, [this, command] { submit(command, false); });
     if (scene == "flood")
       return;  // stays open, idle, for measuring; quit by signal
     if (scene == "palette")
-      after(this, 1400, [this] {
+      after(1400, [this] {
         openPalette();
         if (palette_)
           palette_->type("the");
       });
-    after(this, 2000, [this, finish] { finish(this); });
+    after(2000, [this, finish] { finish(this); });
   }
 
 }  // namespace telnetica::app
