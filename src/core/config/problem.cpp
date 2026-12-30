@@ -37,6 +37,8 @@ namespace telnetica::config {
       return p.detail + " has the wrong type; ignored";
     case ProblemCode::BadValue:
       return p.detail + " has a value that is not known; ignored";
+    case ProblemCode::UnknownTransport:
+      return "transport " + p.detail + " is not known; MUD left out";
     }
     return "unknown problem";
   }

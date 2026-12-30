@@ -44,14 +44,22 @@ namespace telnetica::app {
     // it.
     if (status_) {
       makeAccessibleText(this, tr("Connection status"));
-      setAccessibleText(this, status_->name + ", " + [&] {
-        switch (status_->state) {
-        case SessionState::Connected:    return tr("connected");
-        case SessionState::Connecting:   return tr("connecting");
-        case SessionState::Disconnected: return tr("disconnected");
-        }
-        return wxString();
-      }() + (status_->encoding.empty() ? wxString() : ", " + status_->encoding));
+      setAccessibleText(
+          this, status_->name + ", " +
+                    [&] {
+                      switch (status_->state) {
+                      case SessionState::Connected:
+                        return tr("connected");
+                      case SessionState::Connecting:
+                        return tr("connecting");
+                      case SessionState::Disconnected:
+                        return tr("disconnected");
+                      }
+                      return wxString();
+                    }() +
+                    (status_->encoding.empty() ? wxString()
+                                               : ", " + status_->encoding) +
+                    (status_->secure ? wxString(", TLS") : wxString()));
     } else {
       setAccessibleText(this, wxString());
       hideFromAccessibility(this);
@@ -80,6 +88,8 @@ namespace telnetica::app {
     wxString       rest   = " " + status_->name;
     if (!status_->encoding.empty())
       rest += wxString::FromUTF8(" · ") + status_->encoding;
+    if (status_->secure)
+      rest += wxString::FromUTF8(" · TLS");
     dc.SetFont(GetFont());
     const wxSize a      = dc.GetTextExtent(symbol);
     const wxSize b      = dc.GetTextExtent(rest);

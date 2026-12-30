@@ -5,9 +5,11 @@
 #include <memory>
 #include <vector>
 
+#include <wx/app.h>
 #include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/choice.h>
+#include <wx/dataview.h>
 #include <wx/fontenum.h>
 #include <wx/panel.h>
 #include <wx/preferences.h>
@@ -28,6 +30,14 @@
 namespace telnetica::app {
 
   namespace {
+
+    // A short note under a control: smaller, in the secondary colour.
+    wxStaticText *note(wxWindow *parent, const wxString &text) {
+      auto *n = new wxStaticText(parent, wxID_ANY, text);
+      n->SetForegroundColour(secondaryText());
+      n->SetFont(n->GetFont().Smaller());
+      return n;
+    }
 
     // A page's controls, kept in step with changes made elsewhere.
     class Page : public wxPanel {
@@ -141,13 +151,6 @@ namespace telnetica::app {
       static void row(wxFlexGridSizer *grid, wxWindow *label, wxWindow *control) {
         grid->Add(label, wxSizerFlags().CenterVertical().Right());
         grid->Add(control, wxSizerFlags().CenterVertical());
-      }
-
-      static wxStaticText *note(wxWindow *parent, const wxString &text) {
-        auto *n = new wxStaticText(parent, wxID_ANY, text);
-        n->SetForegroundColour(secondaryText());
-        n->SetFont(n->GetFont().Smaller());
-        return n;
       }
 
       config::SettingsStore &settings_;
@@ -472,6 +475,149 @@ namespace telnetica::app {
       wxCheckBox *announce_;
     };
 
+    // The servers whose certificate was trusted on first use, with Remove:
+    // the way to accept a server's new key.
+    class ConnectionsPanel final : public wxPanel {
+    public:
+      ConnectionsPanel(wxWindow                           *parent,
+                       std::shared_ptr<config::KnownHosts> hosts)
+          : wxPanel(parent), hosts_(std::move(hosts)) {
+        auto *heading =
+            new wxStaticText(this, wxID_ANY, tr("Trusted certificates"));
+        list_ = new wxDataViewListCtrl(this, wxID_ANY, wxDefaultPosition,
+                                       FromDIP(wxSize(460, 160)),
+                                       wxDV_SINGLE | wxDV_ROW_LINES);
+        list_->AppendTextColumn(tr("Server"), wxDATAVIEW_CELL_INERT,
+                                FromDIP(190));
+        list_->AppendTextColumn(tr("Trusted on"), wxDATAVIEW_CELL_INERT,
+                                FromDIP(90));
+        list_->AppendTextColumn(tr("Fingerprint"), wxDATAVIEW_CELL_INERT,
+                                FromDIP(160));
+        setAccessibleLabel(list_, tr("Trusted certificates"));
+        empty_  = note(this, tr("None yet"));
+        remove_ = new wxButton(this, wxID_ANY, tr("Remove"));
+        setAccessibleLabel(remove_, tr("Remove the selected certificate"));
+        auto *hint = note(
+            this, tr("Certificates you trusted the first time you connected. "
+                     "Remove one to be asked again"));
+        hint->Wrap(FromDIP(460));
+        auto *buttons = new wxBoxSizer(wxHORIZONTAL);
+        buttons->Add(empty_, wxSizerFlags().CenterVertical());
+        buttons->AddStretchSpacer();
+        buttons->Add(remove_);
+        auto *outer = new wxBoxSizer(wxVERTICAL);
+        outer->Add(heading,
+                   wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP, 20));
+        outer->Add(list_, wxSizerFlags(1)
+                              .Expand()
+                              .Border(wxLEFT | wxRIGHT | wxTOP, 20)
+                              .Border(wxTOP, 8));
+        outer->Add(buttons, wxSizerFlags()
+                                .Expand()
+                                .Border(wxLEFT | wxRIGHT | wxTOP, 20)
+                                .Border(wxTOP, 8));
+        outer->Add(hint, wxSizerFlags().Border(wxALL, 20));
+        SetSizerAndFit(outer);
+
+        list_->Bind(wxEVT_DATAVIEW_SELECTION_CHANGED,
+                    [this](wxDataViewEvent &) {
+                      remove_->Enable(list_->GetSelectedRow() != wxNOT_FOUND);
+                    });
+        remove_->Bind(wxEVT_BUTTON,
+                      [this](wxCommandEvent &) { removeSelected(); });
+        list_->Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent &e) {
+          if (e.GetModifiers() == wxMOD_NONE &&
+              (e.GetKeyCode() == WXK_DELETE || e.GetKeyCode() == WXK_BACK)) {
+            removeSelected();
+            return;
+          }
+          e.Skip();
+        });
+        // Pins are added on the engine thread; the list follows on this one.
+        if (hosts_)
+          token_ =
+              hosts_->subscribe([this, alive = std::weak_ptr<int>(alive_)] {
+                wxTheApp->CallAfter([this, alive] {
+                  if (!alive.expired())
+                    refresh();
+                });
+              });
+        refresh();
+      }
+      ~ConnectionsPanel() override {
+        if (hosts_)
+          hosts_->unsubscribe(token_);
+      }
+
+    private:
+      void refresh() {
+        const int keep = list_->GetSelectedRow();
+        list_->DeleteAllItems();
+        shown_ = hosts_ ? hosts_->all() : std::vector<config::KnownHost>{};
+        for (const auto &h : shown_) {
+          wxVector<wxVariant> row;
+          const wxString      host = h.host.find(':') != std::string::npos
+                                         ? "[" + fromUtf8(h.host) + "]"  // IPv6
+                                         : fromUtf8(h.host);
+          row.push_back(wxVariant(
+              wxString::Format("%s:%u", host, static_cast<unsigned>(h.port))));
+          row.push_back(wxVariant(fromUtf8(h.firstSeen)));
+          // The start is enough to tell keys apart at a glance.
+          row.push_back(wxVariant(fromUtf8(h.fingerprint.substr(0, 23)) +
+                                  wxString::FromUTF8("…")));
+          list_->AppendItem(row);
+        }
+        empty_->Show(shown_.empty());
+        if (keep != wxNOT_FOUND && !shown_.empty())
+          list_->SelectRow(static_cast<unsigned>(
+              std::min<int>(keep, static_cast<int>(shown_.size()) - 1)));
+        remove_->Enable(list_->GetSelectedRow() != wxNOT_FOUND);
+        Layout();
+      }
+
+      void removeSelected() {
+        const int row = list_->GetSelectedRow();
+        if (!hosts_ || row == wxNOT_FOUND ||
+            row >= static_cast<int>(shown_.size()))
+          return;
+        const auto &h    = shown_[static_cast<std::size_t>(row)];
+        const auto  host = h.host;
+        const auto  port = h.port;
+        if (!hosts_->remove(host, port) && hosts_->find(host, port))
+          announce(this, tr("Could not save settings."));
+        else
+          announce(this, wxString::Format(tr("Removed %s:%u"), fromUtf8(host),
+                                          static_cast<unsigned>(port)));
+        refresh();
+      }
+
+      std::shared_ptr<config::KnownHosts> hosts_;
+      std::shared_ptr<int>                alive_ = std::make_shared<int>(0);
+      int                                 token_ = 0;
+      std::vector<config::KnownHost>      shown_;
+      wxDataViewListCtrl                 *list_;
+      wxStaticText                       *empty_;
+      wxButton                           *remove_;
+    };
+
+    class ConnectionsPage final : public wxPreferencesPage {
+    public:
+      explicit ConnectionsPage(std::shared_ptr<config::KnownHosts> hosts)
+          : hosts_(std::move(hosts)) {}
+      wxString GetName() const override {
+        return tr("Connections");
+      }
+      wxBitmapBundle GetIcon() const override {
+        return systemSymbol("lock");
+      }
+      wxWindow *CreateWindow(wxWindow *parent) override {
+        return new ConnectionsPanel(parent, hosts_);
+      }
+
+    private:
+      std::shared_ptr<config::KnownHosts> hosts_;
+    };
+
     class GeneralPage final : public wxStockPreferencesPage {
     public:
       GeneralPage(config::SettingsStore &s,
@@ -523,12 +669,14 @@ namespace telnetica::app {
 
   }  // namespace
 
-  SettingsWindow::SettingsWindow(config::SettingsStore &settings,
-                                 std::function<void()>  showLogsFolder)
+  SettingsWindow::SettingsWindow(config::SettingsStore              &settings,
+                                 std::shared_ptr<config::KnownHosts> knownHosts,
+                                 std::function<void()> showLogsFolder)
       : editor_(std::make_unique<wxPreferencesEditor>(tr("Settings"))) {
     // The editor owns its pages.
     editor_->AddPage(new GeneralPage(settings, std::move(showLogsFolder)));
     editor_->AddPage(new AppearancePage(settings));
+    editor_->AddPage(new ConnectionsPage(std::move(knownHosts)));
     editor_->AddPage(new AccessibilityPage(settings));
   }
 

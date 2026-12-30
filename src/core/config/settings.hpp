@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/config/problem.hpp"
+#include "core/net/transport_kind.hpp"
 
 namespace telnetica::config {
 
@@ -40,6 +41,7 @@ namespace telnetica::config {
     std::string   host;
     std::uint16_t port = 0;
     std::string   encoding;
+    TransportKind transport = TransportKind::Telnet;
     bool operator==(const LastConnection &) const = default;
   };
 

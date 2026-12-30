@@ -79,6 +79,19 @@ namespace telnetica::app {
                            wxSize(FromDIP(90), -1), wxTE_PROCESS_ENTER);
     setAccessibleLabel(port_, tr("Port"));
     port_->SetHint(std::to_string(kDefaultPort));  // empty means this port
+    // Builds without TLS have nothing to choose.
+    wxStaticText *transportLabel = nullptr;
+    transport_                   = nullptr;
+    if (tlsAvailable()) {
+      transportLabel = new wxStaticText(this, wxID_ANY, tr("Connection"));
+      transport_     = new wxChoice(this, wxID_ANY);
+      transport_->Append(tr("Telnet"));
+      // TRANSLATORS: a connection type: telnet inside an encrypted TLS
+      // connection.
+      transport_->Append(tr("Telnet over TLS"));
+      transport_->SetSelection(0);
+      setAccessibleLabel(transport_, tr("Connection"));
+    }
     auto *encodingLabel = new wxStaticText(this, wxID_ANY, tr("Encoding"));
     encoding_ = new wxChoice(this, wxID_ANY);
     setAccessibleLabel(encoding_, tr("Encoding"));
@@ -86,6 +99,8 @@ namespace telnetica::app {
       encoding_->Append(fromUtf8(info.displayName));
     encoding_->SetSelection(0);
     labels_ = {listLabel_, nameLabel, hostLabel, portLabel, encodingLabel};
+    if (transportLabel)
+      labels_.push_back(transportLabel);
 
     error_ = new wxStaticText(this, wxID_ANY, "");
     error_->Hide();
@@ -114,7 +129,15 @@ namespace telnetica::app {
     grid->Add(hostLabel, wxSizerFlags().CenterVertical().Right());
     grid->Add(host_, wxSizerFlags().Expand());
     grid->Add(portLabel, wxSizerFlags().CenterVertical().Right());
-    grid->Add(port_);
+    auto *portRow = new wxBoxSizer(wxHORIZONTAL);
+    portRow->Add(port_, wxSizerFlags().CenterVertical());
+    if (transport_) {
+      portRow->Add(transportLabel,
+                   wxSizerFlags().CenterVertical().Border(wxLEFT, FromDIP(18)));
+      portRow->Add(transport_,
+                   wxSizerFlags().CenterVertical().Border(wxLEFT, 12));
+    }
+    grid->Add(portRow);
     grid->Add(encodingLabel, wxSizerFlags().CenterVertical().Right());
     grid->Add(encoding_, wxSizerFlags().Expand());
 
@@ -153,6 +176,9 @@ namespace telnetica::app {
       text->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent &) { submit(); });
     }
     encoding_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) { updateButtons(); });
+    if (transport_)
+      transport_->Bind(wxEVT_CHOICE,
+                       [this](wxCommandEvent &) { transportChosen(); });
     connect_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { submit(); });
     save_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { save(); });
     saveAsNew_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { saveAsNew(); });
@@ -205,6 +231,7 @@ namespace telnetica::app {
     if (last) {
       host_->ChangeValue(fromUtf8(last->host));
       port_->ChangeValue(wxString::Format("%u", static_cast<unsigned>(last->port)));
+      setTransport(last->transport);
       encoding_->SetSelection(encodingIndex(last->encoding));
     } else {
       encoding_->SetSelection(encodingIndex(settings.defaultEncoding));
@@ -213,9 +240,11 @@ namespace telnetica::app {
   }
 
   wxString ConnectPanel::whereText(const config::Mud &mud) const {
-    return dimMarkup(wxString::Format("%s:%u", fromUtf8(mud.host),
-                                      static_cast<unsigned>(mud.port)),
-                     dim_);
+    wxString where = wxString::Format("%s:%u", fromUtf8(mud.host),
+                                      static_cast<unsigned>(mud.port));
+    if (mud.transport == TransportKind::Tls)
+      where += wxString::FromUTF8(" · TLS");
+    return dimMarkup(where, dim_);
   }
 
   const config::Mud *ConnectPanel::selected() const {
@@ -238,8 +267,38 @@ namespace telnetica::app {
     name_->ChangeValue(fromUtf8(f.name));
     host_->ChangeValue(fromUtf8(f.host));
     port_->ChangeValue(fromUtf8(f.port));
+    setTransport(f.transport);
     encoding_->SetSelection(encodingIndex(f.encoding));
     clearErrors();
+    updateButtons();
+  }
+
+  TransportKind ConnectPanel::transport() const {
+    return transport_ && transport_->GetSelection() == 1
+               ? TransportKind::Tls
+               : TransportKind::Telnet;
+  }
+
+  // Shows `kind` without touching the port, as when a MUD is filled in.
+  // Without TLS in the build a TLS MUD still says so: connecting reports
+  // that it cannot be done.
+  void ConnectPanel::setTransport(TransportKind kind) {
+    shownTransport_ = kind;
+    if (transport_)
+      transport_->SetSelection(kind == TransportKind::Tls ? 1 : 0);
+    port_->SetHint(std::to_string(defaultPort(kind)));
+  }
+
+  // The user picked another connection type: the port follows when it held
+  // the usual one for the type before.
+  void ConnectPanel::transportChosen() {
+    const TransportKind before = shownTransport_;
+    const TransportKind now    = transport();
+    const std::string   port   = port_->GetValue().utf8_string();
+    const std::string   next   = portAfterSwitch(port, before, now);
+    if (next != port)
+      port_->ChangeValue(fromUtf8(next));
+    setTransport(now);
     updateButtons();
   }
 
@@ -248,6 +307,7 @@ namespace telnetica::app {
     f.name         = name_->GetValue().utf8_string();
     f.host         = host_->GetValue().utf8_string();
     f.port         = port_->GetValue().utf8_string();
+    f.transport    = transport_ ? transport() : shownTransport_;
     const int item = encoding_->GetSelection();
     if (item != wxNOT_FOUND)
       f.encoding = std::string(encoding::encodings()[static_cast<std::size_t>(item)].id);
@@ -272,7 +332,8 @@ namespace telnetica::app {
     request.options        = *options;
     const config::Mud *mud = selected();
     if (mud && mud->host == options->host && mud->port == options->port &&
-        mud->encoding == options->encoding) {
+        mud->encoding == options->encoding &&
+        mud->transport == options->transport) {
       request.mudId = mud->id;
       request.name  = mud->name;
     } else {

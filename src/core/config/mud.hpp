@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/config/problem.hpp"
+#include "core/net/transport_kind.hpp"
 
 namespace telnetica::config {
 
@@ -21,6 +22,7 @@ namespace telnetica::config {
     std::string   name{};
     std::string   host{};
     std::uint16_t port     = 4000;
+    TransportKind transport = TransportKind::Telnet;
     std::string   encoding = "utf-8";
     std::string   preset{};  // reserved: per-MUD theme, Phase 2
     std::string   notes{};

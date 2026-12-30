@@ -31,7 +31,8 @@ TEST_CASE("settings survive a save and a load") {
   s.scrollbackLines = 5000;
   s.defaultEncoding = "iso-8859-1";
   s.logSessions     = true;
-  s.last = LastConnection{"maldorne", "mud.maldorne.org", 4000, "iso-8859-1"};
+  s.last = LastConnection{"maldorne", "mud.maldorne.org", 4000, "iso-8859-1",
+                          telnetica::TransportKind::Tls};
   REQUIRE(writeFileAtomic(dir / "settings.toml", formatSettings(s)));
   CHECK(loadSettings(dir / "settings.toml").settings == s);
 }
@@ -211,4 +212,23 @@ TEST_CASE("the High Contrast preset turns contrast on even when the file says of
   const auto s = loadSettings(dir / "settings.toml").settings;
   CHECK(s.preset == "night");
   CHECK(s.contrast == Contrast::On);
+}
+
+TEST_CASE("the last connection's transport defaults to telnet, and an unknown "
+          "one is reported") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "a.toml", "[last]\nhost = \"h\"\nport = 23\n"));
+  const auto plain = loadSettings(dir / "a.toml");
+  REQUIRE(plain.settings.last);
+  CHECK(plain.settings.last->transport == telnetica::TransportKind::Telnet);
+  REQUIRE(writeFileAtomic(
+      dir / "b.toml",
+      "[last]\nhost = \"h\"\nport = 23\ntransport = \"carrier-pigeon\"\n"));
+  const auto odd = loadSettings(dir / "b.toml");
+  REQUIRE(odd.settings.last);
+  CHECK(odd.settings.last->transport == telnetica::TransportKind::Telnet);
+  REQUIRE(odd.problems.size() == 1);
+  CHECK(odd.problems[0].code == ProblemCode::BadValue);
+  CHECK(odd.problems[0].detail == "last.transport");
+  CHECK(odd.problems[0].line == 4);
 }

@@ -9,12 +9,12 @@ namespace telnetica {
 
   namespace {
 
-    // The port as a number, kDefaultPort when empty, or -1 when it is not
+    // The port as a number, `empty` when empty, or -1 when it is not
     // written as plain digits. The range is checked by config::checkAddress.
-    std::int64_t parsePort(std::string_view text) {
+    std::int64_t parsePort(std::string_view text, std::uint16_t empty) {
       text = trimAscii(text);
       if (text.empty())
-        return kDefaultPort;
+        return empty;
       if (text.size() > 5)
         return -1;
       std::int64_t value = 0;
@@ -33,9 +33,30 @@ namespace telnetica {
 
   }  // namespace
 
+  std::uint16_t defaultPort(TransportKind transport) {
+    return transport == TransportKind::Tls ? kDefaultTlsPort : kDefaultPort;
+  }
+
+  std::string portAfterSwitch(std::string_view port, TransportKind from,
+                              TransportKind to) {
+    struct Pair {
+      std::string_view telnet, tls;
+    };
+    static constexpr Pair  kUsual[] = {{"23", "992"}, {"4000", "4443"}};
+    const std::string_view typed    = trimAscii(port);
+    if (from != to)
+      for (const auto &p : kUsual) {
+        const auto mine   = from == TransportKind::Tls ? p.tls : p.telnet;
+        const auto theirs = to == TransportKind::Tls ? p.tls : p.telnet;
+        if (typed == mine)
+          return std::string(theirs);
+      }
+    return std::string(port);
+  }
+
   std::expected<ConnectOptions, FormError> connectOptionsFrom(const FormFields &f) {
     const std::string_view host = trimAscii(f.host);
-    const std::int64_t     port = parsePort(f.port);
+    const std::int64_t     port = parsePort(f.port, defaultPort(f.transport));
     if (const auto ok = config::checkAddress(host, port); !ok) {
       switch (ok.error()) {
       case config::MudError::MissingHost:
@@ -52,8 +73,9 @@ namespace telnetica {
     }
     ConnectOptions o;
     o.host     = std::string(host);
-    o.port     = static_cast<std::uint16_t>(port);
-    o.encoding = canonicalEncoding(f.encoding);
+    o.port      = static_cast<std::uint16_t>(port);
+    o.encoding  = canonicalEncoding(f.encoding);
+    o.transport = f.transport;
     return o;
   }
 
@@ -67,19 +89,21 @@ namespace telnetica {
     config::Mud m;
     m.name     = std::string(name);
     m.host     = options->host;
-    m.port     = options->port;
-    m.encoding = options->encoding;
+    m.port      = options->port;
+    m.encoding  = options->encoding;
+    m.transport = options->transport;
     return m;
   }
 
   FormFields fieldsFrom(const config::Mud &m) {
-    return {m.name, m.host, std::to_string(m.port), m.encoding};
+    return {m.name, m.host, std::to_string(m.port), m.encoding, m.transport};
   }
 
   bool differs(const FormFields &f, const config::Mud &m) {
     const auto options = connectOptionsFrom(f);
     return !options || trimAscii(f.name) != m.name || options->host != m.host ||
-           options->port != m.port || options->encoding != m.encoding;
+           options->port != m.port || options->encoding != m.encoding ||
+           options->transport != m.transport;
   }
 
 }  // namespace telnetica

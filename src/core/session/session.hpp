@@ -11,12 +11,14 @@
 #include <vector>
 
 #include <boost/asio/io_context.hpp>
-#include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <boost/system/error_code.hpp>
 
+#include "core/config/known_hosts.hpp"
 #include "core/encoding/encoding.hpp"
+#include "core/net/certificate.hpp"
 #include "core/net/compression.hpp"
+#include "core/net/transport.hpp"
 #include "core/text/ansi.hpp"
 #include "core/text/line_builder.hpp"
 #include "telnet/parser.hpp"
@@ -41,6 +43,9 @@ namespace telnetica {
     ClosedByServer,  // the server ended the connection in an orderly way
     Reset,           // the connection broke off (reset, aborted, broken pipe)
     Compression,     // the server's MCCP2 stream could not be inflated
+    TlsHandshake,    // TLS could not be set up (or is not in this build)
+    CertificateChanged,   // not the key pinned for the server: refused
+    CertificateRejected,  // the user did not trust the certificate
     Other            // see the error code
   };
 
@@ -61,12 +66,16 @@ namespace telnetica {
   struct ConnectOptions {
     std::string               host;
     std::uint16_t             port      = 23;
+    TransportKind             transport = TransportKind::Telnet;
     std::string               encoding  = "utf-8";
     bool                      localEcho = true;
     // The system's screen reader is running: told to the server in the
     // MTTS bitmask.
     bool                      screenReader = false;
     std::chrono::milliseconds timeout{15000};
+    // Certificates trusted on first use. Without it nothing is pinned: a
+    // certificate trusted is trusted for that connection only.
+    std::shared_ptr<config::KnownHosts> knownHosts;
   };
 
   // How a typed line is sent. The input line decides, as it is the one that
@@ -89,6 +98,10 @@ namespace telnetica {
     // registry's id of the new one. Lines decoded before the switch have
     // been reported already.
     virtual void encodingChanged(std::string id) = 0;
+    // A TLS server's certificate is not verified by the system and its key
+    // is not pinned: the connection waits, still Connecting, nothing read or
+    // sent, until Session::trustCertificate answers.
+    virtual void certificateNeedsTrust(net::CertificateInfo certificate) = 0;
   };
 
   // The telnet options Telnetica agrees to.
@@ -116,9 +129,16 @@ namespace telnetica {
     // NAWS when it asks for it, and again whenever it changes. Kept across
     // connections.
     void setWindowSize(unsigned columns, unsigned rows);
+    // The answer to certificateNeedsTrust: true pins the key for the server
+    // and connects; false ends the attempt (CertificateRejected). Ignored
+    // when no certificate is waiting.
+    void trustCertificate(bool trust);
 
   private:
     void doConnect(ConnectOptions options);
+    void        connected();
+    void        checkCertificate();
+    void        doTrust(bool trust);
     void doSend(const std::string &line, InputKind kind);
     void startRead();
     void receive(std::string_view bytes);
@@ -142,8 +162,11 @@ namespace telnetica {
 
     boost::asio::io_context                &io_;
     std::shared_ptr<SessionListener>        listener_;
-    boost::asio::ip::tcp::resolver          resolver_;
-    boost::asio::ip::tcp::socket            socket_;
+    std::shared_ptr<net::Transport>         transport_;
+    TransportKind                       transportKind_ = TransportKind::Telnet;
+    std::shared_ptr<config::KnownHosts> knownHosts_;
+    // The certificate waiting for the user's answer.
+    std::optional<net::CertificateInfo>     pendingTrust_;
     boost::asio::steady_timer               timer_;
     std::array<char, 16384>                 readBuffer_{};
     std::deque<std::string>                 writeQueue_;

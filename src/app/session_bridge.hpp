@@ -49,6 +49,12 @@ namespace telnetica::app {
       });
     }
 
+    void certificateNeedsTrust(net::CertificateInfo certificate) override {
+      post([certificate = std::move(certificate)](Target &t) mutable {
+        t.onCertificateNeedsTrust(std::move(certificate));
+      });
+    }
+
   private:
     template <typename F>
     void post(F f) {

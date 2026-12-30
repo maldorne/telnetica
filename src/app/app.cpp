@@ -87,13 +87,18 @@ public:
     muds_ = std::make_unique<config::MudLibrary>(paths->mudsDir());
     for (auto &problem : muds_->load())
       problems.push_back(std::move(problem));
+    auto knownHosts =
+        std::make_shared<config::KnownHosts>(paths->knownHostsFile());
+    for (auto &problem : knownHosts->load())
+      problems.push_back(std::move(problem));
     for (const auto &p : problems)
       telnetica::log::write("config", config::pathToUtf8(p.file) + ":" + std::to_string(p.line) +
                                           ": " + config::describe(p));
 
     engine_  = std::make_unique<telnetica::Engine>();
-    context_ = std::make_unique<telnetica::app::AppContext>(telnetica::app::AppContext{
-        *engine_, *paths, *settings_, *muds_, std::move(problems)});
+    context_ = std::make_unique<telnetica::app::AppContext>(
+        telnetica::app::AppContext{*engine_, *paths, *settings_, *muds_,
+                                   std::move(knownHosts), std::move(problems)});
     auto *frame = new telnetica::app::MainFrame(*context_);
     if (launch_.exitAfterPaint || !launch_.demoScene.empty())
       telnetica::app::moveToSideDisplay(frame);

@@ -6,16 +6,17 @@
 #include <system_error>
 
 #include <wx/aboutdlg.h>
-#include <wx/menu.h>
 #include <wx/event.h>
 #include <wx/filename.h>
-#include <wx/stdpaths.h>
-#include <wx/utils.h>
+#include <wx/menu.h>
+#include <wx/msgdlg.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
+#include <wx/stdpaths.h>
 #include <wx/textctrl.h>
 #include <wx/textentry.h>
 #include <wx/toplevel.h>
+#include <wx/utils.h>
 #include <wx/weakref.h>
 
 #include "app/app_icon.hpp"
@@ -221,6 +222,12 @@ namespace telnetica::app {
       case ProblemCode::BadValue:
         return wxString::Format(tr("%s has a value Telnetica does not know, so it was ignored"),
                                 fromUtf8(p.detail));
+      case ProblemCode::UnknownTransport:
+        // TRANSLATORS: %s is the word in the file, e.g. "wss".
+        return wxString::Format(tr("the connection type %s is not one this "
+                                   "version of Telnetica knows, "
+                                   "so the MUD was left out"),
+                                fromUtf8(p.detail));
       }
       return tr("the file cannot be used");
     }
@@ -252,6 +259,7 @@ namespace telnetica::app {
       case ProblemCode::DuplicateName:
       case ProblemCode::WrongType:
       case ProblemCode::BadValue:
+      case ProblemCode::UnknownTransport:
         return inLine();
       }
       return inLine();
@@ -593,8 +601,9 @@ namespace telnetica::app {
     switchHistory(historyFile(request.mudId, request.options.host,
                               request.options.port));
     const bool saved = ctx_.settings.update([&request](config::Settings &s) {
-      s.last = config::LastConnection{request.mudId, request.options.host,
-                                      request.options.port, request.options.encoding};
+      s.last = config::LastConnection{
+          request.mudId, request.options.host, request.options.port,
+          request.options.encoding, request.options.transport};
     });
     if (!saved)
       output_->appendSystem(tr("Could not save settings."));
@@ -604,6 +613,7 @@ namespace telnetica::app {
     ConnectOptions options = request.options;
     options.localEcho      = ctx_.settings.get().localEcho;
     options.screenReader   = screenReaderActive();
+    options.knownHosts     = ctx_.knownHosts;
     gridTimer_.Stop();
     sendWindowSize();
     session_->connect(options);
@@ -809,6 +819,78 @@ namespace telnetica::app {
     updateTitle();
   }
 
+  void MainFrame::onCertificateNeedsTrust(net::CertificateInfo c) {
+    if (!session_ || state_ != SessionState::Connecting)
+      return;
+    const wxString host = fromUtf8(c.host);
+    const wxString where =
+        wxString::Format("%s:%u", host, static_cast<unsigned>(c.port));
+    wxString details;
+    for (const auto problem : c.problems) {
+      switch (problem) {
+      case net::CertificateProblem::SelfSigned:
+        details += tr("It is self-signed: it vouches for itself.");
+        break;
+      case net::CertificateProblem::UnknownIssuer:
+        details +=
+            tr("It was issued by an authority this computer does not know.");
+        break;
+      case net::CertificateProblem::NameMismatch:
+        details += wxString::Format(
+            tr("It was issued for another name than %s."), host);
+        break;
+      case net::CertificateProblem::Expired:
+        details +=
+            wxString::Format(tr("It expired on %s."), fromUtf8(c.validUntil));
+        break;
+      case net::CertificateProblem::NotYetValid:
+        details += wxString::Format(tr("It is not valid until %s."),
+                                    fromUtf8(c.validFrom));
+        break;
+      case net::CertificateProblem::Other:
+        details += tr("It could not be verified.");
+        break;
+      }
+      details += "\n";
+    }
+    // 32 pairs: two lines of 16, so the dialog does not break them anywhere.
+    const wxString fingerprint = fromUtf8(c.fingerprint);
+    details += "\n" + tr("Fingerprint (SHA-256):") + "\n" +
+               fingerprint.Left(47) + "\n" + fingerprint.Mid(48) + "\n\n";
+    if (!c.subject.empty())
+      details +=
+          wxString::Format(tr("Issued to: %s"), fromUtf8(c.subject)) + "\n";
+    if (!c.issuer.empty())
+      details +=
+          wxString::Format(tr("Issued by: %s"), fromUtf8(c.issuer)) + "\n";
+    if (!c.validFrom.empty() && !c.validUntil.empty())
+      details +=
+          wxString::Format(tr("Valid from %s to %s"), fromUtf8(c.validFrom),
+                           fromUtf8(c.validUntil)) +
+          "\n";
+    details +=
+        "\n" +
+        tr("Connect only if you expected it, for example because the MUD "
+           "publishes this fingerprint. Telnetica will remember it for this "
+           "server and refuse to connect if it changes.");
+    wxMessageDialog dialog(
+        this,
+        wxString::Format(
+            tr("The certificate of %s is not signed by an authority this "
+               "computer trusts. Trust it for this server?"),
+            where),
+        tr("Trust this certificate?"),
+        wxYES_NO | wxNO_DEFAULT | wxICON_WARNING);
+    dialog.SetExtendedMessage(details);
+    dialog.SetYesNoLabels(tr("Connect"), tr("Cancel"));
+    const bool trust = dialog.ShowModal() == wxID_YES;
+    if (trust)
+      output_->appendSystem(
+          wxString::Format(tr("Trusted the certificate of %s."), where));
+    if (session_)
+      session_->trustCertificate(trust);
+  }
+
   void MainFrame::onState(SessionState state, Failure failure, NetworkError error) {
     const bool wasConnected = state_ == SessionState::Connected;
     state_ = state;
@@ -820,8 +902,10 @@ namespace telnetica::app {
       if (const auto *r = running_.current()) {
         encoding_ = r->options.encoding;
         output_->appendSystem(wxString::Format(
-            tr("Connecting to %s:%u…"), fromUtf8(r->options.host),
-            static_cast<unsigned>(r->options.port)));
+            r->options.transport == TransportKind::Tls
+                ? tr("Connecting to %s:%u over TLS…")
+                : tr("Connecting to %s:%u…"),
+            fromUtf8(r->options.host), static_cast<unsigned>(r->options.port)));
       }
       break;
     case SessionState::Connected:
@@ -875,6 +959,24 @@ namespace telnetica::app {
       return wxString::Format(tr("The connection to %s was interrupted."), where);
     case Failure::Compression:
       return tr("The compressed stream from the server was corrupted.");
+    case Failure::TlsHandshake:
+      if (!tlsAvailable())
+        return tr("This build of Telnetica cannot make TLS connections.");
+      return wxString::Format(tr("Could not set up a secure connection with "
+                                 "%s. Check that the port takes TLS."),
+                              where);
+    case Failure::CertificateChanged:
+      return wxString::Format(tr("The certificate of %s has a different key "
+                                 "from the one you trusted. Someone "
+                                 "may be intercepting the connection, so "
+                                 "Telnetica did not connect. If the "
+                                 "server changed its certificate, remove the "
+                                 "old one in Settings, Connections, "
+                                 "and connect again."),
+                              where);
+    case Failure::CertificateRejected:
+      return wxString::Format(
+          tr("Did not connect: the certificate of %s was not trusted."), where);
     case Failure::Other: {
       // The system's own text for the error is English: it goes to the
       // debug log, and the user gets its number when the system gave one.
@@ -923,7 +1025,9 @@ namespace telnetica::app {
 #else
     SetTitle(name + wxString::FromUTF8(" · ") + status);
 #endif
-    band_->setStatus(TitleStatus{state_, name, info ? fromUtf8(info->id).Upper() : wxString()});
+    band_->setStatus(TitleStatus{state_, name,
+                                 info ? fromUtf8(info->id).Upper() : wxString(),
+                                 r->options.transport == TransportKind::Tls});
   }
 
   void MainFrame::rebuildConnectTo() {
@@ -947,6 +1051,7 @@ namespace telnetica::app {
     request.options.host     = mud->host;
     request.options.port     = mud->port;
     request.options.encoding = mud->encoding;
+    request.options.transport     = mud->transport;
     request.mudId            = mud->id;
     request.name             = mud->name;
     const bool live = state_ != SessionState::Disconnected;
@@ -1011,7 +1116,7 @@ namespace telnetica::app {
   void MainFrame::openSettings() {
     if (!settingsWindow_)
       settingsWindow_ = std::make_unique<SettingsWindow>(
-          ctx_.settings, [this] { showLogsFolder(); });
+          ctx_.settings, ctx_.knownHosts, [this] { showLogsFolder(); });
     settingsWindow_->show(this);
   }
 

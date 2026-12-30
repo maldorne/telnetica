@@ -444,3 +444,41 @@ TEST_CASE("a directory that cannot be listed is a problem") {
   CHECK(lib.muds().empty());
 }
 #endif
+
+TEST_CASE("a MUD keeps its transport, telnet when the file has none") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  Mud secure       = named("Secure");
+  secure.port      = 4443;
+  secure.transport = telnetica::TransportKind::Tls;
+  REQUIRE(lib.add(secure));
+  REQUIRE(writeFileAtomic(
+      dir / "old.toml",
+      "name = \"Old\"\nhost = \"old.example.org\"\nport = 23\n"));
+  MudLibrary again(dir.path());
+  CHECK(again.load().empty());
+  REQUIRE(again.findByName("Secure"));
+  CHECK(again.findByName("Secure")->transport == telnetica::TransportKind::Tls);
+  REQUIRE(again.findByName("Old"));
+  CHECK(again.findByName("Old")->transport == telnetica::TransportKind::Telnet);
+  CHECK(readFile(dir / "secure.toml")->find("transport = 'tls'") !=
+        std::string::npos);
+}
+
+TEST_CASE("a MUD with a transport this version does not know is left out") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(dir / "web.toml",
+                          "name = \"Web\"\nhost = \"web.example.org\"\n"
+                          "port = 443\ntransport = \"wss\"\n"));
+  MudLibrary lib(dir.path());
+  const auto problems = lib.load();
+  CHECK(lib.muds().empty());
+  REQUIRE(problems.size() == 1);
+  CHECK(problems[0].code == ProblemCode::UnknownTransport);
+  CHECK(problems[0].detail == "wss");
+  CHECK(problems[0].line == 4);
+  // Its id stays taken, so nothing overwrites the file.
+  REQUIRE(lib.add(named("Web")));
+  CHECK(lib.muds()[0].id != "web");
+}

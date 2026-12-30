@@ -16,11 +16,15 @@
 #include <boost/asio/ip/tcp.hpp>
 
 #include "core/config/files.hpp"
+#include "core/config/known_hosts.hpp"
 #include "core/log/debug_log.hpp"
 #include "core/log/session_log.hpp"
 #include "core/session/engine.hpp"
 #include "support/temp_dir.hpp"
 #include "testmud/server.hpp"
+#ifdef TELNETICA_TLS
+#include "testmud/tls_server.hpp"
+#endif
 
 using namespace std::chrono_literals;
 using telnetica::Failure;
@@ -41,6 +45,7 @@ namespace {
       std::vector<telnetica::NetworkError>            errors;
       std::vector<bool>                               echoes;
       std::vector<std::string>                        encodings;
+      std::vector<telnetica::net::CertificateInfo>    certificates;
     };
 
     void linesAppended(std::vector<StyledLine> lines) override {
@@ -72,6 +77,10 @@ namespace {
       update([&](Seen &s) { s.encodings.push_back(std::move(id)); });
     }
 
+    void certificateNeedsTrust(telnetica::net::CertificateInfo c) override {
+      update([&](Seen &s) { s.certificates.push_back(std::move(c)); });
+    }
+
     bool waitFor(const std::function<bool(const Seen &)> &done,
                  std::chrono::milliseconds timeout = 5s) {
       std::unique_lock lock(mutex_);
@@ -96,12 +105,17 @@ namespace {
     Seen                    seen_;
   };
 
-  // The test MUD on an ephemeral port, on its own thread.
+  // The test MUD on ephemeral ports (telnet, and TLS when built), on its own
+  // thread.
   class TestMud {
   public:
     TestMud()
         : server_(io_, asio::ip::make_address("127.0.0.1"), 0),
-          thread_([this] { io_.run(); }) {}
+#ifdef TELNETICA_TLS
+          tls_(io_, asio::ip::make_address("127.0.0.1"), 0),
+#endif
+          thread_([this] { io_.run(); }) {
+    }
 
     ~TestMud() {
       io_.stop();
@@ -112,10 +126,22 @@ namespace {
       return server_.port();
     }
 
+#ifdef TELNETICA_TLS
+    std::uint16_t tlsPort() const {
+      return tls_.port();
+    }
+    const std::string &tlsFingerprint() const {
+      return tls_.fingerprint();
+    }
+#endif
+
   private:
     asio::io_context io_;
     testmud::Server  server_;
-    std::thread      thread_;
+#ifdef TELNETICA_TLS
+    testmud::TlsServer tls_;
+#endif
+    std::thread thread_;
   };
 
   bool contains(const std::string &text, std::string_view part) {
@@ -525,3 +551,147 @@ TEST_CASE(
   CHECK_FALSE(contains(text, "\x1b"));
   CHECK_FALSE(contains(text, "\r"));
 }
+
+#ifdef TELNETICA_TLS
+
+namespace {
+
+  using telnetica::net::CertificateProblem;
+
+  // A session to the test MUD's TLS port, pinning in a known_hosts file of
+  // its own.
+  struct TlsFixture {
+    test_support::TempDir                          dir;
+    std::shared_ptr<telnetica::config::KnownHosts> hosts =
+        std::make_shared<telnetica::config::KnownHosts>(dir /
+                                                        "known_hosts.toml");
+    TestMud                             mud;
+    telnetica::Engine                   engine;
+    std::shared_ptr<Recorder>           recorder = std::make_shared<Recorder>();
+    std::shared_ptr<telnetica::Session> session =
+        engine.createSession(recorder);
+
+    TlsFixture() {
+      hosts->load();
+    }
+
+    ~TlsFixture() {
+      session->disconnect();
+      recorder->waitFor([](const Recorder::Seen &s) {
+        return !s.states.empty() &&
+               s.states.back().first == SessionState::Disconnected;
+      });
+    }
+
+    void connect(std::uint16_t port = 0) {
+      telnetica::ConnectOptions o;
+      o.host       = "127.0.0.1";
+      o.port       = port ? port : mud.tlsPort();
+      o.transport  = telnetica::TransportKind::Tls;
+      o.knownHosts = hosts;
+      session->connect(o);
+    }
+
+    std::size_t count(SessionState state) {
+      std::size_t n = 0;
+      for (const auto &s : recorder->snapshot().states)
+        n += s.first == state;
+      return n;
+    }
+  };
+
+  auto connections(std::size_t n) {
+    return [n](const Recorder::Seen &s) {
+      std::size_t connected = 0;
+      for (const auto &state : s.states)
+        connected += state.first == SessionState::Connected;
+      return connected == n;
+    };
+  }
+
+}  // namespace
+
+TEST_CASE(
+    "a self-signed certificate is asked about once, then its key is pinned") {
+  TlsFixture f;
+  f.connect();
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return s.certificates.size() == 1; }));
+  const auto  seen = f.recorder->snapshot();
+  const auto &c    = seen.certificates[0];
+  CHECK(c.host == "127.0.0.1");
+  CHECK(c.port == f.mud.tlsPort());
+  CHECK(c.fingerprint == f.mud.tlsFingerprint());
+  CHECK(c.subject == "Telnetica test MUD");
+  CHECK(c.issuer == "Telnetica test MUD");
+  CHECK(c.validFrom.size() == 10);
+  CHECK(c.validUntil > c.validFrom);
+  CHECK(c.problems == std::vector{CertificateProblem::SelfSigned});
+  // Waiting: nothing read before the answer.
+  CHECK(seen.states.back().first == SessionState::Connecting);
+  CHECK(seen.text.empty());
+
+  f.session->trustCertificate(true);
+  REQUIRE(f.recorder->waitFor(has("Telnetica test MUD")));
+  const auto pin = f.hosts->find("127.0.0.1", f.mud.tlsPort());
+  REQUIRE(pin);
+  CHECK(pin->fingerprint == f.mud.tlsFingerprint());
+  f.session->sendInput("say over TLS");
+  CHECK(f.recorder->waitFor(has("You say: over TLS\n")));
+
+  // Pinned: the next connection goes straight in.
+  f.connect();
+  REQUIRE(f.recorder->waitFor(connections(2)));
+  CHECK(f.recorder->snapshot().certificates.size() == 1);
+}
+
+TEST_CASE("a certificate not trusted ends the attempt and pins nothing") {
+  TlsFixture f;
+  f.connect();
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return !s.certificates.empty(); }));
+  f.session->trustCertificate(false);
+  CHECK(f.recorder->waitFor(
+      lastState(SessionState::Disconnected, Failure::CertificateRejected)));
+  CHECK_FALSE(f.hosts->find("127.0.0.1", f.mud.tlsPort()));
+  CHECK(f.count(SessionState::Connected) == 0);
+  // A late answer changes nothing.
+  f.session->trustCertificate(true);
+  CHECK_FALSE(f.recorder->waitFor(connections(1), 300ms));
+}
+
+TEST_CASE("a pinned server with another key is refused without asking") {
+  TlsFixture  f;
+  std::string other;
+  for (int i = 0; i < 32; ++i)
+    other += i ? ":00" : "00";
+  f.hosts->add(
+      {.host = "127.0.0.1", .port = f.mud.tlsPort(), .fingerprint = other});
+  f.connect();
+  CHECK(f.recorder->waitFor(
+      lastState(SessionState::Disconnected, Failure::CertificateChanged)));
+  CHECK(f.recorder->snapshot().certificates.empty());
+  CHECK(f.hosts->find("127.0.0.1", f.mud.tlsPort())->fingerprint == other);
+}
+
+TEST_CASE("TLS to a plain telnet port fails its handshake") {
+  TlsFixture f;
+  f.connect(f.mud.port());
+  CHECK(f.recorder->waitFor(
+      lastState(SessionState::Disconnected, Failure::TlsHandshake)));
+}
+
+TEST_CASE("over TLS the MTTS bitmask has the TLS bit") {
+  TlsFixture f;
+  f.connect();
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return !s.certificates.empty(); }));
+  f.session->trustCertificate(true);
+  REQUIRE(f.recorder->waitFor(has("Telnetica test MUD")));
+  f.session->sendInput("telnet-options");
+  CHECK(f.recorder->waitFor(
+      has("TTYPE: TELNETICA, XTERM-TRUECOLOR, MTTS 2317, MTTS 2317\n")));
+  CHECK(f.recorder->waitFor(has("NAWS: ")));
+}
+
+#endif

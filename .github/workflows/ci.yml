@@ -39,15 +39,16 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-3-dev gettext
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libssl-dev gettext
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
-      # Packages (wxWidgets, Boost) take minutes to build: restored here,
-      # saved right after configuring so a failing build or test still
-      # keeps them. A change to xmake.lua starts from the last cache; a
-      # change to a recipe in xmake/ builds again, since xmake would keep
-      # an installed package whose configuration has not changed.
+      # Packages (wxWidgets, Boost, and OpenSSL on Windows) take minutes to
+      # build: restored here, saved right after configuring so a failing
+      # build or test still keeps them. A change to xmake.lua starts from
+      # the last cache; a change to a recipe in xmake/ builds again, since
+      # xmake would keep an installed package whose configuration has not
+      # changed.
       - uses: actions/cache/restore@v6
         id: packages
         with:
@@ -104,15 +105,16 @@ jobs:
       - name: Linux packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-3-dev gettext
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libssl-dev gettext
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
-      # Packages (wxWidgets, Boost) take minutes to build: restored here,
-      # saved right after configuring so a failing build or test still
-      # keeps them. A change to xmake.lua starts from the last cache; a
-      # change to a recipe in xmake/ builds again, since xmake would keep
-      # an installed package whose configuration has not changed.
+      # Packages (wxWidgets, Boost, and OpenSSL on Windows) take minutes to
+      # build: restored here, saved right after configuring so a failing
+      # build or test still keeps them. A change to xmake.lua starts from
+      # the last cache; a change to a recipe in xmake/ builds again, since
+      # xmake would keep an installed package whose configuration has not
+      # changed.
       - uses: actions/cache/restore@v6
         id: packages
         with:
@@ -138,16 +140,17 @@ jobs:
       - name: clang
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-20 llvm-20 libclang-rt-20-dev
+          sudo apt-get install -y --no-install-recommends clang-20 llvm-20 libclang-rt-20-dev libssl-dev
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
       # Clang 20: the default (18) does not take libstdc++'s std::expected.
-      # Packages (wxWidgets, Boost) take minutes to build: restored here,
-      # saved right after configuring so a failing build or test still
-      # keeps them. A change to xmake.lua starts from the last cache; a
-      # change to a recipe in xmake/ builds again, since xmake would keep
-      # an installed package whose configuration has not changed.
+      # Packages (wxWidgets, Boost, and OpenSSL on Windows) take minutes to
+      # build: restored here, saved right after configuring so a failing
+      # build or test still keeps them. A change to xmake.lua starts from
+      # the last cache; a change to a recipe in xmake/ builds again, since
+      # xmake would keep an installed package whose configuration has not
+      # changed.
       - uses: actions/cache/restore@v6
         id: packages
         with:
@@ -189,7 +192,7 @@ jobs:
       - name: Linux packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-3-dev gettext xvfb imagemagick
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libssl-dev gettext xvfb imagemagick
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}

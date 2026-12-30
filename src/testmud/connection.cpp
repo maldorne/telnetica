@@ -101,8 +101,8 @@ namespace testmud {
 
     class Connection {
     public:
-      explicit Connection(tcp::socket socket)
-          : socket_(std::move(socket)), telnet_(serverParser()) {}
+      explicit Connection(std::unique_ptr<Stream> stream)
+          : stream_(std::move(stream)), telnet_(serverParser()) {}
 
       asio::awaitable<void> run();
 
@@ -131,8 +131,8 @@ namespace testmud {
       asio::awaitable<std::optional<std::string>> answer(std::uint8_t option,
                                                          std::string  bytes);
 
-      tcp::socket    socket_;
-      telnet::Parser telnet_;
+      std::unique_ptr<Stream> stream_;
+      telnet::Parser          telnet_;
       std::string    input_;
       // Subnegotiations from the client not yet looked at, NAWS aside.
       std::vector<telnet::SubnegotiationEvent> answers_;
@@ -204,7 +204,7 @@ namespace testmud {
     }
 
     asio::awaitable<void> Connection::sendRaw(std::string bytes) {
-      co_await asio::async_write(socket_, asio::buffer(bytes), use_awaitable);
+      co_await stream_->write(asio::buffer(bytes));
     }
 
     asio::awaitable<void> Connection::prompt() {
@@ -230,8 +230,8 @@ namespace testmud {
           co_return line;
         }
         boost::system::error_code ec;
-        const std::size_t         n = co_await socket_.async_read_some(
-            asio::buffer(buffer), asio::redirect_error(use_awaitable, ec));
+        const std::size_t         n =
+            co_await stream_->readSome(asio::buffer(buffer), ec);
         if (ec)
           co_return std::nullopt;
         co_await absorb({buffer.data(), n});
@@ -255,7 +255,7 @@ namespace testmud {
         if (result.status == telnetica::net::Inflater::Status::Error) {
           broken_ = true;  // the client's stream is corrupted: hang up
           boost::system::error_code ec;
-          socket_.close(ec);
+          stream_->socket().close(ec);
           co_return;
         }
         if (result.status == telnetica::net::Inflater::Status::End)
@@ -295,9 +295,9 @@ namespace testmud {
     asio::awaitable<void> Connection::drain() {
       std::array<char, 4096>    buffer;
       boost::system::error_code ec;
-      while (socket_.available(ec) > 0 && !ec) {
-        const std::size_t n = co_await socket_.async_read_some(
-            asio::buffer(buffer), asio::redirect_error(use_awaitable, ec));
+      while (stream_->available() > 0) {
+        const std::size_t n =
+            co_await stream_->readSome(asio::buffer(buffer), ec);
         if (ec)
           co_return;
         co_await absorb({buffer.data(), n});
@@ -400,8 +400,8 @@ namespace testmud {
       s += "This sentence is cut in the mid";
       co_await send(s);
       boost::system::error_code ec;
-      socket_.shutdown(tcp::socket::shutdown_both, ec);
-      socket_.close(ec);
+      stream_->socket().shutdown(tcp::socket::shutdown_both, ec);
+      stream_->socket().close(ec);
     }
 
     asio::awaitable<void> Connection::negotiation() {
@@ -586,12 +586,12 @@ namespace testmud {
         co_return;
       }
       boost::system::error_code ec;
-      socket_.set_option(tcp::no_delay(true), ec);
+      stream_->socket().set_option(tcp::no_delay(true), ec);
       for (std::size_t at = 0; at < bytes.size(); at += 3) {
         co_await sendRaw(bytes.substr(at, 3));
         co_await pause(2ms);
       }
-      socket_.set_option(tcp::no_delay(false), ec);
+      stream_->socket().set_option(tcp::no_delay(false), ec);
     }
 
     // MCCP3: the client compresses what it sends from now on, for the rest
@@ -651,8 +651,8 @@ namespace testmud {
 
   }  // namespace
 
-  asio::awaitable<void> runConnection(tcp::socket socket) {
-    Connection connection(std::move(socket));
+  asio::awaitable<void> runConnection(std::unique_ptr<Stream> stream) {
+    Connection connection(std::move(stream));
     co_await connection.run();
   }
 

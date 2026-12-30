@@ -146,6 +146,14 @@ namespace telnetica::config {
         l.mudId    = r.get<std::string>("last.mud").value_or("");
         l.host     = r.get<std::string>("last.host").value_or("");
         l.encoding = r.get<std::string>("last.encoding").value_or("utf-8");
+        // An unknown word is reported; the form then shows Telnet, in plain
+        // sight.
+        if (auto v = r.get<std::string>("last.transport")) {
+          if (const auto kind = transportFromId(*v))
+            l.transport = *kind;
+          else
+            r.unknownValue("last.transport");
+        }
         const auto port = r.get<std::int64_t>("last.port");
         if (port && *port >= 1 && *port <= 65535)
           l.port = static_cast<std::uint16_t>(*port);
@@ -184,10 +192,12 @@ namespace telnetica::config {
     t.insert("accessibility", toml::table{{"announce_lines", s.announceLines},
                                           {"contrast", contrastWord(s.contrast)}});
     if (s.last)
-      t.insert("last", toml::table{{"mud", s.last->mudId},
-                                   {"host", s.last->host},
-                                   {"port", static_cast<std::int64_t>(s.last->port)},
-                                   {"encoding", s.last->encoding}});
+      t.insert("last",
+               toml::table{{"mud", s.last->mudId},
+                           {"host", s.last->host},
+                           {"port", static_cast<std::int64_t>(s.last->port)},
+                           {"encoding", s.last->encoding},
+                           {"transport", transportId(s.last->transport)}});
     return formatToml(t);
   }
 

@@ -40,6 +40,19 @@ namespace telnetica::config {
       }
       m.host = std::string(trimAscii(*host));
       m.port = static_cast<std::uint16_t>(*port);
+      // A word this version does not know (a newer transport) leaves the
+      // MUD out rather than connect it some other way.
+      if (const auto *node = t.get("transport")) {
+        const auto word = node->value<std::string>();
+        const auto kind = word ? transportFromId(*word) : std::nullopt;
+        if (!kind)
+          return std::unexpected(
+              ConfigProblem{.file = file,
+                            .line = static_cast<int>(node->source().begin.line),
+                            .code = ProblemCode::UnknownTransport,
+                            .detail = word.value_or(std::string{})});
+        m.transport = *kind;
+      }
       m.name = std::string(trimAscii(t["name"].value_or(std::string{})));
       if (m.name.empty())
         m.name = m.host;
@@ -64,6 +77,7 @@ namespace telnetica::config {
       toml::table t{{"name", m.name},
                     {"host", m.host},
                     {"port", static_cast<std::int64_t>(m.port)},
+                    {"transport", transportId(m.transport)},
                     {"encoding", m.encoding}};
       if (!m.preset.empty())
         t.insert("preset", m.preset);

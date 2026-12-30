@@ -1,0 +1,63 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+
+#include <boost/asio/buffer.hpp>
+#include <boost/asio/io_context.hpp>
+#include <boost/system/error_code.hpp>
+
+#include "core/net/certificate.hpp"
+#include "core/net/transport_kind.hpp"
+
+namespace telnetica::net {
+
+  // The step of a connection an error came from.
+  enum class ConnectStep : std::uint8_t {
+    Resolve,    // looking the host up
+    Connect,    // opening the TCP connection
+    Handshake,  // setting up what runs over it (TLS)
+    Done
+  };
+
+  // A byte stream to the server, used by the session on the engine thread.
+  // Every handler runs on that thread; after close() the pending ones run
+  // with an error (the session ignores them). Implementations keep
+  // themselves alive while an operation is pending, so the session may drop
+  // a closed transport at once.
+  class Transport {
+  public:
+    using ConnectHandler =
+        std::function<void(const boost::system::error_code &, ConnectStep)>;
+    using IoHandler =
+        std::function<void(const boost::system::error_code &, std::size_t)>;
+
+    virtual ~Transport() = default;
+
+    // Resolves the host, connects, and sets up what runs over the
+    // connection. The handler gets the step that failed, or Done.
+    virtual void asyncConnect(std::string host, std::uint16_t port,
+                              ConnectHandler handler) = 0;
+    // Reads some bytes into `buffer`, which must outlive the operation.
+    virtual void asyncRead(boost::asio::mutable_buffer buffer,
+                           IoHandler                   handler) = 0;
+    // Writes all of `buffer`, which must outlive the operation.
+    virtual void asyncWrite(boost::asio::const_buffer buffer,
+                            IoHandler                 handler) = 0;
+    virtual void close()                                       = 0;
+
+    // The server's certificate, once connected over TLS; null otherwise.
+    virtual const CertificateInfo *certificate() const {
+      return nullptr;
+    }
+  };
+
+  // A transport of `kind`; null for TLS in a build without it
+  // (tlsAvailable() false), never a plain one in its place.
+  std::shared_ptr<Transport> makeTransport(boost::asio::io_context &io,
+                                           TransportKind            kind);
+
+}  // namespace telnetica::net

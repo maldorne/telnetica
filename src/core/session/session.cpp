@@ -6,9 +6,11 @@
 #include <string_view>
 #include <utility>
 
-#include <boost/asio/connect.hpp>
 #include <boost/asio/post.hpp>
-#include <boost/asio/write.hpp>
+
+#ifdef TELNETICA_TLS
+#include <boost/asio/ssl/error.hpp>
+#endif
 
 #include "core/log/debug_log.hpp"
 #include "core/session/commands.hpp"
@@ -17,7 +19,6 @@
 namespace telnetica {
 
   namespace asio = boost::asio;
-  using tcp      = asio::ip::tcp;
   using boost::system::error_code;
 
   namespace {
@@ -33,6 +34,12 @@ namespace telnetica {
       case Failure::ClosedByServer: return "closed by the server";
       case Failure::Reset:          return "reset";
       case Failure::Compression:    return "corrupted compressed stream";
+      case Failure::TlsHandshake:
+        return "TLS handshake failed";
+      case Failure::CertificateChanged:
+        return "certificate key changed";
+      case Failure::CertificateRejected:
+        return "certificate not trusted";
       case Failure::Other:          return "lost";
       }
       return "lost";
@@ -55,6 +62,11 @@ namespace telnetica {
       return Failure::HostNotFound;
     if (ec == e::eof || ec == e::not_connected)
       return Failure::ClosedByServer;
+#ifdef TELNETICA_TLS
+    // Most servers drop a TLS connection without saying so first.
+    if (ec == asio::ssl::error::stream_truncated)
+      return Failure::ClosedByServer;
+#endif
     if (ec == e::connection_reset || ec == e::connection_aborted ||
         ec == e::broken_pipe)
       return Failure::Reset;
@@ -121,8 +133,8 @@ namespace telnetica {
 
   Session::Session(asio::io_context                &io,
                    std::shared_ptr<SessionListener> listener)
-      : io_(io), listener_(std::move(listener)), resolver_(io), socket_(io),
-        timer_(io), telnet_(clientParser()) {}
+      : io_(io), listener_(std::move(listener)), timer_(io),
+        telnet_(clientParser()) {}
 
   void Session::connect(ConnectOptions options) {
     asio::post(io_, [self = shared_from_this(),
@@ -141,6 +153,11 @@ namespace telnetica {
     asio::post(io_, [self = shared_from_this()] {
       self->fail(Failure::None);
     });
+  }
+
+  void Session::trustCertificate(bool trust) {
+    asio::post(io_,
+               [self = shared_from_this(), trust] { self->doTrust(trust); });
   }
 
   void Session::setWindowSize(unsigned columns, unsigned rows) {
@@ -182,7 +199,9 @@ namespace telnetica {
     if (!info)
       info = encoding::findEncoding("utf-8");
     where_ = options.host + ":" + std::to_string(options.port);
-    log::write("session", "connecting to " + where_ + " as " + std::string(info->id));
+    log::write("session", "connecting to " + where_ + " over " +
+                              std::string(transportId(options.transport)) +
+                              " as " + std::string(info->id));
     decoder_   = encoding::makeDecoder(*info);
     encoder_   = encoding::makeEncoder(*info);
     encoding_  = info;
@@ -197,48 +216,110 @@ namespace telnetica {
     lines_     = LineBuilder();
     listener_->partialLineChanged(lines_.partial());
     localEcho_ = options.localEcho;
+    transportKind_ = options.transport;
+    knownHosts_    = std::move(options.knownHosts);
 
     state_ = SessionState::Connecting;
     listener_->stateChanged(state_, Failure::None, {});
 
+    transport_ = net::makeTransport(io_, options.transport);
+    if (!transport_) {
+      fail(Failure::TlsHandshake);  // not in this build
+      return;
+    }
     const auto gen  = generation_;
     auto       self = shared_from_this();
     timer_.expires_after(options.timeout);
     timer_.async_wait([self, gen](const error_code &ec) {
       if (!ec && gen == self->generation_ &&
-          self->state_ == SessionState::Connecting)
+          self->state_ == SessionState::Connecting && !self->pendingTrust_)
         self->fail(Failure::TimedOut);
     });
-    resolver_.async_resolve(
-        options.host, std::to_string(options.port),
-        [self, gen](const error_code &ec, tcp::resolver::results_type results) {
+    transport_->asyncConnect(
+        options.host, options.port,
+        [self, gen](const error_code &ec, net::ConnectStep step) {
           if (gen != self->generation_)
             return;
-          if (ec) {
+          switch (step) {
+          case net::ConnectStep::Resolve:
             self->fail(Failure::HostNotFound, ec);
             return;
+          case net::ConnectStep::Connect:
+            self->fail(failureFor(ec), ec);
+            return;
+          case net::ConnectStep::Handshake:
+            self->fail(Failure::TlsHandshake, ec);
+            return;
+          case net::ConnectStep::Done:
+            break;
           }
-          asio::async_connect(
-              self->socket_, results,
-              [self, gen](const error_code &ec, const tcp::endpoint &) {
-                if (gen != self->generation_)
-                  return;
-                if (ec) {
-                  self->fail(failureFor(ec), ec);
-                  return;
-                }
-                self->timer_.cancel();
-                self->state_ = SessionState::Connected;
-                log::write("session", "connected to " + self->where_);
-                self->listener_->stateChanged(self->state_, Failure::None, {});
-                self->startRead();
-              });
+          if (self->transport_->certificate())
+            self->checkCertificate();
+          else
+            self->connected();
         });
+  }
+
+  void Session::connected() {
+    timer_.cancel();
+    pendingTrust_.reset();
+    state_ = SessionState::Connected;
+    log::write("session", "connected to " + where_);
+    listener_->stateChanged(state_, Failure::None, {});
+    startRead();
+  }
+
+  // Trust on first use: a certificate the system's authorities verify is
+  // accepted; otherwise the key pinned for the server decides, and with no
+  // pin the user does.
+  void Session::checkCertificate() {
+    const net::CertificateInfo      &certificate = *transport_->certificate();
+    std::optional<config::KnownHost> pin;
+    if (knownHosts_)
+      pin = knownHosts_->find(certificate.host, certificate.port);
+    switch (net::decideTrust(
+        certificate, pin ? std::optional<std::string_view>(pin->fingerprint)
+                         : std::nullopt)) {
+    case net::TrustDecision::Accept:
+      log::write("tls", certificate.verified()
+                            ? "certificate verified by the system"
+                            : "certificate matches the pinned key");
+      connected();
+      return;
+    case net::TrustDecision::Changed:
+      log::write("tls", "certificate key differs from the pinned one: " +
+                            certificate.fingerprint);
+      fail(Failure::CertificateChanged);
+      return;
+    case net::TrustDecision::Ask:
+      log::write("tls", "certificate not verified, asking: " +
+                            certificate.fingerprint);
+      timer_.cancel();  // the user takes the time they need
+      pendingTrust_ = certificate;
+      listener_->certificateNeedsTrust(certificate);
+      return;
+    }
+  }
+
+  void Session::doTrust(bool trust) {
+    if (!pendingTrust_ || state_ != SessionState::Connecting)
+      return;
+    if (!trust) {
+      fail(Failure::CertificateRejected);
+      return;
+    }
+    if (knownHosts_ && !knownHosts_->add(config::KnownHost{
+                           .host        = pendingTrust_->host,
+                           .port        = pendingTrust_->port,
+                           .fingerprint = pendingTrust_->fingerprint}))
+      log::write("tls", "the pinned key could not be saved");
+    log::write("tls", "certificate trusted by the user");
+    connected();
   }
 
   void Session::startRead() {
     const auto gen = generation_;
-    socket_.async_read_some(
+    transport_->asyncRead(
         asio::buffer(readBuffer_),
         [self = shared_from_this(), gen](const error_code &ec, std::size_t n) {
           if (gen != self->generation_)
@@ -393,8 +474,9 @@ namespace telnetica {
         telnet_.enabled(Side::Local, opt::TerminalType) &&
         telnet::isTerminalTypeSend(event.data)) {
       const bool utf8 = encoding_->kind == encoding::Kind::Utf8;
-      const auto name =
-          terminalTypeName(ttypeStep_, mttsBitmask(utf8, screenReader_, false));
+      const auto name = terminalTypeName(
+          ttypeStep_, mttsBitmask(utf8, screenReader_,
+                                  transportKind_ == TransportKind::Tls));
       ++ttypeStep_;
       log::write("telnet", "terminal type sent: " + name);
       telnet::Parser::subnegotiationBytes(opt::TerminalType,
@@ -501,8 +583,8 @@ namespace telnetica {
 
   void Session::startWrite() {
     const auto gen = generation_;
-    asio::async_write(
-        socket_, asio::buffer(writeQueue_.front()),
+    transport_->asyncWrite(
+        asio::buffer(writeQueue_.front()),
         [self = shared_from_this(), gen](const error_code &ec, std::size_t) {
           if (gen != self->generation_)
             return;
@@ -538,10 +620,12 @@ namespace telnetica {
 
   void Session::close() {
     ++generation_;  // every pending handler is now stale
-    error_code ec;
-    resolver_.cancel();
     timer_.cancel();
-    socket_.close(ec);
+    if (transport_) {
+      transport_->close();
+      transport_.reset();
+    }
+    pendingTrust_.reset();
     writeQueue_.clear();
   }
 

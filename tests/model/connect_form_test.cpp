@@ -74,3 +74,37 @@ TEST_CASE("fields differ from a MUD only when saving would change it") {
   CHECK(differs({"Maldorne", "mud.maldorne.org", "4000", "utf-8"}, m));
   CHECK(differs({"Maldorne", "mud.maldorne.org", "x", "iso-8859-1"}, m));
 }
+
+TEST_CASE("the transport goes from the form to the options and the saved MUD") {
+  FormFields f{"Secure", "mud.example.org", "4443", "utf-8",
+               TransportKind::Tls};
+  CHECK(connectOptionsFrom(f)->transport == TransportKind::Tls);
+  const auto m = mudFrom(f);
+  REQUIRE(m);
+  CHECK(m->transport == TransportKind::Tls);
+  CHECK(fieldsFrom(*m).transport == TransportKind::Tls);
+  CHECK_FALSE(differs(f, *m));
+  f.transport = TransportKind::Telnet;
+  CHECK(differs(f, *m));
+}
+
+TEST_CASE("an empty port is the default for the transport") {
+  CHECK(
+      connectOptionsFrom({"", "h", "", "utf-8", TransportKind::Telnet})->port ==
+      kDefaultPort);
+  CHECK(connectOptionsFrom({"", "h", " ", "utf-8", TransportKind::Tls})->port ==
+        kDefaultTlsPort);
+}
+
+TEST_CASE("the usual ports follow the transport; typed ones stay") {
+  using enum TransportKind;
+  CHECK(portAfterSwitch("23", Telnet, Tls) == "992");
+  CHECK(portAfterSwitch("992", Tls, Telnet) == "23");
+  CHECK(portAfterSwitch(" 4000 ", Telnet, Tls) == "4443");
+  CHECK(portAfterSwitch("4443", Tls, Telnet) == "4000");
+  CHECK(portAfterSwitch("", Telnet, Tls) == "");
+  CHECK(portAfterSwitch("6666", Telnet, Tls) == "6666");
+  // Only the port usual for the transport left behind moves.
+  CHECK(portAfterSwitch("992", Telnet, Tls) == "992");
+  CHECK(portAfterSwitch("23", Telnet, Telnet) == "23");
+}

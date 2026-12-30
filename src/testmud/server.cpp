@@ -18,7 +18,8 @@ namespace testmud {
     asio::awaitable<void> acceptLoop(tcp::acceptor &acceptor) {
       for (;;) {
         tcp::socket socket = co_await acceptor.async_accept(asio::use_awaitable);
-        asio::co_spawn(acceptor.get_executor(), runConnection(std::move(socket)),
+        asio::co_spawn(acceptor.get_executor(),
+                       runConnection(makeStream(std::move(socket))),
                        asio::detached);
       }
     }

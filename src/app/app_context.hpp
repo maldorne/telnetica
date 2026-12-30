@@ -1,7 +1,9 @@
 #pragma once
 
+#include <memory>
 #include <vector>
 
+#include "core/config/known_hosts.hpp"
 #include "core/config/mud.hpp"
 #include "core/config/paths.hpp"
 #include "core/config/problem.hpp"
@@ -17,6 +19,8 @@ namespace telnetica::app {
     config::Paths                       paths;
     config::SettingsStore              &settings;
     config::MudLibrary                 &muds;
+    // Shared with the sessions, which pin keys on the engine thread.
+    std::shared_ptr<config::KnownHosts> knownHosts;
     std::vector<config::ConfigProblem>  problems;  // found at start, shown once
   };
 

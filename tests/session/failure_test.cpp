@@ -40,3 +40,13 @@ TEST_CASE("only the system's error numbers are meant for the user") {
   CHECK_FALSE(networkErrorFor(e::already_open).system);
   CHECK(networkErrorFor({}) == NetworkError{});
 }
+
+#ifdef TELNETICA_TLS
+#include <boost/asio/ssl/error.hpp>
+
+TEST_CASE(
+    "a TLS connection dropped without a goodbye was closed by the server") {
+  CHECK(failureFor(boost::asio::ssl::error::stream_truncated) ==
+        Failure::ClosedByServer);
+}
+#endif

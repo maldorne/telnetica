@@ -45,6 +45,9 @@ namespace telnetica::app {
     void onState(SessionState state, Failure failure, NetworkError error);
     void onEcho(bool hidden);
     void onEncodingChanged(std::string id);
+    // Asks whether to trust a certificate nobody vouches for (a native
+    // modal message) and answers the session.
+    void onCertificateNeedsTrust(net::CertificateInfo certificate);
 
     // Drives a demo scene (see LaunchOptions), saves the screenshot when one
     // is asked for, then calls `done` with whether everything worked.

@@ -69,6 +69,27 @@ end
 -- (zng_ prefix), so it cannot clash with a system zlib; Zlib licence.
 add_requires("zlib-ng 2.3.3", {configs = {zlib_compat = false}})
 
+-- TLS for telnet (src/core/net/tls_transport.cpp); Apache-2.0. On by
+-- default; `xmake f --tls=n` builds without it (no TLS choice in the
+-- connection form) on a platform where OpenSSL will not build.
+option("tls")
+    set_default(true)
+    set_showmenu(true)
+    set_description("Build TLS connections with OpenSSL 3")
+option_end()
+
+if has_config("tls") then
+    if is_plat("linux") then
+        -- The system's (libssl-dev), as with GTK: every current distribution
+        -- ships OpenSSL 3 and keeps it patched.
+        add_requires("openssl3")
+    else
+        -- Built from source and linked statically, so the app carries its
+        -- own (Windows: needs Perl and NASM, which xrepo fetches).
+        add_requires("openssl3 3.6.5", {system = false})
+    end
+end
+
 -- Asio only; header-only, nothing of Boost is linked.
 add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
 
@@ -232,6 +253,19 @@ target("telnetica-core")
     add_includedirs("src", {public = true})
     add_packages("boost", {public = true})
     add_packages("toml++", "zlib-ng")
+    if has_config("tls") then
+        -- Public: the test MUD's TLS listener uses OpenSSL too.
+        add_packages("openssl3", {public = true})
+        add_defines("TELNETICA_TLS", {public = true})
+        -- The system's trusted roots (src/core/net/trust_store.cpp).
+        if is_plat("macosx") then
+            add_frameworks("Security", "CoreFoundation", {public = true})
+        elseif is_plat("windows") then
+            add_syslinks("crypt32", {public = true})
+        end
+    else
+        remove_files("src/core/net/tls_transport.cpp", "src/core/net/trust_store.cpp")
+    end
     on_load(function (target)
         target:add("includedirs", path.join(target:autogendir(), "generated"))
     end)
@@ -247,6 +281,9 @@ target("telnetica-testmud-lib")
     set_kind("static")
     set_default(false)
     add_files("src/testmud/server.cpp", "src/testmud/connection.cpp")
+    if has_config("tls") then
+        add_files("src/testmud/tls_server.cpp")
+    end
     add_deps("telnetica-core")
 
 target("telnetica-testmud")
