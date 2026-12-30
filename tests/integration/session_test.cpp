@@ -296,6 +296,26 @@ TEST_CASE("a CHARSET request switches the encoding") {
   CHECK(f.recorder->waitFor(has("You say: Привет\n")));
 }
 
+TEST_CASE("a CHARSET request can switch to a multi-byte encoding") {
+  Fixture f;
+  f.session->sendInput("telnet-options GB2312");
+  CHECK(f.recorder->waitFor(has("CHARSET: accepted GB2312\n")));
+  CHECK(f.recorder->waitFor(has("中文: 我能吞下玻璃而不傷身體。")));
+  CHECK(f.recorder->snapshot().encodings == std::vector<std::string>{"gbk"});
+  f.session->sendInput("say 你好");
+  CHECK(f.recorder->waitFor(has("You say: 你好\n")));
+}
+
+TEST_CASE("ISO-2022-JP text and commands go through the telnet layer") {
+  Fixture f;
+  f.session->sendInput("telnet-options ISO-2022-JP");
+  CHECK(f.recorder->waitFor(has("CHARSET: accepted ISO-2022-JP\n")));
+  CHECK(f.recorder->waitFor(
+      has("日本語: いろはにほへと ちりぬるを わかよたれそ")));
+  f.session->sendInput("say 日本 ¥100");
+  CHECK(f.recorder->waitFor(has("You say: 日本 ¥100\n")));
+}
+
 TEST_CASE("a CHARSET request with nothing known is rejected") {
   Fixture f;
   f.session->sendInput("telnet-options x-unknown x-other");
