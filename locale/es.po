@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Telnetica\n"
 "Report-Msgid-Bugs-To: https://github.com/maldorne/telnetica/issues\n"
-"POT-Creation-Date: 2026-12-30 05:27+0100\n"
+"POT-Creation-Date: 2026-12-30 05:32+0100\n"
 "PO-Revision-Date: 2026-12-14 02:33+0100\n"
 "Last-Translator: Telnetica\n"
 "Language-Team: none\n"
@@ -50,7 +50,7 @@ msgstr "Personajes en %s"
 msgid "Add"
 msgstr "Añadir"
 
-#: src/app/characters_dialog.cpp:69 src/app/settings_window.cpp:832
+#: src/app/characters_dialog.cpp:69 src/app/settings_window.cpp:835
 msgid "Remove"
 msgstr "Quitar"
 
@@ -93,8 +93,8 @@ msgid "Save"
 msgstr "Guardar"
 
 #: src/app/characters_dialog.cpp:121 src/app/main_frame.cpp:1054
-#: src/app/settings_window.cpp:486 src/app/settings_window.cpp:726
-#: src/app/settings_window.cpp:745 src/app/theme_editor.cpp:243
+#: src/app/settings_window.cpp:486 src/app/settings_window.cpp:729
+#: src/app/settings_window.cpp:748 src/app/theme_editor.cpp:243
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -601,7 +601,7 @@ msgid "Stop Log"
 msgstr "Detener registro"
 
 #: src/app/main_frame.cpp:725 src/app/settings_window.cpp:51
-#: src/app/settings_window.cpp:921
+#: src/app/settings_window.cpp:924
 msgid "Could not save settings."
 msgstr "No se han podido guardar los ajustes."
 
@@ -898,7 +898,7 @@ msgstr "Contraste normal"
 msgid "Increase contrast"
 msgstr "Aumentar contraste"
 
-#: src/app/main_frame.cpp:1371 src/app/settings_window.cpp:1032
+#: src/app/main_frame.cpp:1371 src/app/settings_window.cpp:1035
 msgid "Settings"
 msgstr "Ajustes"
 
@@ -1147,23 +1147,23 @@ msgstr "Copiar la orden"
 msgid "Other clients: the address, with the header Authorization: Bearer and the token"
 msgstr "Otros clientes: la dirección, con la cabecera Authorization: Bearer y el token"
 
-#: src/app/settings_window.cpp:676
+#: src/app/settings_window.cpp:679
 msgid "Copied the token"
 msgstr "Token copiado"
 
-#: src/app/settings_window.cpp:679
+#: src/app/settings_window.cpp:682
 msgid "Copied the command"
 msgstr "Orden copiada"
 
-#: src/app/settings_window.cpp:717
+#: src/app/settings_window.cpp:720
 msgid "Let AI agents use Telnetica?"
 msgstr "¿Permitir que los agentes de IA usen Telnetica?"
 
-#: src/app/settings_window.cpp:718 src/app/settings_window.cpp:740
+#: src/app/settings_window.cpp:721 src/app/settings_window.cpp:743
 msgid "AI Agents"
 msgstr "Agentes de IA"
 
-#: src/app/settings_window.cpp:721
+#: src/app/settings_window.cpp:724
 msgid ""
 "Many MUDs forbid automated play: bots, scripts or programs that play for you. Read the rules of each MUD before you let an agent play there; breaking them can get your characters banned.\n"
 "\n"
@@ -1173,98 +1173,98 @@ msgstr ""
 "\n"
 "Todo lo que hace un agente se ve en la ventana, y los agentes nunca ven las contraseñas."
 
-#: src/app/settings_window.cpp:726
+#: src/app/settings_window.cpp:729
 msgid "Turn On"
 msgstr "Activar"
 
-#: src/app/settings_window.cpp:740
+#: src/app/settings_window.cpp:743
 msgid "Make a new token?"
 msgstr "¿Crear un token nuevo?"
 
-#: src/app/settings_window.cpp:742
+#: src/app/settings_window.cpp:745
 msgid "Agents set up with the current token will be refused until they are given the new one."
 msgstr "Los agentes configurados con el token actual serán rechazados hasta que les des el nuevo."
 
-#: src/app/settings_window.cpp:745
+#: src/app/settings_window.cpp:748
 msgid "Make New Token"
 msgstr "Crear token nuevo"
 
-#: src/app/settings_window.cpp:749
+#: src/app/settings_window.cpp:752
 msgid "Made a new token"
 msgstr "Token nuevo creado"
 
-#: src/app/settings_window.cpp:751
+#: src/app/settings_window.cpp:754
 msgid "Could not save a new token."
 msgstr "No se ha podido guardar un token nuevo."
 
-#: src/app/settings_window.cpp:768 src/app/settings_window.cpp:789
+#: src/app/settings_window.cpp:771 src/app/settings_window.cpp:792
 msgid "Could not read or save the token, so agents cannot connect."
 msgstr "No se ha podido leer ni guardar el token, así que los agentes no pueden conectar."
 
-#: src/app/settings_window.cpp:771
+#: src/app/settings_window.cpp:774
 msgid "Off"
 msgstr "Desactivado"
 
-#: src/app/settings_window.cpp:775
+#: src/app/settings_window.cpp:778
 msgid "Listening on this computer only"
 msgstr "Escuchando solo en este ordenador"
 
-#: src/app/settings_window.cpp:779
+#: src/app/settings_window.cpp:782
 #, c-format
 msgid "Port %d is in use by another program. Choose another one."
 msgstr "Otro programa está usando el puerto %d. Elige otro."
 
-#: src/app/settings_window.cpp:784
+#: src/app/settings_window.cpp:787
 #, c-format
 msgid "Could not listen on port %d: network error %d."
 msgstr "No se ha podido escuchar en el puerto %d: error de red %d."
 
-#: src/app/settings_window.cpp:820 src/app/settings_window.cpp:830
+#: src/app/settings_window.cpp:823 src/app/settings_window.cpp:833
 msgid "Trusted certificates"
 msgstr "Certificados de confianza"
 
-#: src/app/settings_window.cpp:824
+#: src/app/settings_window.cpp:827
 msgid "Server"
 msgstr "Servidor"
 
-#: src/app/settings_window.cpp:826
+#: src/app/settings_window.cpp:829
 msgid "Trusted on"
 msgstr "Aceptado el"
 
-#: src/app/settings_window.cpp:828
+#: src/app/settings_window.cpp:831
 msgid "Fingerprint"
 msgstr "Huella"
 
-#: src/app/settings_window.cpp:831
+#: src/app/settings_window.cpp:834
 msgid "None yet"
 msgstr "Ninguno todavía"
 
-#: src/app/settings_window.cpp:833
+#: src/app/settings_window.cpp:836
 msgid "Remove the selected certificate"
 msgstr "Quitar el certificado seleccionado"
 
-#: src/app/settings_window.cpp:835
+#: src/app/settings_window.cpp:838
 msgid "Certificates you trusted the first time you connected. Remove one to be asked again"
 msgstr "Certificados que aceptaste la primera vez que conectaste. Quita uno para que se vuelva a preguntar"
 
-#: src/app/settings_window.cpp:923
+#: src/app/settings_window.cpp:926
 #, c-format
 msgid "Removed %s:%u"
 msgstr "Quitado %s:%u"
 
-#: src/app/settings_window.cpp:942
+#: src/app/settings_window.cpp:945
 msgid "Connections"
 msgstr "Conexiones"
 
-#: src/app/settings_window.cpp:975
+#: src/app/settings_window.cpp:978
 msgid "Appearance"
 msgstr "Aspecto"
 
-#: src/app/settings_window.cpp:994
+#: src/app/settings_window.cpp:997
 msgid "Agents"
 msgstr "Agentes"
 
-#: src/app/settings_window.cpp:1012
+#: src/app/settings_window.cpp:1015
 msgid "Accessibility"
 msgstr "Accesibilidad"
 

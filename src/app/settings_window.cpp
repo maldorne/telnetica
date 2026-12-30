@@ -603,7 +603,7 @@ namespace telnetica::app {
                                    "token can connect, send commands and "
                                    "read the output, in this window. They "
                                    "never see passwords"));
-        what->Wrap(FromDIP(420));
+        what->Wrap(FromDIP(490));
 
         auto *portLabel = new wxStaticText(this, wxID_ANY, tr("Port:"));
         port_           = new wxSpinCtrl(
@@ -616,11 +616,11 @@ namespace telnetica::app {
         state_     = note(this, wxString());
 
         auto *addressLabel = new wxStaticText(this, wxID_ANY, tr("Address:"));
-        address_           = readOnly(wxDefaultSize);
+        address_           = readOnly(FromDIP(wxSize(490, -1)));
         setAccessibleLabel(address_, tr("Address"));
 
         auto *tokenLabel = new wxStaticText(this, wxID_ANY, tr("Token:"));
-        token_           = readOnly(FromDIP(wxSize(300, -1)));
+        token_           = readOnly(FromDIP(wxSize(490, -1)));
         setAccessibleLabel(token_, tr("Token"));
         auto *copyToken = smallButton(tr("Copy"), tr("Copy Token"));
         auto *regenerate =
@@ -632,14 +632,14 @@ namespace telnetica::app {
             new wxStaticText(this, wxID_ANY, tr("Claude Code:"));
         claude_ =
             new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition,
-                           FromDIP(wxSize(420, 64)),
+                           FromDIP(wxSize(490, 64)),
                            wxTE_MULTILINE | wxTE_READONLY | wxTE_WORDWRAP);
         setAccessibleLabel(claude_, tr("Command for Claude Code"));
         auto *copyClaude = smallButton(tr("Copy"), tr("Copy Command"));
         auto *others     = note(this, tr("Other clients: the address, with the "
                                          "header Authorization: Bearer and the "
                                          "token"));
-        others->Wrap(FromDIP(420));
+        others->Wrap(FromDIP(490));
 
         auto *grid = new wxFlexGridSizer(2, wxSize(10, 10));
         row(grid, enableLabel, enable_);
@@ -651,13 +651,16 @@ namespace telnetica::app {
         grid->Add(portLabel, wxSizerFlags().CenterVertical().Right());
         grid->Add(portRow);
         row(grid, addressLabel, address_);
-        auto *tokenRow = new wxBoxSizer(wxHORIZONTAL);
-        tokenRow->Add(token_, wxSizerFlags().CenterVertical());
-        tokenRow->Add(copyToken,
-                      wxSizerFlags().CenterVertical().Border(wxLEFT, 6));
-        tokenRow->Add(regenerate,
-                      wxSizerFlags().CenterVertical().Border(wxLEFT, 6));
-        grid->Add(tokenLabel, wxSizerFlags().CenterVertical().Right());
+        // The buttons under the field, as under the command: the whole
+        // token shows.
+        auto *tokenButtons = new wxBoxSizer(wxHORIZONTAL);
+        tokenButtons->Add(copyToken, wxSizerFlags().CenterVertical());
+        tokenButtons->Add(regenerate,
+                          wxSizerFlags().CenterVertical().Border(wxLEFT, 6));
+        auto *tokenRow = new wxBoxSizer(wxVERTICAL);
+        tokenRow->Add(token_);
+        tokenRow->Add(tokenButtons, wxSizerFlags().Border(wxTOP, 6));
+        grid->Add(tokenLabel, wxSizerFlags().Top().Right().Border(wxTOP, 3));
         grid->Add(tokenRow);
         grid->Add(claudeLabel, wxSizerFlags().Top().Right().Border(wxTOP, 3));
         auto *claudeRow = new wxBoxSizer(wxVERTICAL);

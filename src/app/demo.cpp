@@ -61,10 +61,13 @@ namespace telnetica::app {
       const wxToolBarToolBase *tool  = bar ? bar->GetToolByPos(index) : nullptr;
       if (!tool)
         return;
-      bar->ToggleTool(tool->GetId(), true);
+#ifdef __WXOSX__
+      bar->OSXSelectTool(tool->GetId());
+#endif
+      // The editor listens on its toolbar.
       wxCommandEvent click(wxEVT_TOOL, tool->GetId());
       click.SetEventObject(bar);
-      frame->GetEventHandler()->ProcessEvent(click);
+      bar->GetEventHandler()->ProcessEvent(click);
     }
 
     // What an agent does in the "agents" scene, through the server as a
