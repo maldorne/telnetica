@@ -64,9 +64,16 @@ namespace telnet {
     explicit Parser(Policy policy);
 
     // Consumes input. Appends events in stream order and any automatic
-    // negotiation answers to `reply`, which the caller must send.
-    void feed(std::string_view input, std::vector<Event> &events,
-              std::string &reply);
+    // negotiation answers to `reply`, which the caller must send. Returns
+    // the bytes read: all of them, unless a subnegotiation set with
+    // stopAfter() ended inside `input`; then the rest is left to the caller.
+    std::size_t feed(std::string_view input, std::vector<Event> &events,
+                     std::string &reply);
+
+    // feed() stops right after every subnegotiation for `option`, so the
+    // caller can change how the bytes that follow are read (MCCP2 and MCCP3
+    // compress everything after their start).
+    void stopAfter(std::uint8_t option);
 
     // Asks for an option to be turned on or off. Appends the request to
     // `out` when one must be sent. False when the request makes no sense in
@@ -129,6 +136,7 @@ namespace telnet {
     void  sbAppend(char byte);
 
     Policy                      policy_;
+    std::array<bool, 256>        stops_{};
     std::array<OptionState, 256> options_{};
     State                       state_ = State::Data;
     std::string                 data_;

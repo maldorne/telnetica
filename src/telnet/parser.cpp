@@ -42,10 +42,15 @@ namespace telnet {
     return (side == Side::Local ? o.us : o.him).q == Q::Yes;
   }
 
-  void Parser::feed(std::string_view input, std::vector<Event> &events,
-                    std::string &reply) {
-    for (const char ch : input) {
-      const auto c = static_cast<std::uint8_t>(ch);
+  void Parser::stopAfter(std::uint8_t option) {
+    stops_[option] = true;
+  }
+
+  std::size_t Parser::feed(std::string_view input, std::vector<Event> &events,
+                           std::string &reply) {
+    for (std::size_t i = 0; i < input.size(); ++i) {
+      const char ch = input[i];
+      const auto c  = static_cast<std::uint8_t>(ch);
       switch (state_) {
       case State::Data:
         if (c == cmd::Iac) {
@@ -106,6 +111,10 @@ namespace telnet {
           }
           sbData_.clear();
           state_ = State::Data;
+          if (stops_[sbOption_]) {
+            flushData(events);
+            return i + 1;
+          }
         } else if (c == cmd::Iac) {
           sbAppend(ch);
           state_ = State::SbData;
@@ -119,6 +128,7 @@ namespace telnet {
       }
     }
     flushData(events);
+    return input.size();
   }
 
   void Parser::afterIac(std::uint8_t c, std::vector<Event> &events) {
