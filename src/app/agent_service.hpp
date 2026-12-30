@@ -96,6 +96,7 @@ namespace telnetica::app {
     class Host;
 
     void apply(const config::Settings &settings);
+    void stopServer();
     void notify();
 
     config::SettingsStore                             &settings_;

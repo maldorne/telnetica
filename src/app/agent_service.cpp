@@ -30,6 +30,12 @@ namespace telnetica::app {
       closed_ = true;
     }
 
+    // While set, calls fail at once, and those already waiting give up:
+    // the UI thread is about to wait for the server's thread to stop.
+    void interrupt(bool on) {
+      interrupted_ = on;
+    }
+
     std::expected<mcp::AgentStatus, mcp::HostError> status() override {
       return run<mcp::AgentStatus>(
           [this]() -> std::expected<mcp::AgentStatus, mcp::HostError> {
@@ -67,28 +73,45 @@ namespace telnetica::app {
     std::expected<T, mcp::HostError>
     run(std::function<std::expected<T, mcp::HostError>()> f) {
       using Result = std::expected<T, mcp::HostError>;
-      if (closed_)
+      if (closed_ || interrupted_)
         return std::unexpected(mcp::HostError::Unavailable);
+      // A call runs on the UI thread only if the server is still waiting
+      // for it: one given up on (timed out, interrupted) never runs later.
+      enum : int {
+        Waiting,
+        Running,
+        Abandoned
+      };
+      auto state   = std::make_shared<std::atomic<int>>(Waiting);
       auto promise = std::make_shared<std::promise<Result>>();
       auto future  = promise->get_future();
-      wxTheApp->CallAfter([this, alive = std::weak_ptr<int>(alive_), promise,
-                           f = std::move(f)] {
-        if (alive.expired() || closed_) {
+      wxTheApp->CallAfter([this, alive = std::weak_ptr<int>(alive_), state,
+                           promise, f  = std::move(f)] {
+        int waiting = Waiting;
+        if (!state->compare_exchange_strong(waiting, Running))
+          return;
+        if (alive.expired() || closed_ || interrupted_) {
           promise->set_value(std::unexpected(mcp::HostError::Unavailable));
           return;
         }
         promise->set_value(f());
       });
       const auto deadline = std::chrono::steady_clock::now() + kUiWait;
-      while (future.wait_for(std::chrono::milliseconds(50)) !=
-             std::future_status::ready)
-        if (closed_ || std::chrono::steady_clock::now() >= deadline)
+      while (future.wait_for(std::chrono::milliseconds(20)) !=
+             std::future_status::ready) {
+        const bool giveUp  = closed_ || interrupted_ ||
+                             std::chrono::steady_clock::now() >= deadline;
+        int        waiting = Waiting;
+        // Once it runs it finishes promptly on the UI thread.
+        if (giveUp && state->compare_exchange_strong(waiting, Abandoned))
           return std::unexpected(mcp::HostError::Unavailable);
+      }
       return future.get();
     }
 
     Actions              actions_;
     std::atomic<bool>    closed_{false};
+    std::atomic<bool>    interrupted_{false};
     std::shared_ptr<int> alive_ = std::make_shared<int>(0);
   };
 
@@ -150,12 +173,12 @@ namespace telnetica::app {
     const bool    was     = server_.running();
     const int     wasPort = port_;
     if (!s.agentsEnabled) {
-      server_.stop();
+      stopServer();
       problem_ = Problem::None;
     } else if (!server_.running() || port_ != s.agentPort ||
                problem_ != Problem::None) {
       port_ = s.agentPort;
-      server_.stop();
+      stopServer();
       problem_ = Problem::None;
       if (token().empty()) {
         problem_ = Problem::Token;
@@ -171,6 +194,14 @@ namespace telnetica::app {
     port_ = s.agentPort;
     if (before != problem_ || was != server_.running() || wasPort != port_)
       notify();
+  }
+
+  // Joins the server's thread, which may be waiting for this one: it is
+  // told to give up first.
+  void AgentService::stopServer() {
+    host_->interrupt(true);
+    server_.stop();
+    host_->interrupt(false);
   }
 
   int AgentService::subscribe(std::function<void()> changed) {
