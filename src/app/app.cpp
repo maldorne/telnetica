@@ -16,6 +16,7 @@
 #include "app/app_context.hpp"
 #include "app/main_frame.hpp"
 #include "app/platform.hpp"
+#include "app/secrets/system_store.hpp"
 #include "app/translations.hpp"
 #include "core/config/mud.hpp"
 #include "core/config/paths.hpp"
@@ -95,10 +96,16 @@ public:
       telnetica::log::write("config", config::pathToUtf8(p.file) + ":" + std::to_string(p.line) +
                                           ": " + config::describe(p));
 
+    // Demo scenes and measurements never touch the system's keychain.
+    if (launch_.demoScene.empty() && !launch_.exitAfterPaint)
+      secrets_ = telnetica::app::makeSystemSecretStore();
+    else
+      secrets_ = std::make_unique<telnetica::secrets::MemorySecretStore>();
     engine_  = std::make_unique<telnetica::Engine>();
-    context_ = std::make_unique<telnetica::app::AppContext>(
-        telnetica::app::AppContext{*engine_, *paths, *settings_, *muds_,
-                                   std::move(knownHosts), std::move(problems)});
+    context_ =
+        std::make_unique<telnetica::app::AppContext>(telnetica::app::AppContext{
+            *engine_, *paths, *settings_, *muds_, std::move(knownHosts),
+            *secrets_, std::move(problems)});
     auto *frame = new telnetica::app::MainFrame(*context_);
     if (launch_.exitAfterPaint || !launch_.demoScene.empty())
       telnetica::app::moveToSideDisplay(frame);
@@ -147,6 +154,7 @@ private:
   bool                                        measured_ = false;
   std::unique_ptr<config::SettingsStore>      settings_;
   std::unique_ptr<config::MudLibrary>         muds_;
+  std::unique_ptr<telnetica::secrets::SecretStore> secrets_;
   std::unique_ptr<telnetica::Engine>          engine_;
   std::unique_ptr<telnetica::app::AppContext> context_;
 };

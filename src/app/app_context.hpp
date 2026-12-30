@@ -8,6 +8,7 @@
 #include "core/config/paths.hpp"
 #include "core/config/problem.hpp"
 #include "core/config/settings.hpp"
+#include "core/secrets/secret_store.hpp"
 #include "core/session/engine.hpp"
 
 namespace telnetica::app {
@@ -21,6 +22,9 @@ namespace telnetica::app {
     config::MudLibrary                 &muds;
     // Shared with the sessions, which pin keys on the engine thread.
     std::shared_ptr<config::KnownHosts> knownHosts;
+    // The characters' passwords: the system's store, or one in memory for
+    // the demo scenes.
+    secrets::SecretStore               &secrets;
     std::vector<config::ConfigProblem>  problems;  // found at start, shown once
   };
 

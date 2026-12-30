@@ -33,6 +33,7 @@ TEST_CASE("settings survive a save and a load") {
   s.logSessions     = true;
   s.last = LastConnection{"maldorne", "mud.maldorne.org", 4000, "iso-8859-1",
                           telnetica::TransportKind::Tls};
+  s.last->character = "Zoe";
   REQUIRE(writeFileAtomic(dir / "settings.toml", formatSettings(s)));
   CHECK(loadSettings(dir / "settings.toml").settings == s);
 }

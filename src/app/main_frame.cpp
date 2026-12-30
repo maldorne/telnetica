@@ -20,6 +20,7 @@
 #include <wx/weakref.h>
 
 #include "app/app_icon.hpp"
+#include "app/characters_dialog.hpp"
 #include "app/connect_panel.hpp"
 #include "app/input_line.hpp"
 #include "app/output_view.hpp"
@@ -30,6 +31,7 @@
 #include "core/config/paths.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/log/debug_log.hpp"
+#include "core/model/connect_form.hpp"
 #include "core/model/font_size.hpp"
 #include "core/net/websocket_transport.hpp"
 #include "core/session/history_file.hpp"
@@ -63,6 +65,7 @@ namespace telnetica::app {
     enum MenuId : int {
       IdNewConnection = wxID_HIGHEST + 1,
       IdReconnect,
+      IdCharacters,
       IdDisconnect,
       IdToggleLog,
       IdShowLogsFolder,
@@ -309,7 +312,7 @@ namespace telnetica::app {
 
     useUnifiedTitleBar(this);
     band_      = new TitleBand(this, theme_);
-    form_      = new ConnectPanel(this, ctx_.muds);
+    form_      = new ConnectPanel(this, ctx_.muds, ctx_.secrets, ctx_.settings);
     output_    = new OutputView(this, theme_, font_, tr("Game output"));
     separator_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
     separator_->SetBackgroundColour(theme_.separator);
@@ -405,6 +408,7 @@ namespace telnetica::app {
     connection->Append(IdNewConnection, tr("New Connection…\tCtrl+N"));
     connectTo_ = new wxMenu;
     connection->AppendSubMenu(connectTo_, tr("Connect To"));
+    connection->Append(IdCharacters, tr("Characters…"));
     connection->Append(IdReconnect, tr("Reconnect\tCtrl+R"));
     connection->Append(IdDisconnect, tr("Disconnect\tCtrl+Shift+D"));
     connection->AppendSeparator();
@@ -459,6 +463,13 @@ namespace telnetica::app {
 
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { showForm(); }, IdNewConnection);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { reconnect(); }, IdReconnect);
+    Bind(
+        wxEVT_MENU, [this](wxCommandEvent &) { openCharacters(); },
+        IdCharacters);
+    Bind(
+        wxEVT_UPDATE_UI,
+        [this](wxUpdateUIEvent &e) { e.Enable(!charactersMudId().empty()); },
+        IdCharacters);
     Bind(wxEVT_MENU, [this](wxCommandEvent &e) {
       const auto i = static_cast<std::size_t>(e.GetId() - IdConnectToFirst);
       if (i < ctx_.muds.muds().size())
@@ -629,7 +640,8 @@ namespace telnetica::app {
                                       request.options.port,
                                       request.options.encoding,
                                       request.options.transport,
-                                      request.options.path};
+                                      request.options.path,
+                                      request.character};
     });
     if (!saved)
       output_->appendSystem(tr("Could not save settings."));
@@ -640,9 +652,58 @@ namespace telnetica::app {
     options.localEcho      = ctx_.settings.get().localEcho;
     options.screenReader   = screenReaderActive();
     options.knownHosts     = ctx_.knownHosts;
+    options.login          = loginFor(request);
     gridTimer_.Stop();
     sendWindowSize();
     session_->connect(options);
+  }
+
+  std::optional<LoginDetails>
+  MainFrame::loginFor(const ConnectRequest &request) {
+    if (request.character.empty())
+      return std::nullopt;
+    const config::Mud *mud = ctx_.muds.find(request.mudId);
+    const auto        *character =
+        mud ? config::findCharacter(*mud, request.character) : nullptr;
+    if (!character || !character->autoLogin)
+      return std::nullopt;
+    LoginDetails login{.name = character->name, .password = {}};
+    if (ctx_.secrets.available()) {
+      if (auto password = ctx_.secrets.get(mud->id, character->name); !password)
+        output_->appendSystem(
+            wxString::Format(tr("Could not read the password of %s: only the "
+                                "name will be sent."),
+                             fromUtf8(character->name)));
+      else if (*password)
+        login.password = std::move(**password);
+    }
+    return login;
+  }
+
+  std::string MainFrame::charactersMudId() const {
+    if (form_->IsShown())
+      return form_->selectedMudId();
+    if (last_ && ctx_.muds.find(last_->mudId))
+      return last_->mudId;
+    return {};
+  }
+
+  void MainFrame::openCharacters() {
+    if (form_->IsShown()) {
+      form_->editCharacters();
+      return;
+    }
+    const std::string id = charactersMudId();
+    if (id.empty())
+      return;
+    editCharacters(this, ctx_.muds, ctx_.secrets, id, last_->character,
+                   theme_.dark, [this, id](const std::string &chosen) {
+                     // Reconnecting logs in as the character chosen.
+                     if (last_ && last_->mudId == id)
+                       last_->character = chosen;
+                     form_->reload(id);
+                     input_->focus();
+                   });
   }
 
   void MainFrame::sendWindowSize() {
@@ -1100,6 +1161,7 @@ namespace telnetica::app {
     request.options.subprotocol   = mud->subprotocol;
     request.mudId                 = mud->id;
     request.name                  = mud->name;
+    request.character          = characterFor(*mud, ctx_.settings.get().last);
     const bool live = state_ != SessionState::Disconnected;
     const ConnectRequest *running = running_.current();
     if (live && running && running->mudId == mud->id) {
@@ -1172,6 +1234,13 @@ namespace telnetica::app {
       commands.push_back({wxString::Format(tr("Connect to %s"), fromUtf8(mud.name)), {}, {},
                           [this, id = mud.id] { connectToSaved(id); }});
     commands.push_back({tr("New Connection"), shortcutLabel('N', false), spokenShortcut('N', false), [this] { showForm(); }});
+    if (const auto *mud = ctx_.muds.find(charactersMudId()))
+      // TRANSLATORS: %s is the name of a saved MUD.
+      commands.push_back(
+          {wxString::Format(tr("Characters on %s"), fromUtf8(mud->name)),
+           {},
+           {},
+           [this] { openCharacters(); }});
     if (state_ != SessionState::Disconnected)
       commands.push_back({tr("Disconnect"), shortcutLabel('D', true), spokenShortcut('D', true), [this] { disconnect(); }});
     if (last_)

@@ -82,6 +82,13 @@ namespace telnetica::app {
     void     storeHistory();
     void     openSettings();
     void     connectToSaved(const std::string &mudId);
+    // The saved MUD the Characters sheet is about: the one selected in the
+    // form while it shows, else the one last connected to; empty for none.
+    std::string charactersMudId() const;
+    void        openCharacters();
+    // The login for a request with a character that logs in automatically,
+    // the password read from the store now.
+    std::optional<LoginDetails> loginFor(const ConnectRequest &request);
     void     rebuildConnectTo();
     void     showStatusMenu(wxPoint where);
     void     fitTitleBand();

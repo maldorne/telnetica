@@ -1,6 +1,7 @@
 #include "app/connect_panel.hpp"
 
 #include <algorithm>
+#include <optional>
 
 #include <wx/button.h>
 #include <wx/choice.h>
@@ -10,6 +11,7 @@
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 
+#include "app/characters_dialog.hpp"
 #include "app/platform.hpp"
 #include "app/text.hpp"
 #include "app/theme.hpp"
@@ -43,8 +45,10 @@ namespace telnetica::app {
 
   }  // namespace
 
-  ConnectPanel::ConnectPanel(wxWindow *parent, config::MudLibrary &muds)
-      : wxPanel(parent), muds_(muds) {
+  ConnectPanel::ConnectPanel(wxWindow *parent, config::MudLibrary &muds,
+                             secrets::SecretStore        &secrets,
+                             const config::SettingsStore &settings)
+      : wxPanel(parent), muds_(muds), secrets_(secrets), settings_(settings) {
     heading_ = new wxStaticText(this, wxID_ANY, tr("Connect to a MUD"));
     heading_->SetFont(heading_->GetFont().Scaled(1.4f).Bold());
 
@@ -123,8 +127,14 @@ namespace telnetica::app {
     for (const auto &info : encoding::encodings())
       encoding_->Append(fromUtf8(info.displayName));
     encoding_->SetSelection(0);
-    labels_ = {listLabel_, nameLabel,     hostLabel,     portLabel,
-               pathLabel_, encodingLabel, transportLabel};
+    // A saved MUD's characters: the one picked logs in on Connect.
+    characterLabel_ = new wxStaticText(this, wxID_ANY, tr("Character"));
+    character_      = new wxChoice(this, wxID_ANY);
+    setAccessibleLabel(character_, tr("Character"));
+    characters_ = new wxButton(this, wxID_ANY, tr("Characters…"));
+    setAccessibleLabel(characters_, tr("Characters…"));
+    labels_ = {listLabel_, nameLabel,     hostLabel,      portLabel,
+               pathLabel_, encodingLabel, transportLabel, characterLabel_};
 
     error_ = new wxStaticText(this, wxID_ANY, "");
     error_->Hide();
@@ -166,6 +176,13 @@ namespace telnetica::app {
     showPath(false);
     grid->Add(encodingLabel, wxSizerFlags().CenterVertical().Right());
     grid->Add(encoding_, wxSizerFlags().Expand());
+    // Saved MUDs only: hidden, like the path, when there is none.
+    grid->Add(characterLabel_, wxSizerFlags().CenterVertical().Right());
+    auto *characterRow = new wxBoxSizer(wxHORIZONTAL);
+    characterRow->Add(character_, wxSizerFlags(1).CenterVertical());
+    characterRow->Add(characters_,
+                      wxSizerFlags().CenterVertical().Border(wxLEFT, 8));
+    grid->Add(characterRow, wxSizerFlags().Expand());
 
     auto *buttons = new wxBoxSizer(wxHORIZONTAL);
     buttons->AddStretchSpacer();
@@ -202,6 +219,8 @@ namespace telnetica::app {
       text->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent &) { submit(); });
     }
     encoding_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) { updateButtons(); });
+    characters_->Bind(wxEVT_BUTTON,
+                      [this](wxCommandEvent &) { editCharacters(); });
     transport_->Bind(wxEVT_CHOICE,
                      [this](wxCommandEvent &) { transportChosen(); });
     host_->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent &event) {
@@ -215,6 +234,65 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { remove(); }, IdDelete);
 
     reload();
+  }
+
+  ConnectPanel::~ConnectPanel() {
+    if (const config::Mud *gone = muds_.lastRemoved())
+      secrets::removeAll(secrets_, *gone);
+  }
+
+  std::string ConnectPanel::selectedMudId() const {
+    const config::Mud *mud = selected();
+    return mud ? mud->id : std::string();
+  }
+
+  std::string ConnectPanel::selectedCharacter() const {
+    const int at = character_->GetSelection();
+    if (at <= 0 || at > static_cast<int>(characterNames_.size()))
+      return {};
+    return characterNames_[static_cast<std::size_t>(at - 1)];
+  }
+
+  // The selected MUD's characters, `select` chosen (none when empty or
+  // gone); the row is hidden when no saved MUD is selected.
+  void ConnectPanel::fillCharacters(const config::Mud *mud,
+                                    std::string_view   select) {
+    character_->Clear();
+    characterNames_.clear();
+    // TRANSLATORS: no character chosen: connecting logs in by hand.
+    character_->Append(tr("None"));
+    int chosen = 0;
+    if (mud) {
+      for (const auto &c : mud->characters) {
+        characterNames_.push_back(c.name);
+        character_->Append(fromUtf8(c.name));
+      }
+      if (const auto *c = config::findCharacter(*mud, select);
+          c && !select.empty())
+        chosen = static_cast<int>(c - mud->characters.data()) + 1;
+    }
+    character_->SetSelection(chosen);
+    character_->Enable(!characterNames_.empty());
+    const bool shown = mud != nullptr;
+    if (characterLabel_->IsShown() != shown) {
+      characterLabel_->Show(shown);
+      character_->Show(shown);
+      characters_->Show(shown);
+    }
+    Layout();
+  }
+
+  void ConnectPanel::editCharacters() {
+    const config::Mud *mud = selected();
+    if (!mud)
+      return;
+    app::editCharacters(this, muds_, secrets_, mud->id, selectedCharacter(),
+                        dark_, [this, id = mud->id](const std::string &chosen) {
+                          if (const config::Mud *now = muds_.find(id);
+                              now && selected() == now)
+                            fillCharacters(now, chosen);
+                          character_->SetFocus();
+                        });
   }
 
   void ConnectPanel::focus() {
@@ -240,6 +318,8 @@ namespace telnetica::app {
     const bool any = !rowIds_.empty();
     listLabel_->Show(any);
     list_->Show(any);
+    if (!any)
+      fillCharacters(nullptr, {});
     const int rows = std::min<int>(static_cast<int>(rowIds_.size()), kVisibleRows);
     list_->SetMinSize(wxSize(-1, rows * FromDIP(24) + FromDIP(6)));
     if (any) {
@@ -312,6 +392,7 @@ namespace telnetica::app {
     setTransport(f.transport);
     path_->ChangeValue(fromUtf8(f.path));
     encoding_->SetSelection(encodingIndex(f.encoding));
+    fillCharacters(&mud, characterFor(mud, settings_.get().last));
     clearErrors();
     updateButtons();
   }
@@ -406,6 +487,7 @@ namespace telnetica::app {
       request.mudId               = mud->id;
       request.name                = mud->name;
       request.options.subprotocol = mud->subprotocol;
+      request.character           = selectedCharacter();
     } else {
       const std::string_view name = trimAscii(f.name);
       request.name = name.empty() ? options->host : std::string(name);
@@ -468,10 +550,16 @@ namespace telnetica::app {
       return;
     const wxString name = fromUtf8(mud->name);
     const int      row  = list_->GetSelectedRow();
+    // The MUD deleted before can no longer come back: its passwords go.
+    std::optional<config::Mud> before;
+    if (const config::Mud *gone = muds_.lastRemoved())
+      before = *gone;
     if (!muds_.remove(mud->id)) {
       showNotice(wxString::Format(tr("Could not delete %s."), name));
       return;
     }
+    if (before)
+      secrets::removeAll(secrets_, *before);
     reload();
     if (!rowIds_.empty())
       select(std::min(row, static_cast<int>(rowIds_.size()) - 1));
@@ -485,12 +573,18 @@ namespace telnetica::app {
     const config::Mud *gone = muds_.lastRemoved();
     if (!gone)
       return false;
-    const wxString name = fromUtf8(gone->name);
-    const auto     id   = muds_.undoRemove();
+    const wxString    name     = fromUtf8(gone->name);
+    const config::Mud restored = *gone;
+    const auto        id       = muds_.undoRemove();
     if (!id) {
       showNotice(wxString::Format(tr("Could not restore %s."), name));
+      secrets::removeAll(secrets_, restored);  // no undo left
       return false;
     }
+    // Back under another id: its passwords follow.
+    if (*id != restored.id)
+      for (const auto &c : restored.characters)
+        secrets::move(secrets_, restored.id, c.name, *id, c.name);
     reload(*id);
     focus();
     if (const auto *mud = muds_.find(*id))
@@ -510,6 +604,7 @@ namespace telnetica::app {
   // colours change: the selection, whatever was typed, the errors shown and
   // the focus stay as they are.
   void ConnectPanel::applyTheme(const Theme &theme) {
+    dark_ = theme.dark;
     SetBackgroundColour(theme.background);
     heading_->SetForegroundColour(theme.foreground);
     for (wxStaticText *label : labels_)

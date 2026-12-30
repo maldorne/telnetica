@@ -159,6 +159,7 @@ namespace telnetica::config {
           if (const auto path =
                   normalizePath(r.get<std::string>("last.path").value_or("/")))
             l.path = *path;
+        l.character     = r.get<std::string>("last.character").value_or("");
         const auto port = r.get<std::int64_t>("last.port");
         if (port && *port >= 1 && *port <= 65535)
           l.port = static_cast<std::uint16_t>(*port);
@@ -204,6 +205,8 @@ namespace telnetica::config {
                        {"transport", transportId(s.last->transport)}};
       if (isWebSocket(s.last->transport))
         last.insert("path", s.last->path);
+      if (!s.last->character.empty())
+        last.insert("character", s.last->character);
       t.insert("last", std::move(last));
     }
     return formatToml(t);

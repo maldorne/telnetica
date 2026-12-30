@@ -6,6 +6,7 @@
 #include <wx/timer.h>
 #include <wx/toplevel.h>
 
+#include "app/characters_dialog.hpp"
 #include "app/command_palette.hpp"
 #include "app/main_frame.hpp"
 #include "app/platform.hpp"
@@ -56,10 +57,11 @@ namespace telnetica::app {
       done(ok);
     };
 
-    if (scene == "connect-form") {
+    if (scene == "connect-form" || scene == "characters") {
       // The test MUD's default ports, whichever ports it listens on now: the
       // form is only shown, not used to connect. The WebSocket one is
-      // selected, so the form shows the connection choice and the path.
+      // selected, so the form shows the connection choice and the path, and
+      // its characters (their passwords in memory, never the keychain).
       if (!ctx_.muds.findByName("Test MUD"))
         ctx_.muds.add({.name = "Test MUD", .host = "127.0.0.1", .port = 4000});
       if (!ctx_.muds.findByName("Test MUD over TLS"))
@@ -70,16 +72,29 @@ namespace telnetica::app {
       std::string id;
       if (const auto *mud = ctx_.muds.findByName("Test MUD over WebSocket"))
         id = mud->id;
-      else if (auto added = ctx_.muds.add({.name = "Test MUD over WebSocket",
-                                           .host = "127.0.0.1",
-                                           .port = 4080,
-                                           .transport = TransportKind::Wss,
-                                           .path      = "/ws"}))
+      else if (auto added = ctx_.muds.add(
+                   {.name       = "Test MUD over WebSocket",
+                    .host       = "127.0.0.1",
+                    .port       = 4080,
+                    .transport  = TransportKind::Wss,
+                    .path       = "/ws",
+                    .characters = {{.name = "Mira"},
+                                   {.name = "Oren", .autoLogin = false}}}))
         id = *added;
+      ctx_.secrets.set(id, "Mira", "lantern");
+      ctx_.settings.update([id](config::Settings &s) {
+        s.last = config::LastConnection{.mudId     = id,
+                                        .host      = "127.0.0.1",
+                                        .port      = 4080,
+                                        .character = "Mira"};
+      });
       form_->reload(id);
       rebuildConnectTo();
       showForm();
-      after(600, [this, finish] { finish(this); });
+      if (scene == "characters")
+        after(300, [this] { form_->editCharacters(); });
+      after(scene == "characters" ? 1200 : 600,
+            [this, finish] { finish(this); });
       return;
     }
     if (scene == "settings") {
