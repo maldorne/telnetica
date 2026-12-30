@@ -32,6 +32,10 @@ After connecting you get the list of scenarios and a `> ` prompt. Type a scenari
 | `telnet-options [charsets]` | Asks for window size, terminal type, character set and end of record, then reports what it got: the window size and how many times the client has sent it, the first four terminal type names, the client's answer to a character set request offering *charsets* (names separated by spaces, `UTF-8` when none) and whether end of record was accepted. When the client accepts a character set, sample lines in it follow, as `encodings` sends them. Run it again after resizing the window to see the new size. |
 | `encodings` | The list of encodings by name. |
 | `encodings <id>` | Sample lines in English, Spanish, French, German, Polish, Russian, Greek and Turkish, plus box drawing characters, sent in that encoding. Set the client to the same encoding first. Characters the encoding cannot hold arrive as `?`. |
+| `compress` | Turns compression from the server on (MCCP2), sends a page of numbered lines, ends the compressed stream and sends a line in plain text, all at once, so the client has to cut one piece of data three ways. The plain line says how many bytes the page took compressed. |
+| `compress split` | The same, sent a few bytes at a time, so the start and the compressed stream arrive in many pieces. |
+| `compress broken` | Turns compression on and then sends bytes that are not compressed at all: the client must close the connection and say why. |
+| `compress-input` | Asks the client to compress what it sends (MCCP3), then waits for a line and echoes it, with how many bytes your input took compressed and plain so far. Compression stays on for the rest of the connection; every scenario keeps working. |
 | `say <text>` | `You say: ` and the text, sent back exactly as it arrived. Useful to check the client encodes what you type in the expected encoding. |
 | `help` | The list of scenarios again. |
 | `quit` | `Bye.`, then the server closes the connection. |

@@ -86,6 +86,7 @@ When a connection fails or ends, one of these messages appears, followed by "Pre
 | The network is not available. | Your computer has no network. |
 | The server closed the connection. | The MUD ended the session. |
 | The connection to *host*:*port* was interrupted. | The connection was reset. |
+| The compressed stream from the server was corrupted. | The server's [compressed text](/reference/telnet-options.html#compression-mccp2-and-mccp3) arrived damaged, and nothing after it can be read. |
 | Connection lost: network error *n*. | Another error after the connection was made. |
 | Could not connect to *host*:*port*: network error *n*. | Another error while connecting. |
 

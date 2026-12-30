@@ -11,7 +11,7 @@ Telnetica is a desktop client for MUDs, the text games played over telnet. It us
 
 Telnetica is in early development (Phase 1). macOS on Apple Silicon, macOS 15 or later, is the platform it is built for first. The automated builds also compile and test it on Windows (x64 and ARM64) and on Linux (Ubuntu 24.04), but those versions are not ready for use yet.
 
-Phase 1 covers plain telnet connections, ANSI colour, a choice of character encodings, saved MUDs, themes and settings. Phase 2 has begun with the [telnet options](/reference/telnet-options.html) for window size, terminal type, character set and end of record. TLS, SSH, WebSocket, scripting and the MUD protocols (GMCP, MSDP, MCCP and others) are planned and not implemented.
+Phase 1 covers plain telnet connections, ANSI colour, a choice of character encodings, saved MUDs, themes and settings. Phase 2 has begun with the [telnet options](/reference/telnet-options.html) for window size, terminal type, character set and end of record, and compression (MCCP2 and MCCP3). TLS, SSH, WebSocket, scripting and the other MUD protocols (GMCP, MSDP and others) are planned and not implemented.
 
 ## Where to go next
 
