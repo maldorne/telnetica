@@ -31,7 +31,7 @@ namespace telnetica::app {
     }
 
     // The shown top-level window other than `main`: the settings window,
-    // which wxPreferencesEditor does not hand out.
+    // which wxPreferencesEditor does not hand out, or a sheet.
     wxTopLevelWindow *otherWindow(wxWindow *main) {
       for (wxWindow *w : wxTopLevelWindows)
         if (w != main && w->IsShown())
@@ -93,8 +93,11 @@ namespace telnetica::app {
       showForm();
       if (scene == "characters")
         after(300, [this] { form_->editCharacters(); });
-      after(scene == "characters" ? 1200 : 600,
-            [this, finish] { finish(this); });
+      // The sheet is a window of its own, captured alone.
+      if (scene == "characters")
+        after(1200, [this, finish] { finish(otherWindow(this)); });
+      else
+        after(600, [this, finish] { finish(this); });
       return;
     }
     if (scene == "settings") {
