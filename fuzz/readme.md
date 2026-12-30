@@ -6,6 +6,7 @@ libFuzzer targets for the code that reads what a server sends:
 - `fuzz-mccp`: the MCCP inflater ends a stream the same way, at the same byte, with the same text, whole or in two pieces; anything deflated inflates back to itself.
 - `fuzz-utf8`: the UTF-8 decoder gives the same text whole or split, and its output decodes to itself.
 - `fuzz-single-byte`: any single-byte encoding decodes and encodes back to one byte per character.
+- `fuzz-cjk`: any multi-byte encoding (GBK, gb18030, Big5, Shift_JIS, EUC-JP, ISO-2022-JP, EUC-KR) gives the same text whole or split, valid UTF-8, and text its encoder writes the same way again.
 - `fuzz-ansi`: every style run the ANSI parser produces lies inside its line.
 
 They need LLVM clang (Apple's clang has no libFuzzer) and build no GUI:
