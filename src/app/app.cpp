@@ -12,6 +12,7 @@
 #include <wx/app.h>
 #include <wx/image.h>
 #include <wx/settings.h>
+#include <wx/utils.h>
 
 #include "app/app_context.hpp"
 #include "app/main_frame.hpp"
@@ -110,7 +111,14 @@ public:
         std::make_unique<telnetica::app::AppContext>(telnetica::app::AppContext{
             *engine_, *paths, *settings_, *muds_, *themes_,
             std::move(knownHosts), *secrets_, std::move(problems),
+            telnetica::directory::makeHttpsFetcher(),
             telnetica::directory::makeHttpsFetcher()});
+    // Demo scenes, measurements and the tests never reach the network.
+    context_->updateChecks = launch_.demoScene.empty() &&
+                             !launch_.exitAfterPaint &&
+                             !wxGetEnv("TELNETICA_NO_UPDATE_CHECK", nullptr);
+    if (!context_->updateChecks)
+      telnetica::log::write("update", "update checks are off");
     auto *frame = new telnetica::app::MainFrame(*context_);
     if (launch_.exitAfterPaint || !launch_.demoScene.empty())
       telnetica::app::moveToSideDisplay(frame);
@@ -136,6 +144,8 @@ public:
         exitCode_ = ok ? 0 : 2;
         ExitMainLoop();
       });
+    } else {
+      frame->checkForUpdatesAtStartup();
     }
     return true;
   }

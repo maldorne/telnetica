@@ -210,6 +210,13 @@ namespace telnetica::app {
         showFolder->SetWindowVariant(wxWINDOW_VARIANT_SMALL);
         setAccessibleLabel(showFolder, tr("Show Logs Folder"));
 
+        auto *updatesLabel = new wxStaticText(this, wxID_ANY, tr("Updates:"));
+        updates_ =
+            new wxCheckBox(this, wxID_ANY, tr("Check for updates at startup"));
+        setAccessibleLabel(updates_, tr("Check for updates at startup"));
+        auto *updatesNote = note(
+            this, tr("Asks GitHub once a day whether a newer version is out"));
+
         auto *grid = new wxFlexGridSizer(2, wxSize(10, 10));
         row(grid, languageLabel, language_);
         grid->AddSpacer(0);
@@ -231,6 +238,9 @@ namespace telnetica::app {
                          wxSizerFlags().CenterVertical().Border(wxLEFT, 8));
         grid->AddSpacer(0);
         grid->Add(logsNoteRow);
+        row(grid, updatesLabel, updates_);
+        grid->AddSpacer(0);
+        grid->Add(updatesNote);
         auto *outer = new wxBoxSizer(wxVERTICAL);
         outer->Add(grid, wxSizerFlags().Border(wxALL, 20));
         addError(outer, 20);
@@ -255,6 +265,10 @@ namespace telnetica::app {
           const bool on = log_->GetValue();
           change([on](config::Settings &s) { s.logSessions = on; });
         });
+        updates_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent &) {
+          const bool on = updates_->GetValue();
+          change([on](config::Settings &s) { s.checkUpdates = on; });
+        });
         showFolder->Bind(wxEVT_BUTTON,
                          [show = std::move(showLogsFolder)](wxCommandEvent &) {
                            if (show)
@@ -272,6 +286,7 @@ namespace telnetica::app {
         showNumber(scrollbackField_, static_cast<int>(s.scrollbackLines));
         echo_->SetValue(s.localEcho);
         log_->SetValue(s.logSessions);
+        updates_->SetValue(s.checkUpdates);
       }
 
       wxChoice   *language_;
@@ -280,6 +295,7 @@ namespace telnetica::app {
       NumberField *scrollbackField_ = nullptr;
       wxCheckBox  *echo_;
       wxCheckBox  *log_;
+      wxCheckBox  *updates_;
     };
 
     class AppearancePanel final : public Page {

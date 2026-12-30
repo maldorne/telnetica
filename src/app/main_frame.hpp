@@ -10,9 +10,11 @@
 #include <string_view>
 #include <vector>
 
+#include <wx/dialog.h>
 #include <wx/font.h>
 #include <wx/frame.h>
 #include <wx/timer.h>
+#include <wx/weakref.h>
 
 #include "app/agent_service.hpp"
 #include "app/app_context.hpp"
@@ -23,6 +25,7 @@
 #include "core/log/session_log.hpp"
 #include "core/model/connection_order.hpp"
 #include "core/model/launch_options.hpp"
+#include "core/update/checker.hpp"
 
 class wxMenu;
 
@@ -54,6 +57,10 @@ namespace telnetica::app {
     // Drives a demo scene (see LaunchOptions), saves the screenshot when one
     // is asked for, then calls `done` with whether everything worked.
     void playDemo(const LaunchOptions &options, std::function<void(bool)> done);
+
+    // Checks for a newer release in the background when the setting is on
+    // and the last check is a day old; silent unless there is one.
+    void checkForUpdatesAtStartup();
 
   private:
     void     buildMenus();
@@ -127,6 +134,13 @@ namespace telnetica::app {
     void                        logFailed(const std::filesystem::path &file);
     void                        showLogsFolder();
     std::vector<PaletteCommand> paletteCommands();
+    // Updates: `manual` when the user asked (Check for Updates…), which
+    // answers even when there is nothing new or the check failed.
+    void checkForUpdates(bool manual);
+    void onUpdateChecked(const update::CheckResult &result);
+    // Shows the update dialog for `pendingUpdate_` once no modal dialog is
+    // up (checked again each second until then).
+    void offerPendingUpdate();
 
     AppContext                                &ctx_;
     Theme                                      theme_;
@@ -172,6 +186,11 @@ namespace telnetica::app {
     Failure                         lastFailure_ = Failure::None;
     std::unique_ptr<SettingsWindow> settingsWindow_;
     CommandPalette *palette_  = nullptr;
+    std::unique_ptr<update::Checker> updates_;
+    bool                             manualCheck_ = false;  // one is pending
+    std::optional<update::Release>   pendingUpdate_;
+    wxTimer                          updateTimer_;
+    wxWeakRef<wxDialog>              updateDialog_;
   };
 
 }  // namespace telnetica::app

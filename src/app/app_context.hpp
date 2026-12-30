@@ -32,6 +32,11 @@ namespace telnetica::app {
     // Fetches the MUD directory: over HTTPS, or the demo's fixture; null in
     // a build without TLS.
     std::shared_ptr<directory::Fetcher> directoryFetcher{};
+    // Asks GitHub for newer releases; null in a build without TLS.
+    std::shared_ptr<directory::Fetcher> updateFetcher{};
+    // False in demo scenes and measurements, and with the environment
+    // variable TELNETICA_NO_UPDATE_CHECK set: nothing is ever checked.
+    bool updateChecks = true;
   };
 
 }  // namespace telnetica::app

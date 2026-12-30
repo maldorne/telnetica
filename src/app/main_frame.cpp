@@ -4,11 +4,13 @@
 #include <chrono>
 #include <ctime>
 #include <system_error>
+#include <utility>
 
 #include <wx/aboutdlg.h>
 #include <wx/event.h>
 #include <wx/filename.h>
 #include <wx/menu.h>
+#include <wx/modalhook.h>
 #include <wx/msgdlg.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
@@ -29,6 +31,7 @@
 #include "app/settings_window.hpp"
 #include "app/text.hpp"
 #include "app/title_band.hpp"
+#include "app/update_dialog.hpp"
 #include "core/config/paths.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/log/debug_log.hpp"
@@ -36,6 +39,7 @@
 #include "core/model/font_size.hpp"
 #include "core/net/websocket_transport.hpp"
 #include "core/session/history_file.hpp"
+#include "core/update/state.hpp"
 
 namespace telnetica::app {
 
@@ -87,11 +91,48 @@ namespace telnetica::app {
       IdIncreaseContrast,
       IdShowDebugLog,
       IdThirdPartyNotices,
+      IdCheckUpdates,
       IdThemeFirst = wxID_HIGHEST + 100,
       IdThemeLast      = IdThemeFirst + 99,
       IdConnectToFirst = wxID_HIGHEST + 200,
       IdConnectToLast  = IdConnectToFirst + 499,
     };
+
+    update::Version runningVersion() {
+      return update::parseVersion(TELNETICA_VERSION)
+          .value_or(update::Version{});
+    }
+
+    // Why a check asked for from the menu failed, in a sentence.
+    wxString updateFailureText(update::Failure failure) {
+      switch (failure) {
+      case update::Failure::Network:
+        return tr("Telnetica could not reach GitHub. Check your internet "
+                  "connection.");
+      case update::Failure::Certificate:
+        return tr("GitHub's certificate could not be verified.");
+      case update::Failure::Timeout:
+        return tr("GitHub did not answer in time.");
+      case update::Failure::None:
+      case update::Failure::Unexpected:
+      case update::Failure::Cancelled:
+        break;
+      }
+      return tr("GitHub answered something unexpected. Try again later.");
+    }
+
+    // A modal dialog is up: an application-modal one (message boxes
+    // included) or a sheet.
+    bool modalShown() {
+      if (wxModalDialogHook::GetOpenCount() > 0)
+        return true;
+      for (auto *window : wxTopLevelWindows)
+        if (auto *dialog = dynamic_cast<wxDialog *>(window);
+            dialog && dialog->IsShown() &&
+            dialog->GetModality() != wxDIALOG_MODALITY_NONE)
+          return true;
+      return false;
+    }
 
     // Shipped beside the app: in the bundle's resources on macOS, beside
     // the executable elsewhere.
@@ -313,6 +354,7 @@ namespace telnetica::app {
     gridTimer_.Stop();
     logTimer_.Stop();
     agentTimer_.Stop();
+    updateTimer_.Stop();
     unwatchDisplayOptions(displayToken_);
   }
 
@@ -425,6 +467,13 @@ namespace telnetica::app {
         agentTimer_.GetId());
     agentTimer_.Start(1000);
 
+    updates_ =
+        std::make_unique<update::Checker>(ctx_.updateFetcher, runningVersion());
+    updateTimer_.SetOwner(this);
+    Bind(
+        wxEVT_TIMER, [this](wxTimerEvent &) { offerPendingUpdate(); },
+        updateTimer_.GetId());
+
     buildMenus();
     applySettings(ctx_.settings.get());
     settingsToken_ = ctx_.settings.subscribe(
@@ -491,6 +540,10 @@ namespace telnetica::app {
     auto *help = new wxMenu;
     help->Append(IdShowDebugLog, tr("Show Debug Log"));
     help->Append(IdThirdPartyNotices, tr("Third-Party Notices"));
+#ifndef __WXOSX__
+    help->AppendSeparator();
+    help->Append(IdCheckUpdates, tr("Check for Updates…"));
+#endif
     help->Append(wxID_ABOUT, tr("About Telnetica"));  // macOS moves it to the application menu
 
     auto *bar = new wxMenuBar;
@@ -499,6 +552,15 @@ namespace telnetica::app {
     bar->Append(view, tr("&View"));
     bar->Append(help, tr("&Help"));
     SetMenuBar(bar);
+#ifdef __WXOSX__
+    // In the application menu, under About, as Mac apps have it.
+    if (wxMenu *apple = bar->OSXGetAppleMenu()) {
+      size_t about = 0;
+      apple->FindChildItem(wxApp::s_macAboutMenuItemId, &about)
+          ? apple->Insert(about + 1, IdCheckUpdates, tr("Check for Updates…"))
+          : apple->Insert(0, IdCheckUpdates, tr("Check for Updates…"));
+    }
+#endif
     rebuildConnectTo();
 
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { showForm(); }, IdNewConnection);
@@ -562,6 +624,9 @@ namespace telnetica::app {
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { cut(); }, IdCut);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { selectAll(); }, IdSelectAll);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { about(); }, wxID_ABOUT);
+    Bind(
+        wxEVT_MENU, [this](wxCommandEvent &) { checkForUpdates(true); },
+        IdCheckUpdates);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { openSettings(); }, wxID_PREFERENCES);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) {
       revealInFileManager(wxString::FromUTF8(config::pathToUtf8(ctx_.paths.logFile())));
@@ -907,6 +972,129 @@ namespace telnetica::app {
     info.SetDescription(tr("A MUD client."));
     info.SetCopyright(wxString::FromUTF8("© 2026 Ivan Alonso (neverbot)"));
     wxAboutBox(info, this);
+  }
+
+  void MainFrame::checkForUpdatesAtStartup() {
+    if (!ctx_.updateChecks || !updates_->available())
+      return;
+    const auto state = update::loadUpdateState(ctx_.paths.updateStateFile());
+    if (!update::shouldCheckAtStartup(ctx_.settings.get().checkUpdates,
+                                      state.lastChecked,
+                                      std::chrono::system_clock::now())) {
+      log::write("update",
+                 "not checking at start: off, or checked in the last day");
+      return;
+    }
+    checkForUpdates(false);
+  }
+
+  void MainFrame::checkForUpdates(bool manual) {
+    if (manual && !ctx_.updateChecks) {
+      wxMessageDialog dialog(this, tr("Update checks are turned off"),
+                             tr("Software Update"), wxOK | wxICON_INFORMATION);
+      dialog.SetExtendedMessage(
+          tr("The environment variable TELNETICA_NO_UPDATE_CHECK is set, or "
+             "this is a demo."));
+      dialog.ShowModal();
+      return;
+    }
+    if (manual && !updates_->available()) {
+      wxMessageDialog dialog(this, tr("Could not check for updates"),
+                             tr("Software Update"), wxOK | wxICON_WARNING);
+      dialog.SetExtendedMessage(
+          tr("This build of Telnetica cannot make secure connections, so it "
+             "cannot check for updates."));
+      dialog.ShowModal();
+      return;
+    }
+    // A check already running answers this one too.
+    if (manual)
+      manualCheck_ = true;
+    updates_->start(
+        [alive = std::weak_ptr<int>(alive_), this](update::CheckResult result) {
+          wxTheApp->CallAfter([alive, this, result = std::move(result)] {
+            if (!alive.expired())
+              onUpdateChecked(result);
+          });
+        });
+  }
+
+  void MainFrame::onUpdateChecked(const update::CheckResult &result) {
+    const bool manual = std::exchange(manualCheck_, false);
+    const auto file   = ctx_.paths.updateStateFile();
+    auto       state  = update::loadUpdateState(file);
+    if (result.outcome != update::Outcome::Failed) {
+      state = update::afterCheck(std::move(state), result,
+                                 std::chrono::system_clock::now());
+      update::saveUpdateState(file, state);
+    }
+    switch (result.outcome) {
+    case update::Outcome::Newer:
+      if (!update::shouldAnnounce(result.release->version, state.skippedVersion,
+                                  manual)) {
+        log::write("update", result.release->tag + " was skipped: not shown");
+        return;
+      }
+      pendingUpdate_ = result.release;
+      if (manual)
+        updateTimer_.Stop();
+      offerPendingUpdate();
+      return;
+    case update::Outcome::UpToDate:
+      if (manual) {
+        wxMessageDialog dialog(this, tr("You're up to date"),
+                               tr("Software Update"),
+                               wxOK | wxICON_INFORMATION);
+        dialog.SetExtendedMessage(wxString::Format(
+            // TRANSLATORS: %s is the version running, as in 0.1.1.
+            tr("Telnetica %s is the newest version available."),
+            TELNETICA_VERSION));
+        dialog.ShowModal();
+      }
+      return;
+    case update::Outcome::Failed:
+      if (manual && result.failure != update::Failure::Cancelled) {
+        wxMessageDialog dialog(this, tr("Could not check for updates"),
+                               tr("Software Update"), wxOK | wxICON_WARNING);
+        dialog.SetExtendedMessage(updateFailureText(result.failure));
+        dialog.ShowModal();
+      }
+      return;
+    }
+  }
+
+  void MainFrame::offerPendingUpdate() {
+    if (!pendingUpdate_)
+      return;
+    // Never over a modal dialog: once it closes.
+    if (modalShown()) {
+      if (!updateTimer_.IsRunning())
+        updateTimer_.Start(1000);
+      return;
+    }
+    updateTimer_.Stop();
+    const update::Release release = std::move(*pendingUpdate_);
+    pendingUpdate_.reset();
+    if (updateDialog_) {
+      if (auto *open = dynamic_cast<UpdateDialog *>(updateDialog_.get());
+          open && open->tag() == release.tag) {
+        updateDialog_->Raise();
+        return;
+      }
+      updateDialog_->Destroy();
+    }
+    auto *dialog =
+        new UpdateDialog(this, release, TELNETICA_VERSION, theme_.dark,
+                         [file    = ctx_.paths.updateStateFile(),
+                          version = update::toString(release.version)] {
+                           auto state           = update::loadUpdateState(file);
+                           state.skippedVersion = version;
+                           update::saveUpdateState(file, state);
+                           log::write("update", version + " skipped");
+                         });
+    updateDialog_ = dialog;
+    dialog->Show();
+    dialog->Raise();
   }
 
   void MainFrame::onLines(std::vector<StyledLine> lines) {
@@ -1394,6 +1582,8 @@ namespace telnetica::app {
                                                                   : tr("Increase contrast"),
                         {}, {}, [this] { toggleContrast(); }});
     commands.push_back({tr("Settings"), shortcutLabel(',', false), spokenShortcut(',', false), [this] { openSettings(); }});
+    commands.push_back(
+        {tr("Check for Updates"), {}, {}, [this] { checkForUpdates(true); }});
     return commands;
   }
 
