@@ -11,7 +11,8 @@ out=$root/docs/static/screenshots
 port=${TELNETICA_DEMO_PORT:-4000}
 mkdir -p "$out"
 cfg=$(mktemp -d)
-"$bin/telnetica-testmud" "$port" >/dev/null 2>&1 &
+# Its TLS listener on the next port, which the scenes do not use.
+"$bin/telnetica-testmud" "$port" "$((port + 1))" >/dev/null 2>&1 &
 mud=$!
 trap 'kill $mud 2>/dev/null; wait $mud 2>/dev/null || true; rm -rf "$cfg"' EXIT
 sleep 1

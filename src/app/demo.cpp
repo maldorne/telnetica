@@ -57,12 +57,18 @@ namespace telnetica::app {
     };
 
     if (scene == "connect-form") {
+      // The test MUD's default ports, whichever ports it listens on now: the
+      // form is only shown, not used to connect. The TLS one is selected,
+      // so the form shows the connection choice in use.
+      if (!ctx_.muds.findByName("Test MUD"))
+        ctx_.muds.add({.name = "Test MUD", .host = "127.0.0.1", .port = 4000});
       std::string id;
-      if (const auto *mud = ctx_.muds.findByName("Test MUD"))
+      if (const auto *mud = ctx_.muds.findByName("Test MUD over TLS"))
         id = mud->id;
-      // The test MUD's default port, whichever port it listens on now: the
-      // form is only shown, not used to connect.
-      else if (auto added = ctx_.muds.add({.name = "Test MUD", .host = "127.0.0.1", .port = 4000}))
+      else if (auto added = ctx_.muds.add({.name      = "Test MUD over TLS",
+                                           .host      = "127.0.0.1",
+                                           .port      = 4443,
+                                           .transport = TransportKind::Tls}))
         id = *added;
       form_->reload(id);
       rebuildConnectTo();
