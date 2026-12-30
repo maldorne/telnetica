@@ -14,7 +14,7 @@ xmake run telnetica-testmud          # port 4000
 xmake run telnetica-testmud 4111     # another port, if 4000 is taken
 ```
 
-The command is `telnetica-testmud [port [tls-port]]`, with port 4000 when none is given. It prints the address it listens on and runs until you stop it with Ctrl-C. Then connect Telnetica to host `127.0.0.1` and that port. Several connections can be open at once.
+The command is `telnetica-testmud [port [tls-port [ws-port]]]`, with port 4000 when none is given. It prints the address it listens on and runs until you stop it with Ctrl-C. Then connect Telnetica to host `127.0.0.1` and that port. Several connections can be open at once.
 
 ## TLS
 
@@ -28,7 +28,25 @@ TLS on 127.0.0.1:4443, key fingerprint (SHA-256)
 
 Connect with "Telnet over TLS" to that port and Telnetica asks whether to trust the certificate (see [Certificates](/guide/connecting.html#certificates)); compare the fingerprint with the one printed. As every start makes a new key, connecting again after restarting the test MUD shows the warning for a changed key: remove the old certificate in Settings, Connections, to be asked again.
 
-Builds without TLS (`xmake f --tls=n`) have only the telnet port.
+Builds without TLS (`xmake f --tls=n`) have no TLS port, and only plain WebSocket.
+
+## WebSocket
+
+The scenarios are offered over WebSocket too, on a third port: *ws-port*, or the first port plus 80 when it is not given (4080 for 4000, 4191 for 4111). The same port takes both plain WebSocket (ws) and WebSocket inside TLS (wss): a connection that opens with a TLS handshake gets the TLS port's certificate, so its fingerprint is the one printed for TLS, and trusting it for wss pins it for that port.
+
+```
+WebSocket (ws and wss) on 127.0.0.1:4080, at / and /ws
+```
+
+The game travels in binary WebSocket messages, as MUD web clients send it. The paths answer differently, to try what Telnetica says when a handshake is refused:
+
+| Path | Answer |
+|---|---|
+| `/` and `/ws` (any query) | The WebSocket handshake, then the scenarios. The first subprotocol the client offers, if any, is accepted. |
+| `/forbidden` | 403 Forbidden. |
+| anything else | 404 Not Found. |
+
+A request that is not a WebSocket handshake (a web browser opening the address) gets 426 Upgrade Required.
 
 ## Scenarios
 

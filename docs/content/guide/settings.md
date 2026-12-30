@@ -35,7 +35,7 @@ Below the controls, a preview shows a few lines of sample game text, a prompt an
 
 ## Connections
 
-**Trusted certificates:** the TLS servers whose certificate you trusted the first time you connected (see [Certificates](/guide/connecting.html#certificates)), one per host and port, with the date you trusted it and the start of its key's fingerprint. "None yet" shows while the list is empty. The note under it says "Certificates you trusted the first time you connected. Remove one to be asked again".
+**Trusted certificates:** the TLS and wss servers whose certificate you trusted the first time you connected (see [Certificates](/guide/connecting.html#certificates)), one per host and port, with the date you trusted it and the start of its key's fingerprint. "None yet" shows while the list is empty. The note under it says "Certificates you trusted the first time you connected. Remove one to be asked again".
 
 **Remove:** forgets the selected certificate (the Delete key does the same in the list). The next connection to that server asks again. This is how you accept a server's new key after Telnetica refused to connect because it changed. Certificates the system's authorities vouch for never appear here.
 

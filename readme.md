@@ -41,7 +41,7 @@ what works today.
 
 Planned, not implemented yet:
 
-- WebSocket (wss) and SSH connections.
+- SSH connections.
 - TinTin++-compatible scripting, with Lua for larger scripts.
 - The MUD protocols in common use (GMCP, MSDP, MCCP, MXP, MSSP, ...).
 - Importing settings, scripts and maps from other MUD clients.

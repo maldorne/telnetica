@@ -13,7 +13,7 @@ Telnetica can be built from its source code on a Mac. This is the way to try ver
 - GNU gettext, for the interface translations: `brew install gettext`. The build stops with an error if gettext's `msgfmt` is not found.
 - Git and a network connection. The first build downloads and compiles wxWidgets, Boost and OpenSSL, which takes a while.
 
-TLS connections need OpenSSL 3. To build without them (no "Telnet over TLS" in the connection form), configure with `xmake f --tls=n` before building. On Linux the build uses the system's OpenSSL (`libssl-dev` on Debian and Ubuntu); on macOS and Windows it compiles its own and links it in.
+TLS connections need OpenSSL 3. To build without them (no "Telnet over TLS" or "WebSocket (wss)" in the connection form; plain WebSocket stays), configure with `xmake f --tls=n` before building. On Linux the build uses the system's OpenSSL (`libssl-dev` on Debian and Ubuntu); on macOS and Windows it compiles its own and links it in.
 
 ## Build
 

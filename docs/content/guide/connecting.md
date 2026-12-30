@@ -3,7 +3,7 @@ title: Connecting
 section: Guide
 nav_order: 0
 ---
-Telnetica opens on the connection form. You can connect to any host and port straight away, or save the MUDs you play so they are one click away next time. Connections use plain telnet, or telnet inside an encrypted TLS connection when the MUD offers it.
+Telnetica opens on the connection form. You can connect to any host and port straight away, or save the MUDs you play so they are one click away next time. Connections use plain telnet, telnet inside an encrypted TLS connection when the MUD offers it, or WebSocket, the way MUD web clients connect.
 
 <aside class="quick">
 
@@ -13,40 +13,54 @@ Telnetica opens on the connection form. You can connect to any host and port str
 - **Cmd+R**: reconnect
 - **Cmd+Shift+D**: disconnect
 - **Cmd+Z**: undo a deletion
-- **Port**: empty means 4000 (4443 for TLS)
+- **Port**: empty means 4000 (4443 for TLS, 443 for wss, 80 for ws)
 
 On Windows and Linux, Ctrl instead of Cmd.
 
 </aside>
 
-![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection and Encoding fields and the Save as New, Save and Connect buttons](/static/screenshots/connect-form.png)
+![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection, Path and Encoding fields and the Save as New, Save and Connect buttons; a WebSocket MUD is selected](/static/screenshots/connect-form.png)
 
 ## The connection form
 
-The form has five fields:
+The form has these fields:
 
 - **Name**: only needed to save the MUD. Its hint reads "Needed only to save".
-- **Host**: a host name or an IP address, such as `mud.example.org`. Do not add a user name, a path or `telnet://`.
-- **Port**: a number from 1 to 65535. Leave it empty to use port 4000, or 4443 for TLS.
-- **Connection**, next to the port: "Telnet" or "Telnet over TLS". See [Connection types](#connection-types).
+- **Host**: a host name or an IP address, such as `mud.example.org`. Do not add a user name, a path or `telnet://`. A WebSocket address such as `wss://mud.example.org:8443/ws` can be typed or pasted whole: when you leave the field, or connect or save, it is spread over the Host, Port, Connection and Path fields.
+- **Port**: a number from 1 to 65535. Leave it empty to use port 4000, 4443 for TLS, 443 for wss or 80 for ws.
+- **Connection**, next to the port: "Telnet", "Telnet over TLS", "WebSocket (wss)" or "WebSocket (ws)". See [Connection types](#connection-types).
+- **Path**, only for WebSocket: the path of the address, such as `/ws`. Empty means `/`. See [WebSocket](#websocket).
 - **Encoding**: how the MUD's text is turned into characters, in both directions. See [Encodings](/reference/encodings.html) for the list.
 
 Press Enter in any field, or click "Connect", to connect. The form hides and the game output takes its place, with the input line under it. If you did not type a name, the host is used as the name.
 
-On the next launch the form is filled in again: the MUD you last connected to is selected, or, if it was not a saved MUD, its host, port, connection type and encoding are filled in.
+On the next launch the form is filled in again: the MUD you last connected to is selected, or, if it was not a saved MUD, its host, port, connection type, path and encoding are filled in.
 
 ## Connection types
 
 - **Telnet**: the usual way to reach a MUD. Everything travels as plain text, your password included, and anyone on the network path can read it.
 - **Telnet over TLS**: the same telnet session inside an encrypted TLS connection (TLS 1.2 or later), on a port the MUD keeps for it. Check the MUD's website or connection page for the port; 992 is the registered one, but most MUDs pick their own.
 
-When you change the connection type, a port that is the usual one for the old type changes to the usual one for the new type: 23 and 992, or 4000 and 4443. Any other port you typed stays as it is.
+- **WebSocket (wss)**: the telnet session carried by WebSocket inside TLS, as the MUD's web client connects. Certificates are checked as for Telnet over TLS. See [WebSocket](#websocket).
+- **WebSocket (ws)**: the same without encryption. Some MUDs offer it for their web client (Evennia's default, for example); like plain telnet, anyone on the network path can read it.
 
-While a TLS connection is open, the top of the window shows "TLS" after the encoding, for example "Maldorne · UTF-8 · TLS", and saved MUDs that use TLS show "TLS" after their host and port in the list.
+When you change the connection type, a port that is the usual one for the old type changes to the usual one for the new type: 23 and 992, or 4000 and 4443, between telnet and TLS; to and from WebSocket, the empty-field defaults (4000, 4443, 443 and 80). Any other port you typed stays as it is.
+
+While a TLS or WebSocket connection is open, the top of the window shows the connection type after the encoding, for example "Maldorne · UTF-8 · TLS" or "Maldorne · UTF-8 · wss", and saved MUDs show it after their host and port in the list ("TLS", "wss" or "ws", with the path when it is not `/`).
+
+## WebSocket
+
+Many MUDs run a web client in the browser, which reaches the game over WebSocket rather than telnet. Telnetica can use the same door: useful when the telnet port is blocked by a firewall that lets web traffic through, or when the MUD only offers WebSocket. The MUD's web page or its client's settings give the address, such as `wss://mud.example.org:4443/ws`: the host, the port (443 when there is none) and the path (`/ws` here).
+
+Telnetica sends and reads the game exactly as over telnet, colours, prompts and telnet options included, in WebSocket messages (binary ones; text messages from the server are read the same way). This is the convention of the MUD web clients that pass the telnet stream through; a MUD whose web client speaks its own format over WebSocket (JSON messages, for example) does not work this way.
+
+A saved MUD can also offer a WebSocket subprotocol, for the few servers that need one. There is no field for it in the form: add a `subprotocol` line to the MUD's file in the `muds` folder of the configuration folder, for example `subprotocol = "telnet"` (several can be given, separated by commas). Saving the MUD from the form keeps it.
+
+Disconnecting says goodbye with a WebSocket close message before the connection ends.
 
 ## Certificates
 
-A TLS server proves who it is with a certificate. Telnetica first checks it against the authorities your computer trusts, as a web browser does, and against the host name you typed. A certificate that passes connects without any question, and Telnetica does not keep anything about it.
+A TLS server (Telnet over TLS or wss) proves who it is with a certificate. Telnetica first checks it against the authorities your computer trusts, as a web browser does, and against the host name you typed. A certificate that passes connects without any question, and Telnetica does not keep anything about it.
 
 Many MUDs make their own certificate instead of buying one from an authority (a self-signed certificate). Telnetica then uses trust on first use, the way SSH does:
 
@@ -79,7 +93,7 @@ When you have saved MUDs, they appear in a list under "Saved MUDs" at the top of
 
 After saving, the form shows "Saved". Saved MUDs also appear in Connection > Connect To and in the [command palette](/guide/keyboard.html).
 
-If the host, port and encoding in the fields match the selected MUD, connecting uses that saved MUD and its own command history. If you changed any of them, the connection is treated as a new, unsaved one.
+If the host, port, connection type, path and encoding in the fields match the selected MUD, connecting uses that saved MUD and its own command history. If you changed any of them, the connection is treated as a new, unsaved one.
 
 ## Encoding per MUD
 
@@ -102,7 +116,7 @@ If you type a command while disconnected, the output shows "Not connected. Press
 
 The output shows the state of the connection as it changes:
 
-- "Connecting to *host*:*port*…" ("Connecting to *host*:*port* over TLS…" for TLS)
+- "Connecting to *host*:*port*…" ("Connecting to *host*:*port* over TLS…" for TLS, "Connecting to wss://*host*:*port*/*path* over WebSocket…" for WebSocket)
 - "Connected."
 - "Disconnected. Press ⌘R to reconnect."
 
@@ -121,6 +135,9 @@ When a connection fails or ends, one of these messages appears, followed by "Pre
 | The connection to *host*:*port* was interrupted. | The connection was reset. |
 | The compressed stream from the server was corrupted. | The server's [compressed text](/reference/telnet-options.html#compression-mccp2-and-mccp3) arrived damaged, and nothing after it can be read. |
 | Could not set up a secure connection with *host*:*port*. Check that the port takes TLS. | The TLS handshake failed. Most often the port is a plain telnet one, or the server only speaks TLS versions older than 1.2. |
+| *host*:*port* has no WebSocket at *path*. Check the path. | The server answered 404 Not Found: the path is wrong. |
+| *host*:*port* refused the WebSocket connection: access is not allowed. | The server answered 401 or 403. Some servers only take their own web page's connections. |
+| *host*:*port* did not answer as a WebSocket server. Check the port and the connection type. | Something answered, but not a WebSocket handshake: a telnet or plain web port, a wss port reached with ws, or the other way round. |
 | The certificate of *host*:*port* has a different key from the one you trusted. … | The key changed since you trusted it; see [Certificates](#certificates). |
 | Did not connect: the certificate of *host*:*port* was not trusted. | You chose Cancel when asked about the certificate. |
 | Connection lost: network error *n*. | Another error after the connection was made. |
@@ -133,6 +150,7 @@ The form checks the fields before connecting or saving:
 - "Enter the host name or address of the MUD."
 - "Enter a host name or address, without a user name or path."
 - "Enter a port between 1 and 65535."
+- "Enter a path such as /ws, without spaces."
 - "Enter a name to save this MUD."
 - "A MUD named *name* already exists"
 - "Could not save *name*."
