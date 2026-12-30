@@ -25,6 +25,7 @@
 #include "app/title_band.hpp"
 #include "core/config/paths.hpp"
 #include "core/log/debug_log.hpp"
+#include "core/mcp/token.hpp"
 
 namespace telnetica::app {
 
@@ -212,6 +213,11 @@ namespace telnetica::app {
       // Agents on, on a port beside the test MUD's (whose listeners take the
       // four after it), never the default one; the warning taken as read.
       const auto agentPort = static_cast<std::uint16_t>(port + 5);
+      // The same token at every run (in memory, as every secret in the
+      // scenes), so the screenshot only changes with the interface.
+      ctx_.secrets.set(mcp::kTokenStoreId, mcp::kTokenStoreName,
+                       "0f1e2d3c4b5a69780f1e2d3c4b5a69780f1e2d3c4b5a6978"
+                       "0f1e2d3c4b5a6978");
       ctx_.settings.update([agentPort](config::Settings &s) {
         s.agentsEnabled     = true;
         s.agentsNoticeShown = true;
