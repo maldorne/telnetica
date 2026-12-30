@@ -2,7 +2,7 @@
 
 libFuzzer targets for the code that reads what a server sends:
 
-- `fuzz-telnet`: the telnet parser answers the same whether input arrives whole or in two pieces.
+- `fuzz-telnet`: the telnet parser answers the same whether input arrives whole or in two pieces, and the subnegotiation payload parsers (CHARSET, NAWS, TTYPE) take any input.
 - `fuzz-utf8`: the UTF-8 decoder gives the same text whole or split, and its output decodes to itself.
 - `fuzz-single-byte`: any single-byte encoding decodes and encodes back to one byte per character.
 - `fuzz-ansi`: every style run the ANSI parser produces lies inside its line.

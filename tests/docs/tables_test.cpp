@@ -21,8 +21,16 @@ TEST_CASE("the telnet table says what the client accepts") {
         std::string::npos);
   CHECK(table.find("| 3 | [Suppress go-ahead](https://www.rfc-editor.org/rfc/rfc858) | Accepted both ways |") !=
         std::string::npos);
-  CHECK(table.find("| 31 | [Window size (NAWS)](https://www.rfc-editor.org/rfc/rfc1073) | Refused |") !=
-        std::string::npos);
+  CHECK(
+      table.find(
+          "| 31 | [Window size (NAWS)](https://www.rfc-editor.org/rfc/rfc1073) "
+          "| Done by the client when asked |") != std::string::npos);
+  CHECK(table.find(
+            "| 25 | [End of record](https://www.rfc-editor.org/rfc/rfc885) | "
+            "Accepted from the server |") != std::string::npos);
+  CHECK(
+      table.find("| 201 | [GMCP](https://tintin.mudhalla.net/protocols/gmcp/) "
+                 "| Refused |") != std::string::npos);
 }
 
 TEST_CASE("markers are replaced and other text is kept") {

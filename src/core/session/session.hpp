@@ -5,7 +5,9 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <boost/asio/io_context.hpp>
@@ -17,6 +19,7 @@
 #include "core/text/ansi.hpp"
 #include "core/text/line_builder.hpp"
 #include "telnet/parser.hpp"
+#include "telnet/payloads.hpp"
 
 namespace telnetica {
 
@@ -58,6 +61,9 @@ namespace telnetica {
     std::uint16_t             port      = 23;
     std::string               encoding  = "utf-8";
     bool                      localEcho = true;
+    // The system's screen reader is running: told to the server in the
+    // MTTS bitmask.
+    bool                      screenReader = false;
     std::chrono::milliseconds timeout{15000};
   };
 
@@ -77,10 +83,23 @@ namespace telnetica {
     virtual void stateChanged(SessionState state, Failure failure,
                               NetworkError error) = 0;
     virtual void echoModeChanged(bool hidden) = 0;
+    // The server switched the encoding through CHARSET; `id` is the
+    // registry's id of the new one. Lines decoded before the switch have
+    // been reported already.
+    virtual void encodingChanged(std::string id) = 0;
   };
 
-  // The telnet options Telnetica agrees to in Phase 1.
+  // The telnet options Telnetica agrees to.
   telnet::Policy clientPolicy();
+
+  // The MTTS bitmask (https://tintin.mudhalla.net/protocols/mtts/):
+  // ANSI, 256 colours and truecolour always, plus UTF-8, screen reader and
+  // TLS when they apply.
+  unsigned mttsBitmask(bool utf8, bool screenReader, bool tls);
+
+  // The name sent for the `step`th TTYPE SEND of a connection, counting
+  // from 0: the client, the terminal, then the MTTS bitmask from then on.
+  std::string terminalTypeName(std::size_t step, unsigned mtts);
 
   class Session : public std::enable_shared_from_this<Session> {
   public:
@@ -91,6 +110,10 @@ namespace telnetica {
     void connect(ConnectOptions options);
     void sendInput(std::string line, InputKind kind = InputKind::Command);
     void disconnect();
+    // The output's size in character cells, sent to the server through
+    // NAWS when it asks for it, and again whenever it changes. Kept across
+    // connections.
+    void setWindowSize(unsigned columns, unsigned rows);
 
   private:
     void doConnect(ConnectOptions options);
@@ -103,6 +126,12 @@ namespace telnetica {
     void close();
     void publish();
     void setPasswordMode(bool on);
+    void doSetWindowSize(unsigned columns, unsigned rows);
+    void sendWindowSize(std::string &out);
+    void subnegotiation(const telnet::SubnegotiationEvent &event,
+                        std::string                       &reply);
+    void charsetRequest(std::string_view payload, std::string &reply);
+    void switchEncoding(const encoding::EncodingInfo &info);
 
     boost::asio::io_context                &io_;
     std::shared_ptr<SessionListener>        listener_;
@@ -114,6 +143,7 @@ namespace telnetica {
     telnet::Parser                          telnet_;
     std::unique_ptr<encoding::Decoder>      decoder_;
     std::unique_ptr<encoding::Encoder>      encoder_;
+    const encoding::EncodingInfo           *encoding_ = nullptr;
     AnsiParser                              ansi_;
     LineBuilder                             lines_;
     std::vector<telnet::Event>              events_;
@@ -122,6 +152,11 @@ namespace telnetica {
     SessionState                            state_        = SessionState::Disconnected;
     bool                                    passwordMode_ = false;
     bool                                    localEcho_    = true;
+    bool                                    screenReader_ = false;
+    unsigned                                columns_      = 80;
+    unsigned                                rows_         = 24;
+    std::optional<telnet::WindowSize>       sentSize_;  // last NAWS sent
+    std::size_t                             ttypeStep_    = 0;
     std::uint64_t                           generation_   = 0;
   };
 

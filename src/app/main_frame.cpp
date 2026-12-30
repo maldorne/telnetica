@@ -119,6 +119,8 @@ namespace telnetica::app {
 
     // A second Reconnect within this time confirms dropping a live session.
     constexpr auto reconnectConfirmWindow = std::chrono::seconds(3);
+    // How long the output's size must hold before the server is told.
+    constexpr int gridSettleMs = 200;
 
     // The smallest usable area below the title band.
     const wxSize kMinClientSize(480, 320);
@@ -236,6 +238,7 @@ namespace telnetica::app {
   }  // namespace
 
   MainFrame::~MainFrame() {
+    gridTimer_.Stop();
     unwatchDisplayOptions(displayToken_);
   }
 
@@ -308,6 +311,15 @@ namespace telnetica::app {
       submit(line, password);
     };
     input_->onPage   = [this](int pages) { output_->scrollByPages(pages); };
+    // A window being dragged to a new size would send one NAWS per step;
+    // the server gets the size once it settles.
+    gridTimer_.SetOwner(this);
+    Bind(
+        wxEVT_TIMER, [this](wxTimerEvent &) { sendWindowSize(); },
+        gridTimer_.GetId());
+    output_->onGridChanged = [this](int, int) {
+      gridTimer_.StartOnce(gridSettleMs);
+    };
     input_->onFocusChanged = [this](bool focused) {
       inputFocused_ = focused;
       paintSeparator();
@@ -537,7 +549,18 @@ namespace telnetica::app {
       session_ = ctx_.engine.createSession(bridge_);
     ConnectOptions options = request.options;
     options.localEcho      = ctx_.settings.get().localEcho;
+    options.screenReader   = screenReaderActive();
+    gridTimer_.Stop();
+    sendWindowSize();
     session_->connect(options);
+  }
+
+  void MainFrame::sendWindowSize() {
+    if (!session_)
+      return;
+    const auto [columns, rows] = output_->gridSize();
+    session_->setWindowSize(static_cast<unsigned>(columns),
+                            static_cast<unsigned>(rows));
   }
 
   void MainFrame::reconnect() {
@@ -646,16 +669,27 @@ namespace telnetica::app {
     input_->setPasswordMode(hidden);
   }
 
+  void MainFrame::onEncodingChanged(std::string id) {
+    encoding_        = std::move(id);
+    const auto *info = encoding::findEncoding(encoding_);
+    output_->appendSystem(wxString::Format(
+        tr("The server changed the encoding to %s."),
+        info ? fromUtf8(info->displayName) : fromUtf8(encoding_)));
+    updateTitle();
+  }
+
   void MainFrame::onState(SessionState state, Failure failure, NetworkError error) {
     const bool wasConnected = state_ == SessionState::Connected;
     state_ = state;
     switch (state) {
     case SessionState::Connecting:
       running_.started();
-      if (const auto *r = running_.current())
+      if (const auto *r = running_.current()) {
+        encoding_ = r->options.encoding;
         output_->appendSystem(wxString::Format(
             tr("Connecting to %s:%u…"), fromUtf8(r->options.host),
             static_cast<unsigned>(r->options.port)));
+      }
       break;
     case SessionState::Connected:
       output_->appendSystem(tr("Connected."));
@@ -746,7 +780,8 @@ namespace telnetica::app {
       break;
     }
     const wxString name = fromUtf8(r->name);
-    const auto    *info = encoding::findEncoding(r->options.encoding);
+    const auto    *info = encoding::findEncoding(
+        encoding_.empty() ? r->options.encoding : encoding_);
 #ifdef __WXOSX__
     SetTitle(name + ", " + status);  // hidden; read by VoiceOver and the Window menu
 #else

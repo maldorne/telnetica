@@ -43,6 +43,12 @@ namespace telnetica::app {
       post([hidden](Target &t) { t.onEcho(hidden); });
     }
 
+    void encodingChanged(std::string id) override {
+      post([id = std::move(id)](Target &t) mutable {
+        t.onEncodingChanged(std::move(id));
+      });
+    }
+
   private:
     template <typename F>
     void post(F f) {

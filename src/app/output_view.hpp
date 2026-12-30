@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -45,6 +46,11 @@ namespace telnetica::app {
     const wxFont &font() const {
       return font_;
     }
+
+    // Columns and rows of text that fit, in character cells.
+    std::pair<int, int> gridSize() const;
+    // Called when gridSize() changes (resize, font).
+    std::function<void(int columns, int rows)> onGridChanged;
 
     bool AcceptsFocus() const override {
       return false;
@@ -130,6 +136,7 @@ namespace telnetica::app {
     wxWindow               *topLevel_ = nullptr;
     std::deque<std::string> pendingSpeech_;
     bool                    announce_ = true;
+    std::pair<int, int>     reportedGrid_{0, 0};
 
     static constexpr int marginX = 14;
     static constexpr int marginY = 10;

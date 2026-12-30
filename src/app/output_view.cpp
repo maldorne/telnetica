@@ -216,9 +216,14 @@ namespace telnetica::app {
     event.Skip();
   }
 
+  std::pair<int, int> OutputView::gridSize() const {
+    const int width = GetClientSize().GetWidth() - 2 * marginX;
+    return {std::max(20, static_cast<int>(width / cellWidth_)), visibleRows()};
+  }
+
   void OutputView::relayout() {
-    const int width   = GetClientSize().GetWidth() - 2 * marginX;
-    const int columns = std::max(20, static_cast<int>(width / cellWidth_));
+    const auto grid    = gridSize();
+    const int  columns = grid.first;
     if (columns != scrollback_.columns()) {
       // Keep the first visible text in place across the rewrap.
       std::optional<std::pair<std::uint64_t, std::uint32_t>> anchor;
@@ -237,6 +242,11 @@ namespace telnetica::app {
     followIfAtEnd();
     updateScrollbar();
     Refresh();
+    if (grid != reportedGrid_) {
+      reportedGrid_ = grid;
+      if (onGridChanged)
+        onGridChanged(grid.first, grid.second);
+    }
   }
 
   void OutputView::scrollRows(std::int64_t delta) {

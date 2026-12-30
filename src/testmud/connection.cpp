@@ -21,6 +21,7 @@
 
 #include "core/encoding/encoding.hpp"
 #include "telnet/parser.hpp"
+#include "telnet/payloads.hpp"
 
 namespace testmud {
 
@@ -36,7 +37,8 @@ namespace testmud {
     constexpr std::string_view menu =
         "Telnetica test MUD\n"
         "Scenarios: ansi, room, echo, prompt, flood [lines], disconnect,\n"
-        "           telnet, encodings [id], help, quit\n";
+        "           telnet, telnet-options [charsets], encodings [id],\n"
+        "           say <text>, help, quit\n";
 
     // One line per script the single-byte encodings cover; each encoding
     // shows its own lines and '?' for the rest.
@@ -105,11 +107,18 @@ namespace testmud {
       asio::awaitable<void> flood(std::size_t lines);
       asio::awaitable<void> cut();
       asio::awaitable<void> negotiation();
+      asio::awaitable<void> telnetOptions(std::string_view charsets);
       asio::awaitable<void> encodings(std::string_view id);
+      asio::awaitable<std::optional<std::string>> answer(std::uint8_t option,
+                                                         std::string  bytes);
 
       tcp::socket    socket_;
       telnet::Parser telnet_;
       std::string    input_;
+      // Subnegotiations from the client not yet looked at, NAWS aside.
+      std::vector<telnet::SubnegotiationEvent> answers_;
+      std::optional<telnet::WindowSize>        size_;
+      std::size_t                              sizeReports_ = 0;
     };
 
     asio::awaitable<void> Connection::run() {
@@ -150,6 +159,10 @@ namespace testmud {
           co_await flood(std::min<std::size_t>(lines, 1000000));
         } else if (command == "telnet") {
           co_await negotiation();
+        } else if (command == "telnet-options") {
+          co_await telnetOptions(argument);
+        } else if (command == "say") {
+          co_await send("You say: " + std::string(argument) + "\n");
         } else if (command == "encodings") {
           co_await encodings(argument);
         } else {
@@ -203,9 +216,21 @@ namespace testmud {
       std::vector<telnet::Event> events;
       std::string                reply;
       telnet_.feed(bytes, events, reply);
-      for (const auto &e : events)
-        if (const auto *data = std::get_if<telnet::DataEvent>(&e))
+      for (const auto &e : events) {
+        if (const auto *data = std::get_if<telnet::DataEvent>(&e)) {
           input_ += data->bytes;
+        } else if (const auto *sub =
+                       std::get_if<telnet::SubnegotiationEvent>(&e)) {
+          if (sub->option == opt::WindowSize) {
+            if (const auto size = telnet::parseNaws(sub->data)) {
+              size_ = size;
+              ++sizeReports_;
+            }
+          } else {
+            answers_.push_back(*sub);
+          }
+        }
+      }
       if (!reply.empty())
         co_await sendRaw(std::move(reply));
     }
@@ -353,6 +378,103 @@ namespace testmud {
           "Client answers: TTYPE {}, GMCP {}, NAWS {}.\n",
           state(Side::Remote, opt::TerminalType), state(Side::Local, opt::Gmcp),
           state(Side::Remote, opt::WindowSize)));
+    }
+
+    // Sends `bytes` and waits up to a second for the client's subnegotiation
+    // for `option`; its payload, or nothing when none came.
+    asio::awaitable<std::optional<std::string>>
+    Connection::answer(std::uint8_t option, std::string bytes) {
+      answers_.clear();
+      co_await sendRaw(std::move(bytes));
+      for (int i = 0; i < 50; ++i) {
+        co_await drain();
+        for (const auto &a : answers_)
+          if (a.option == option)
+            co_return a.data;
+        co_await pause(20ms);
+      }
+      co_return std::nullopt;
+    }
+
+    // Asks for the options Telnetica supports and reports what came back.
+    // `charsets`: the names offered in the CHARSET request, separated by
+    // spaces (UTF-8 when none).
+    asio::awaitable<void> Connection::telnetOptions(std::string_view charsets) {
+      using telnet::Side;
+      std::string b;
+      telnet_.enable(Side::Remote, opt::WindowSize, b);
+      telnet_.enable(Side::Remote, opt::TerminalType, b);
+      telnet_.enable(Side::Remote, opt::Charset, b);
+      telnet_.enable(Side::Local, opt::EndOfRecord, b);
+      co_await sendRaw(std::move(b));
+      co_await pause(300ms);
+      co_await drain();
+
+      std::string report;
+      if (!telnet_.enabled(Side::Remote, opt::WindowSize))
+        report += "NAWS: refused\n";
+      else if (!size_)
+        report += "NAWS: accepted, no size received\n";
+      else
+        report += std::format("NAWS: {}x{}, {} report{}\n", size_->width,
+                              size_->height, sizeReports_,
+                              sizeReports_ == 1 ? "" : "s");
+
+      if (telnet_.enabled(Side::Remote, opt::TerminalType)) {
+        std::string names;
+        for (int i = 0; i < 4; ++i) {
+          std::string send;
+          telnet::Parser::subnegotiationBytes(
+              opt::TerminalType, std::string(1, char(telnet::ttype::Send)),
+              send);
+          const auto reply =
+              co_await answer(opt::TerminalType, std::move(send));
+          const auto name =
+              reply ? telnet::parseTerminalTypeIs(*reply) : std::nullopt;
+          names += (i == 0 ? "" : ", ") + name.value_or("(no answer)");
+        }
+        report += "TTYPE: " + names + "\n";
+      } else {
+        report += "TTYPE: refused\n";
+      }
+
+      const telnetica::encoding::EncodingInfo *chosen = nullptr;
+      if (telnet_.enabled(Side::Remote, opt::Charset)) {
+        std::vector<std::string> offered;
+        for (std::string_view rest = charsets; !rest.empty();) {
+          const auto space = rest.find(' ');
+          if (const auto name = rest.substr(0, space); !name.empty())
+            offered.emplace_back(name);
+          rest = space == std::string_view::npos ? std::string_view{}
+                                                 : rest.substr(space + 1);
+        }
+        if (offered.empty())
+          offered.emplace_back("UTF-8");
+        std::string request;
+        telnet::Parser::subnegotiationBytes(
+            opt::Charset, telnet::charsetRequest(offered), request);
+        const auto reply = co_await answer(opt::Charset, std::move(request));
+        const auto parsed =
+            reply ? telnet::parseCharsetReply(*reply) : std::nullopt;
+        if (!parsed) {
+          report += "CHARSET: no answer\n";
+        } else if (!parsed->accepted) {
+          report += "CHARSET: rejected\n";
+        } else {
+          report += "CHARSET: accepted " + parsed->charset + "\n";
+          chosen = telnetica::encoding::findEncoding(parsed->charset);
+        }
+      } else {
+        report += "CHARSET: refused\n";
+      }
+
+      report += std::format("EOR: {}\n",
+                            telnet_.enabled(Side::Local, opt::EndOfRecord)
+                                ? "accepted"
+                                : "refused");
+      co_await send(report);
+      if (chosen)
+        co_await encodings(chosen->id);
     }
 
     asio::awaitable<void> Connection::encodings(std::string_view id) {

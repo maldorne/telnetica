@@ -44,18 +44,6 @@ TEST_CASE("TTYPE SEND is recognised and IS carries the name") {
   CHECK_FALSE(telnet::parseTerminalTypeIs(bytes({telnet::ttype::Send})));
 }
 
-TEST_CASE("the terminal type cycle repeats its last name") {
-  telnet::TerminalTypeCycle cycle({"ONE", "TWO", "THREE"});
-  CHECK(cycle.next() == "ONE");
-  CHECK(cycle.next() == "TWO");
-  CHECK(cycle.next() == "THREE");
-  CHECK(cycle.next() == "THREE");
-  cycle.reset();
-  CHECK(cycle.next() == "ONE");
-  telnet::TerminalTypeCycle empty({});
-  CHECK(empty.next() == "");
-}
-
 TEST_CASE("a CHARSET request lists the charsets after the separator") {
   const auto r = telnet::parseCharsetRequest(bytes({telnet::charset::Request}) +
                                              ";UTF-8;ISO-8859-1");

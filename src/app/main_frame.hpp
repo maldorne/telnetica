@@ -11,6 +11,7 @@
 
 #include <wx/font.h>
 #include <wx/frame.h>
+#include <wx/timer.h>
 
 #include "app/session_bridge.hpp"
 #include "app/theme.hpp"
@@ -42,6 +43,7 @@ namespace telnetica::app {
     void onPartial(StyledLine line);
     void onState(SessionState state, Failure failure, NetworkError error);
     void onEcho(bool hidden);
+    void onEncodingChanged(std::string id);
 
     // Drives a demo scene (see LaunchOptions), saves the screenshot when one
     // is asked for, then calls `done` with whether everything worked.
@@ -64,6 +66,7 @@ namespace telnetica::app {
     bool     canUndoDelete() const;
     void     about();
     void     updateTitle();
+    void     sendWindowSize();
     // `wasConnected`: the session had connected before it failed.
     wxString failureText(Failure failure, NetworkError error, bool wasConnected) const;
     void     onClose(wxCloseEvent &event);
@@ -95,6 +98,10 @@ namespace telnetica::app {
     std::optional<ConnectRequest>              last_;     // the latest asked for
     ConnectionOrder<ConnectRequest>            running_;  // the one events are about
     std::filesystem::path                      historyFile_;  // relative to historyDir()
+    // The encoding in use, after any switch the server asked for.
+    std::string encoding_;
+    // The output's size reaches the session once it has held a moment.
+    wxTimer        gridTimer_;
     SessionState   state_     = SessionState::Disconnected;
     std::optional<std::chrono::steady_clock::time_point> reconnectAsked_;
     TitleBand     *band_      = nullptr;

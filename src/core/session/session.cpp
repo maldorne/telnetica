@@ -1,5 +1,6 @@
 #include "core/session/session.hpp"
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -10,6 +11,7 @@
 
 #include "core/log/debug_log.hpp"
 #include "core/session/commands.hpp"
+#include "telnet/payloads.hpp"
 
 namespace telnetica {
 
@@ -65,11 +67,40 @@ namespace telnetica {
   }
 
   telnet::Policy clientPolicy() {
+    using telnet::Side;
+    namespace opt = telnet::opt;
     telnet::Policy p;
-    p.allow(telnet::Side::Remote, telnet::opt::Echo)
-        .allow(telnet::Side::Remote, telnet::opt::SuppressGoAhead)
-        .allow(telnet::Side::Local, telnet::opt::SuppressGoAhead);
+    p.allow(Side::Remote, opt::Echo)
+        .allow(Side::Remote, opt::SuppressGoAhead)
+        .allow(Side::Local, opt::SuppressGoAhead)
+        .allow(Side::Local, opt::WindowSize)
+        .allow(Side::Local, opt::TerminalType)
+        .allow(Side::Local, opt::Charset)
+        .allow(Side::Remote, opt::Charset)
+        .allow(Side::Remote, opt::EndOfRecord);
     return p;
+  }
+
+  unsigned mttsBitmask(bool utf8, bool screenReader, bool tls) {
+    unsigned bits = 1 | 8 | 256;  // ANSI, 256 colours, truecolour
+    if (utf8)
+      bits |= 4;
+    if (screenReader)
+      bits |= 64;
+    if (tls)
+      bits |= 2048;
+    return bits;
+  }
+
+  std::string terminalTypeName(std::size_t step, unsigned mtts) {
+    switch (step) {
+    case 0:
+      return "TELNETICA";
+    case 1:
+      return "XTERM-TRUECOLOR";
+    default:
+      return "MTTS " + std::to_string(mtts);
+    }
   }
 
   Session::Session(asio::io_context &io,
@@ -96,6 +127,36 @@ namespace telnetica {
     });
   }
 
+  void Session::setWindowSize(unsigned columns, unsigned rows) {
+    asio::post(io_, [self = shared_from_this(), columns, rows] {
+      self->doSetWindowSize(columns, rows);
+    });
+  }
+
+  void Session::doSetWindowSize(unsigned columns, unsigned rows) {
+    columns_ = std::max(1u, columns);
+    rows_    = std::max(1u, rows);
+    if (state_ != SessionState::Connected ||
+        !telnet_.enabled(telnet::Side::Local, telnet::opt::WindowSize))
+      return;
+    std::string bytes;
+    sendWindowSize(bytes);
+    write(std::move(bytes));
+  }
+
+  // Appends NAWS with the current size unless the server has it already.
+  void Session::sendWindowSize(std::string &out) {
+    const telnet::WindowSize size{
+        static_cast<std::uint16_t>(std::min(columns_, 65535u)),
+        static_cast<std::uint16_t>(std::min(rows_, 65535u))};
+    if (sentSize_ == size)
+      return;
+    sentSize_ = size;
+    telnet::Parser::subnegotiationBytes(
+        telnet::opt::WindowSize, telnet::nawsPayload(size.width, size.height),
+        out);
+  }
+
   void Session::doConnect(ConnectOptions options) {
     if (state_ != SessionState::Disconnected)
       fail(Failure::None);
@@ -108,7 +169,11 @@ namespace telnetica {
     log::write("session", "connecting to " + where_ + " as " + std::string(info->id));
     decoder_   = encoding::makeDecoder(*info);
     encoder_   = encoding::makeEncoder(*info);
+    encoding_  = info;
     telnet_    = telnet::Parser(clientPolicy());
+    sentSize_.reset();
+    ttypeStep_    = 0;
+    screenReader_ = options.screenReader;
     ansi_.reset();
     lines_     = LineBuilder();
     listener_->partialLineChanged(lines_.partial());
@@ -188,16 +253,94 @@ namespace telnetica {
         if (o->option == telnet::opt::Echo && o->side == telnet::Side::Remote) {
           publish();  // text before the change is shown before it
           setPasswordMode(o->enabled);
+        } else if (o->option == telnet::opt::WindowSize &&
+                   o->side == telnet::Side::Local) {
+          // After the WILL the parser has put in `reply`.
+          sentSize_.reset();
+          if (o->enabled)
+            sendWindowSize(reply);
+        } else if (o->option == telnet::opt::TerminalType &&
+                   o->side == telnet::Side::Local && !o->enabled) {
+          ttypeStep_ = 0;  // a later SEND starts the cycle again
         }
       } else if (const auto *s = std::get_if<telnet::SubnegotiationEvent>(&event)) {
-        log::write("telnet", "ignored subnegotiation for option " +
-                                 std::to_string(s->option) + " (" +
-                                 std::to_string(s->data.size()) + " bytes)");
+        subnegotiation(*s, reply);
       }
     }
     if (!reply.empty())
       write(std::move(reply));
     publish();
+  }
+
+  void Session::subnegotiation(const telnet::SubnegotiationEvent &event,
+                               std::string                       &reply) {
+    using telnet::Side;
+    namespace opt = telnet::opt;
+    if (event.option == opt::TerminalType &&
+        telnet_.enabled(Side::Local, opt::TerminalType) &&
+        telnet::isTerminalTypeSend(event.data)) {
+      const bool utf8 = encoding_->kind == encoding::Kind::Utf8;
+      const auto name =
+          terminalTypeName(ttypeStep_, mttsBitmask(utf8, screenReader_, false));
+      ++ttypeStep_;
+      log::write("telnet", "terminal type sent: " + name);
+      telnet::Parser::subnegotiationBytes(opt::TerminalType,
+                                          telnet::terminalTypeIs(name), reply);
+      return;
+    }
+    if (event.option == opt::Charset &&
+        (telnet_.enabled(Side::Local, opt::Charset) ||
+         telnet_.enabled(Side::Remote, opt::Charset))) {
+      charsetRequest(event.data, reply);
+      return;
+    }
+    log::write("telnet", "ignored subnegotiation for option " +
+                             std::to_string(event.option) + " (" +
+                             std::to_string(event.data.size()) + " bytes)");
+  }
+
+  // RFC 2066: the first offered charset the registry knows is accepted;
+  // translation tables are not supported.
+  void Session::charsetRequest(std::string_view payload, std::string &reply) {
+    namespace cs     = telnet::charset;
+    const auto names = telnet::parseCharsetRequest(payload);
+    if (!names) {
+      if (!payload.empty() &&
+          static_cast<std::uint8_t>(payload[0]) == cs::TtableIs)
+        telnet::Parser::subnegotiationBytes(
+            telnet::opt::Charset,
+            std::string(1, static_cast<char>(cs::TtableRejected)), reply);
+      return;
+    }
+    for (const auto &name : *names) {
+      if (const auto *info = encoding::findEncoding(name)) {
+        log::write("telnet", "charset accepted: " + name);
+        telnet::Parser::subnegotiationBytes(
+            telnet::opt::Charset, telnet::charsetAccepted(name), reply);
+        switchEncoding(*info);
+        return;
+      }
+    }
+    log::write("telnet", "charset request rejected (" +
+                             std::to_string(names->size()) + " offered)");
+    telnet::Parser::subnegotiationBytes(telnet::opt::Charset,
+                                        telnet::charsetRejected(), reply);
+  }
+
+  // Text already received was decoded in the old encoding; what follows the
+  // request, in this read and later ones, in the new one.
+  void Session::switchEncoding(const encoding::EncodingInfo &info) {
+    if (&info == encoding_)
+      return;
+    std::string tail;
+    decoder_->flush(tail);
+    ansi_.feed(tail, lines_);
+    decoder_  = encoding::makeDecoder(info);
+    encoder_  = encoding::makeEncoder(info);
+    encoding_ = &info;
+    log::write("session", "encoding changed to " + std::string(info.id));
+    publish();
+    listener_->encodingChanged(std::string(info.id));
   }
 
   void Session::doSend(const std::string &line, InputKind kind) {

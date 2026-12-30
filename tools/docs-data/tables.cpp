@@ -35,7 +35,7 @@ namespace telnetica::docs {
       const bool  local  = policy.local[o.code];
       const char *status = remote && local ? "Accepted both ways"
                            : remote        ? "Accepted from the server"
-                           : local         ? "Offered by the client"
+                           : local         ? "Done by the client when asked"
                                            : "Refused";
       out += "| " + std::to_string(o.code) + " | [" + std::string(o.name) + "](" +
              std::string(o.spec) + ") | " + status + " |\n";

@@ -36,6 +36,7 @@ namespace {
       std::vector<std::pair<SessionState, Failure>>   states;
       std::vector<telnetica::NetworkError>            errors;
       std::vector<bool>                               echoes;
+      std::vector<std::string>                        encodings;
     };
 
     void linesAppended(std::vector<StyledLine> lines) override {
@@ -59,6 +60,10 @@ namespace {
 
     void echoModeChanged(bool hidden) override {
       update([&](Seen &s) { s.echoes.push_back(hidden); });
+    }
+
+    void encodingChanged(std::string id) override {
+      update([&](Seen &s) { s.encodings.push_back(std::move(id)); });
     }
 
     bool waitFor(const std::function<bool(const Seen &)> &done,
@@ -240,13 +245,58 @@ TEST_CASE("windows-1251 text containing byte 255 survives IAC escaping") {
   CHECK(f.recorder->waitFor(has("Съешь же ещё этих мягких")));
 }
 
-TEST_CASE("unusual negotiation is refused and the text keeps flowing") {
+TEST_CASE("unusual negotiation is survived and the text keeps flowing") {
   Fixture f;
   f.session->sendInput("telnet");
   CHECK(f.recorder->waitFor(has("Text after the malformed subnegotiation.")));
   CHECK(f.recorder->waitFor(has("Text after an unknown command.")));
   CHECK(f.recorder->waitFor(
-      has("Client answers: TTYPE refused, GMCP refused, NAWS refused.")));
+      has("Client answers: TTYPE accepted, GMCP refused, NAWS accepted.")));
+}
+
+TEST_CASE("the client answers NAWS, TTYPE, CHARSET and EOR") {
+  Fixture f;
+  f.session->setWindowSize(100, 30);
+  f.session->sendInput("telnet-options");
+  CHECK(f.recorder->waitFor(has("NAWS: 100x30, 1 report\n")));
+  CHECK(f.recorder->waitFor(
+      has("TTYPE: TELNETICA, XTERM-TRUECOLOR, MTTS 269, MTTS 269\n")));
+  CHECK(f.recorder->waitFor(has("CHARSET: accepted UTF-8\n")));
+  CHECK(f.recorder->waitFor(has("EOR: accepted\n")));
+  // Already UTF-8: no switch to report.
+  CHECK(f.recorder->snapshot().encodings.empty());
+}
+
+TEST_CASE("NAWS is sent again when the size changes, and only then") {
+  Fixture f;
+  f.session->setWindowSize(100, 30);
+  f.session->sendInput("telnet-options");
+  REQUIRE(f.recorder->waitFor(has("NAWS: 100x30, 1 report\n")));
+  f.session->setWindowSize(100, 30);
+  f.session->setWindowSize(90, 20);
+  f.session->sendInput("telnet-options");
+  CHECK(f.recorder->waitFor(has("NAWS: 90x20, 2 reports\n")));
+}
+
+TEST_CASE("a CHARSET request switches the encoding") {
+  Fixture f("iso-8859-1");
+  f.session->sendInput("telnet-options x-unknown KOI8-R utf-8");
+  CHECK(f.recorder->waitFor(has("CHARSET: accepted KOI8-R\n")));
+  // Asked before the switch: no UTF-8 bit.
+  CHECK(f.recorder->waitFor(has("MTTS 265, MTTS 265\n")));
+  CHECK(f.recorder->waitFor(
+      has("Русский: Съешь же ещё этих мягких французских булок.")));
+  CHECK(f.recorder->snapshot().encodings == std::vector<std::string>{"koi8-r"});
+  // Typed text goes out in the new encoding too.
+  f.session->sendInput("say Привет");
+  CHECK(f.recorder->waitFor(has("You say: Привет\n")));
+}
+
+TEST_CASE("a CHARSET request with nothing known is rejected") {
+  Fixture f;
+  f.session->sendInput("telnet-options x-unknown x-other");
+  CHECK(f.recorder->waitFor(has("CHARSET: rejected\n")));
+  CHECK(f.recorder->snapshot().encodings.empty());
 }
 
 TEST_CASE("a flood arrives complete") {

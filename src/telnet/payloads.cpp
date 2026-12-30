@@ -1,7 +1,6 @@
 #include "telnet/payloads.hpp"
 
 #include <algorithm>
-#include <utility>
 
 #include "telnet/protocol.hpp"
 
@@ -56,22 +55,6 @@ namespace telnet {
     return std::string(payload.substr(1));
   }
 
-  TerminalTypeCycle::TerminalTypeCycle(std::vector<std::string> names)
-      : names_(std::move(names)) {}
-
-  std::string_view TerminalTypeCycle::next() {
-    if (names_.empty())
-      return {};
-    const std::string &name = names_[next_];
-    if (next_ + 1 < names_.size())
-      ++next_;
-    return name;
-  }
-
-  void TerminalTypeCycle::reset() {
-    next_ = 0;
-  }
-
   std::optional<std::vector<std::string>>
   parseCharsetRequest(std::string_view payload) {
     if (!startsWith(payload, charset::Request))
@@ -100,9 +83,9 @@ namespace telnet {
     return names;
   }
 
-  std::string charsetRequest(std::initializer_list<std::string_view> names) {
+  std::string charsetRequest(const std::vector<std::string> &names) {
     std::string out(1, static_cast<char>(charset::Request));
-    for (const auto name : names) {
+    for (const auto &name : names) {
       out.push_back(';');
       out += name;
     }
