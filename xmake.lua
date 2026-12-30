@@ -32,6 +32,9 @@ if is_plat("macosx") then
 end
 if is_plat("windows") then
     add_cxflags("/utf-8")
+    -- Beast's templates (the test MUD's WebSocket server) pass the COFF
+    -- limit of 65,536 sections per object file.
+    add_cxflags("/bigobj")
     -- Windows 10 APIs for Asio; no min/max macros; lean windows.h so
     -- winsock2 and wx agree.
     add_defines("_WIN32_WINNT=0x0A00", "WIN32_LEAN_AND_MEAN", "NOMINMAX")

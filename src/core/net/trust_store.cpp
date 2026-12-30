@@ -3,9 +3,11 @@
 // copied in once, when TLS is first used; on Linux OpenSSL's default
 // locations are the system's store.
 #ifdef _WIN32
-// Before OpenSSL: its headers undo the names wincrypt.h defines.
-#include <wincrypt.h>
+// Before OpenSSL: its headers undo the names wincrypt.h defines. windows.h
+// first: wincrypt.h needs its types (two blocks, so the order is kept).
 #include <windows.h>
+
+#include <wincrypt.h>
 #endif
 
 #ifdef __APPLE__

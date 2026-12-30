@@ -12,8 +12,10 @@
 #if defined(TELNETICA_TLS)
 #include <openssl/rand.h>
 #elif defined(_WIN32)
-#include <bcrypt.h>
+// windows.h first: bcrypt.h needs its types.
 #include <windows.h>
+
+#include <bcrypt.h>
 #elif defined(__APPLE__)
 #include <stdlib.h>
 #else
