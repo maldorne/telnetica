@@ -32,7 +32,7 @@ Extract the `.zip` file to a folder of your choice and run `telnetica.exe` from 
 
 ### Linux
 
-Extract the `.tar.gz` file and run `telnetica` from the folder it creates. Telnetica needs GTK 3 and OpenSSL 3, which most desktop distributions already have.
+Extract the `.tar.gz` file and run `telnetica` from the folder it creates. Telnetica needs GTK 3, OpenSSL 3 and libsecret, which most desktop distributions already have.
 
 To have Telnetica in the applications menu, with its icon, copy the `share` folder from the package into `~/.local/share` and put a link to `telnetica` somewhere on your `PATH`:
 
