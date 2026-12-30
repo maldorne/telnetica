@@ -9,7 +9,8 @@ namespace update = telnetica::update;
 // Any answer from the network is read without a crash; every release kept
 // links under the repository, and the one offered is newer than the one
 // running.
-extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size) {
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data,
+                                      std::size_t         size) {
   const auto releases = update::parseReleases(
       std::string_view(reinterpret_cast<const char *>(data), size));
   if (!releases)

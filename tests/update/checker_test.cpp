@@ -70,7 +70,7 @@ TEST_CASE("nothing newer: up to date") {
 }
 
 TEST_CASE("a failed check says why") {
-  FakeFetcher fetcher;
+  FakeFetcher                           fetcher;
   const std::pair<FetchResult, Failure> cases[] = {
       {failed(FetchError::Network), Failure::Network},
       {failed(FetchError::Certificate), Failure::Certificate},
@@ -102,10 +102,10 @@ TEST_CASE("the time of a check is kept only when it got an answer") {
   after = afterCheck(before, CheckResult{.outcome = Outcome::Newer}, kNow);
   CHECK(after.lastChecked == kNow);
   // Offline: tried again at the next start.
-  after = afterCheck(before,
-                     CheckResult{.outcome = Outcome::Failed,
-                                 .failure = Failure::Network},
-                     kNow);
+  after = afterCheck(
+      before,
+      CheckResult{.outcome = Outcome::Failed, .failure = Failure::Network},
+      kNow);
   CHECK(after.lastChecked == kNow - 48h);
 }
 

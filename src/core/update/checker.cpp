@@ -44,7 +44,8 @@ namespace telnetica::update {
     const FetchResult answer = fetcher.fetch(std::string(kReleasesUrl), cancel);
     switch (answer.kind) {
     case FetchResult::Kind::NotFound:
-      log::write("update", "could not check: the release list is not there (404)");
+      log::write("update",
+                 "could not check: the release list is not there (404)");
       return failed(Failure::Unexpected);
     case FetchResult::Kind::Failed:
       log::write("update", "could not check: " + answer.detail);
@@ -59,7 +60,8 @@ namespace telnetica::update {
     }
     auto newer = newestNewer(*releases, current);
     if (!newer) {
-      log::write("update", "up to date: " + toString(current) + " is the newest of " +
+      log::write("update", "up to date: " + toString(current) +
+                               " is the newest of " +
                                std::to_string(releases->size()) + " releases");
       return {.outcome = Outcome::UpToDate};
     }

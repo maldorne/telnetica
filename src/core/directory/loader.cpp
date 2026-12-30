@@ -130,9 +130,10 @@ namespace telnetica::directory {
       : cacheFile_(std::move(cacheFile)), fetcher_(std::move(fetcher)) {}
 
   void Loader::start(std::function<void(State)> done) {
-    thread_.start([this, done = std::move(done)](const std::atomic<bool> &cancel) {
-      done(load(cacheFile_, fetcher_.get(), system_clock::now(), cancel));
-    });
+    thread_.start(
+        [this, done = std::move(done)](const std::atomic<bool> &cancel) {
+          done(load(cacheFile_, fetcher_.get(), system_clock::now(), cancel));
+        });
   }
 
 }  // namespace telnetica::directory
