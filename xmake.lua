@@ -97,8 +97,10 @@ if is_plat("linux") and not has_config("fuzz") then
     add_requires("pkgconfig::libsecret-1", {optional = true})
 end
 
--- Asio and Beast (WebSocket); header-only, nothing of Boost is linked.
-add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
+-- Asio and Beast (WebSocket, the agents' HTTP server) are header-only.
+-- Boost.JSON (the agents' JSON-RPC, src/core/mcp) is a small compiled
+-- library: the package installs its headers only when it builds it.
+add_requires("boost 1.90.0", {configs = {asio = true, json = true, filesystem = false}})
 
 if is_plat("windows") then
     add_requireconfs("*", {configs = {runtimes = "MT"}})
@@ -272,6 +274,9 @@ target("telnetica-core")
         end
     else
         remove_files("src/core/net/tls_transport.cpp", "src/core/net/trust_store.cpp")
+        if is_plat("windows") then
+            add_syslinks("bcrypt", {public = true})  -- the agents' token (src/core/mcp/token.cpp)
+        end
     end
     on_load(function (target)
         target:add("includedirs", path.join(target:autogendir(), "generated"))

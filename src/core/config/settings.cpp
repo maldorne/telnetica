@@ -51,6 +51,7 @@ namespace telnetica::config {
       s.fontSize = std::clamp(s.fontSize, kMinFontSize, kMaxFontSize);
       s.scrollbackLines =
           std::clamp(s.scrollbackLines, kMinScrollback, kMaxScrollback);
+      s.agentPort = std::clamp(s.agentPort, kMinAgentPort, kMaxAgentPort);
       if (s.language != "en" && s.language != "es")
         s.language.clear();
       s.defaultEncoding = canonicalEncoding(s.defaultEncoding);
@@ -134,6 +135,13 @@ namespace telnetica::config {
         s.localEcho = *v;
       if (auto v = r.get<bool>("logging.every_session"))
         s.logSessions = *v;
+      if (auto v = r.get<bool>("agents.enabled"))
+        s.agentsEnabled = *v;
+      if (auto v = r.get<std::int64_t>("agents.port"))
+        s.agentPort = static_cast<int>(
+            std::clamp<std::int64_t>(*v, kMinAgentPort, kMaxAgentPort));
+      if (auto v = r.get<bool>("agents.notice_shown"))
+        s.agentsNoticeShown = *v;
       if (auto v = r.get<bool>("accessibility.announce_lines"))
         s.announceLines = *v;
       if (auto v = r.get<std::string>("accessibility.contrast")) {
@@ -195,6 +203,9 @@ namespace telnetica::config {
                           static_cast<std::int64_t>(s.scrollbackLines)},
                          {"local_echo", s.localEcho}});
     t.insert("logging", toml::table{{"every_session", s.logSessions}});
+    t.insert("agents", toml::table{{"enabled", s.agentsEnabled},
+                                   {"port", s.agentPort},
+                                   {"notice_shown", s.agentsNoticeShown}});
     t.insert("accessibility", toml::table{{"announce_lines", s.announceLines},
                                           {"contrast", contrastWord(s.contrast)}});
     if (s.last) {

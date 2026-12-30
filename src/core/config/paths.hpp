@@ -37,6 +37,10 @@ namespace telnetica::config {
     std::filesystem::path knownHostsFile() const {
       return config / "known_hosts.toml";
     }
+    // The agents' token on a system without a password store (owner only).
+    std::filesystem::path agentTokenFile() const {
+      return config / "agent-token";
+    }
     std::filesystem::path historyDir() const {
       return data / "history";
     }

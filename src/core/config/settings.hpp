@@ -20,6 +20,11 @@ namespace telnetica::config {
   inline constexpr std::size_t kMinScrollback     = 1000;
   inline constexpr std::size_t kMaxScrollback     = 200000;
   inline constexpr std::size_t kDefaultScrollback = 20000;
+  // The agents' server (Settings > Agents): a port outside the privileged
+  // range.
+  inline constexpr int kMinAgentPort     = 1024;
+  inline constexpr int kMaxAgentPort     = 65535;
+  inline constexpr int kDefaultAgentPort = 5155;
 
   // Increased contrast for every theme: as macOS says (its "Increase
   // contrast" accessibility setting; off elsewhere), always or never.
@@ -58,6 +63,11 @@ namespace telnetica::config {
     std::size_t                   scrollbackLines = kDefaultScrollback;
     std::string                   defaultEncoding = "utf-8";
     bool logSessions = false;  // a log file for every session
+    // AI agents may use Telnetica through its MCP server on 127.0.0.1.
+    bool agentsEnabled = false;
+    int  agentPort     = kDefaultAgentPort;
+    // The warning that many MUDs forbid automated play was accepted.
+    bool                          agentsNoticeShown = false;
     std::optional<LastConnection> last;
     bool operator==(const Settings &) const = default;
   };

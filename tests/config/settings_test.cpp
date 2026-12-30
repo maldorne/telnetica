@@ -31,6 +31,9 @@ TEST_CASE("settings survive a save and a load") {
   s.scrollbackLines = 5000;
   s.defaultEncoding = "iso-8859-1";
   s.logSessions     = true;
+  s.agentsEnabled     = true;
+  s.agentPort         = 5200;
+  s.agentsNoticeShown = true;
   s.last = LastConnection{"maldorne", "mud.maldorne.org", 4000, "iso-8859-1",
                           telnetica::TransportKind::Tls};
   s.last->character = "Zoe";
@@ -59,9 +62,12 @@ TEST_CASE("out-of-range values are clamped and wrong ones ignored") {
                           "[general]\nscrollback_lines = 10\n"
                           "local_echo = \"yes\"\nlanguage = \"tlh\"\n"
                           "default_encoding = \"nope\"\n"
-                          "[logging]\nevery_session = \"always\"\n"));
+                          "[logging]\nevery_session = \"always\"\n"
+                          "[agents]\nenabled = \"yes\"\nport = 80\n"));
   const auto s = loadSettings(dir / "settings.toml").settings;
   CHECK_FALSE(s.logSessions);
+  CHECK_FALSE(s.agentsEnabled);
+  CHECK(s.agentPort == kMinAgentPort);
   CHECK(s.fontSize == kMaxFontSize);
   CHECK(s.scrollbackLines == kMinScrollback);
   CHECK(s.localEcho);
@@ -249,4 +255,11 @@ TEST_CASE("the last connection keeps its WebSocket path") {
   CHECK(again.settings.last->path == "/ws");
   s.last->transport = telnetica::TransportKind::Telnet;
   CHECK(formatSettings(s).find("path") == std::string::npos);
+}
+
+TEST_CASE("AI agents are off by default, on port 5155") {
+  const Settings s;
+  CHECK_FALSE(s.agentsEnabled);
+  CHECK(s.agentPort == 5155);
+  CHECK_FALSE(s.agentsNoticeShown);
 }
