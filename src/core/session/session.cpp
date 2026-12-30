@@ -1,6 +1,7 @@
 #include "core/session/session.hpp"
 
 #include <algorithm>
+#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -31,6 +32,7 @@ namespace telnetica {
       case Failure::NetworkUnreachable: return "network unreachable";
       case Failure::ClosedByServer: return "closed by the server";
       case Failure::Reset:          return "reset";
+      case Failure::Compression:    return "corrupted compressed stream";
       case Failure::Other:          return "lost";
       }
       return "lost";
@@ -77,9 +79,23 @@ namespace telnetica {
         .allow(Side::Local, opt::TerminalType)
         .allow(Side::Local, opt::Charset)
         .allow(Side::Remote, opt::Charset)
-        .allow(Side::Remote, opt::EndOfRecord);
+        .allow(Side::Remote, opt::EndOfRecord)
+        .allow(Side::Remote, opt::Mccp2)
+        .allow(Side::Remote, opt::Mccp3);
     return p;
   }
+
+  namespace {
+
+    // The parser the session reads the server with: it stops where MCCP2
+    // starts, as what follows must be inflated first.
+    telnet::Parser clientParser() {
+      telnet::Parser parser(clientPolicy());
+      parser.stopAfter(telnet::opt::Mccp2);
+      return parser;
+    }
+
+  }  // namespace
 
   unsigned mttsBitmask(bool utf8, bool screenReader, bool tls) {
     unsigned bits = 1 | 8 | 256;  // ANSI, 256 colours, truecolour
@@ -103,10 +119,10 @@ namespace telnetica {
     }
   }
 
-  Session::Session(asio::io_context &io,
+  Session::Session(asio::io_context                &io,
                    std::shared_ptr<SessionListener> listener)
       : io_(io), listener_(std::move(listener)), resolver_(io), socket_(io),
-        timer_(io), telnet_(clientPolicy()) {}
+        timer_(io), telnet_(clientParser()) {}
 
   void Session::connect(ConnectOptions options) {
     asio::post(io_, [self = shared_from_this(),
@@ -170,7 +186,10 @@ namespace telnetica {
     decoder_   = encoding::makeDecoder(*info);
     encoder_   = encoding::makeEncoder(*info);
     encoding_  = info;
-    telnet_    = telnet::Parser(clientPolicy());
+    telnet_    = clientParser();
+    inflater_.reset();
+    deflater_.reset();
+    mccp2Wire_ = mccp2Plain_ = mccp3Wire_ = mccp3Plain_ = 0;
     sentSize_.reset();
     ttypeStep_    = 0;
     screenReader_ = options.screenReader;
@@ -236,8 +255,37 @@ namespace telnetica {
 
   void Session::receive(std::string_view bytes) {
     std::string reply;
+    while (!bytes.empty()) {
+      if (!inflater_) {
+        bytes.remove_prefix(parse(bytes, reply));
+        continue;
+      }
+      inflated_.clear();
+      const auto result = inflater_->inflate(bytes, inflated_);
+      bytes.remove_prefix(result.consumed);
+      // What inflated before an end or an error is shown all the same.
+      for (std::string_view rest = inflated_; !rest.empty();)
+        rest.remove_prefix(parse(rest, reply));
+      if (result.status == net::Inflater::Status::Error) {
+        publish();
+        fail(Failure::Compression);
+        return;
+      }
+      if (result.status == net::Inflater::Status::End)
+        endInflate();  // the rest of the read is plain
+      else if (result.consumed == 0)
+        break;  // cannot happen: zlib reads all it is given
+    }
+    if (!reply.empty())
+      write(std::move(reply));
+    publish();
+  }
+
+  // Feeds the parser and acts on what it found. Returns the bytes read,
+  // which stop short of `bytes` when MCCP2 started.
+  std::size_t Session::parse(std::string_view bytes, std::string &reply) {
     events_.clear();
-    telnet_.feed(bytes, events_, reply);
+    const auto used = telnet_.feed(bytes, events_, reply);
     for (const auto &event : events_) {
       if (const auto *data = std::get_if<telnet::DataEvent>(&event)) {
         decoded_.clear();
@@ -262,14 +310,79 @@ namespace telnetica {
         } else if (o->option == telnet::opt::TerminalType &&
                    o->side == telnet::Side::Local && !o->enabled) {
           ttypeStep_ = 0;  // a later SEND starts the cycle again
+        } else if (o->option == telnet::opt::Mccp3 &&
+                   o->side == telnet::Side::Remote) {
+          if (o->enabled)
+            startDeflate(reply);
+          else
+            endDeflate();
         }
       } else if (const auto *s = std::get_if<telnet::SubnegotiationEvent>(&event)) {
         subnegotiation(*s, reply);
       }
     }
-    if (!reply.empty())
-      write(std::move(reply));
-    publish();
+    return used;
+  }
+
+  // MCCP3: the start goes plain, with everything before it; all later
+  // writes are deflated.
+  void Session::startDeflate(std::string &reply) {
+    if (deflater_)
+      return;
+    telnet::Parser::subnegotiationBytes(telnet::opt::Mccp3, {}, reply);
+    write(std::move(reply));
+    reply.clear();
+    deflater_ = std::make_unique<net::Deflater>();
+    log::write("telnet", "mccp3 compression started");
+  }
+
+  void Session::endInflate() {
+    if (!inflater_)
+      return;
+    mccp2Wire_ += inflater_->totalIn();
+    mccp2Plain_ += inflater_->totalOut();
+    inflater_.reset();
+    log::write("telnet", "mccp2 compression ended");
+  }
+
+  // The stream is finished so the server reads it to its end; what is
+  // written next goes plain.
+  void Session::endDeflate() {
+    if (!deflater_)
+      return;
+    std::string tail;
+    deflater_->finish(tail);
+    mccp3Wire_ += deflater_->totalOut();
+    mccp3Plain_ += deflater_->totalIn();
+    deflater_.reset();
+    write(std::move(tail));
+    log::write("telnet", "mccp3 compression ended");
+  }
+
+  // How much compression saved on this connection, at its end.
+  void Session::logCompression() {
+    if (inflater_) {
+      mccp2Wire_ += inflater_->totalIn();
+      mccp2Plain_ += inflater_->totalOut();
+    }
+    if (deflater_) {
+      mccp3Wire_ += deflater_->totalOut();
+      mccp3Plain_ += deflater_->totalIn();
+    }
+    inflater_.reset();
+    deflater_.reset();
+    const auto line = [](std::string_view name, std::uint64_t wire,
+                         std::uint64_t plain) {
+      if (wire == 0)
+        return;
+      log::write(
+          "telnet",
+          std::format("{}: {} bytes compressed, {} plain ({:.1f}:1)", name,
+                      wire, plain,
+                      static_cast<double>(plain) / static_cast<double>(wire)));
+    };
+    line("mccp2 received", mccp2Wire_, mccp2Plain_);
+    line("mccp3 sent", mccp3Wire_, mccp3Plain_);
   }
 
   void Session::subnegotiation(const telnet::SubnegotiationEvent &event,
@@ -286,6 +399,14 @@ namespace telnetica {
       log::write("telnet", "terminal type sent: " + name);
       telnet::Parser::subnegotiationBytes(opt::TerminalType,
                                           telnet::terminalTypeIs(name), reply);
+      return;
+    }
+    if (event.option == opt::Mccp2) {
+      // Only once agreed, and not again inside a compressed stream.
+      if (telnet_.enabled(Side::Remote, opt::Mccp2) && !inflater_) {
+        inflater_ = std::make_unique<net::Inflater>();
+        log::write("telnet", "mccp2 compression started");
+      }
       return;
     }
     if (event.option == opt::Charset &&
@@ -368,6 +489,11 @@ namespace telnetica {
   void Session::write(std::string bytes) {
     if (bytes.empty())
       return;
+    if (deflater_) {
+      std::string packed;
+      deflater_->deflate(bytes, packed);
+      bytes = std::move(packed);
+    }
     writeQueue_.push_back(std::move(bytes));
     if (writeQueue_.size() == 1)
       startWrite();
@@ -393,6 +519,7 @@ namespace telnetica {
   void Session::fail(Failure failure, const error_code &ec) {
     if (state_ == SessionState::Disconnected)
       return;
+    logCompression();
     close();
     state_ = SessionState::Disconnected;
     log::write("session", "disconnected from " + where_ + ": " +

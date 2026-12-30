@@ -16,6 +16,7 @@
 #include <boost/system/error_code.hpp>
 
 #include "core/encoding/encoding.hpp"
+#include "core/net/compression.hpp"
 #include "core/text/ansi.hpp"
 #include "core/text/line_builder.hpp"
 #include "telnet/parser.hpp"
@@ -39,6 +40,7 @@ namespace telnetica {
     NetworkUnreachable,
     ClosedByServer,  // the server ended the connection in an orderly way
     Reset,           // the connection broke off (reset, aborted, broken pipe)
+    Compression,     // the server's MCCP2 stream could not be inflated
     Other            // see the error code
   };
 
@@ -120,6 +122,11 @@ namespace telnetica {
     void doSend(const std::string &line, InputKind kind);
     void startRead();
     void receive(std::string_view bytes);
+    std::size_t parse(std::string_view bytes, std::string &reply);
+    void        startDeflate(std::string &reply);
+    void        endInflate();
+    void        endDeflate();
+    void        logCompression();
     void write(std::string bytes);
     void startWrite();
     void fail(Failure failure, const boost::system::error_code &ec = {});
@@ -148,6 +155,16 @@ namespace telnetica {
     LineBuilder                             lines_;
     std::vector<telnet::Event>              events_;
     std::string                             decoded_;
+    // MCCP2: what the server sends after its start is inflated before the
+    // parser. MCCP3: what this end sends is deflated after it.
+    std::unique_ptr<net::Inflater> inflater_;
+    std::unique_ptr<net::Deflater> deflater_;
+    std::string                    inflated_;
+    // Totals for the connection, for the debug log: compressed and plain.
+    std::uint64_t mccp2Wire_  = 0;
+    std::uint64_t mccp2Plain_ = 0;
+    std::uint64_t mccp3Wire_  = 0;
+    std::uint64_t mccp3Plain_ = 0;
     std::string                             where_;  // "host:port", for the debug log
     SessionState                            state_        = SessionState::Disconnected;
     bool                                    passwordMode_ = false;

@@ -147,7 +147,11 @@ namespace {
 
     ~Fixture() {
       session->disconnect();
-      recorder->waitFor(lastState(SessionState::Disconnected));
+      // Whatever ended it: the server may have closed it already.
+      recorder->waitFor([](const Recorder::Seen &s) {
+        return !s.states.empty() &&
+               s.states.back().first == SessionState::Disconnected;
+      });
     }
   };
 
@@ -299,6 +303,62 @@ TEST_CASE("a CHARSET request with nothing known is rejected") {
   CHECK(f.recorder->snapshot().encodings.empty());
 }
 
+TEST_CASE(
+    "MCCP2 text is inflated, and plain text follows the end of the stream") {
+  Fixture f;
+  // The start, the page, the end and plain text come in one write: one
+  // read cut three ways.
+  f.session->sendInput("compress");
+  CHECK(f.recorder->waitFor(has("Compression on (MCCP2).\n")));
+  CHECK(f.recorder->waitFor(has("Compressed line 01: The quick brown fox")));
+  CHECK(f.recorder->waitFor(has(
+      "Compressed line 40: The quick brown fox jumps over the lazy dog.\n")));
+  CHECK(f.recorder->waitFor(has("Compression off: this line came plain.")));
+  // Again, with the option already on.
+  f.session->sendInput("compress");
+  CHECK(f.recorder->waitFor([](const Recorder::Seen &s) {
+    std::size_t n = 0;
+    for (auto at = s.text.find("Compression off"); at != std::string::npos;
+         at      = s.text.find("Compression off", at + 1))
+      ++n;
+    return n == 2;
+  }));
+  f.session->sendInput("say after");
+  CHECK(f.recorder->waitFor(has("You say: after\n")));
+}
+
+TEST_CASE("MCCP2 survives its start and stream cut across many reads") {
+  Fixture f;
+  f.session->sendInput("compress split");
+  CHECK(f.recorder->waitFor(
+      has("Compressed line 40: The quick brown fox jumps over the lazy dog.\n"),
+      10s));
+  CHECK(f.recorder->waitFor(has("Compression off: this line came plain.")));
+  f.session->sendInput("say after");
+  CHECK(f.recorder->waitFor(has("You say: after\n")));
+}
+
+TEST_CASE("a corrupted MCCP2 stream ends the connection") {
+  Fixture f;
+  f.session->sendInput("compress broken");
+  CHECK(f.recorder->waitFor(
+      lastState(SessionState::Disconnected, Failure::Compression)));
+}
+
+TEST_CASE("with MCCP3 on, what the client sends is compressed") {
+  Fixture f;
+  f.session->sendInput("compress-input");
+  REQUIRE(f.recorder->waitFor([](const Recorder::Seen &s) {
+    return s.partial.text.ends_with("Type a line: ");
+  }));
+  f.session->sendInput("hello through zlib");
+  CHECK(f.recorder->waitFor(has("You sent: hello through zlib\n")));
+  CHECK(f.recorder->waitFor(has(" bytes compressed, ")));
+  // It stays on for the rest of the connection.
+  f.session->sendInput("say still compressed");
+  CHECK(f.recorder->waitFor(has("You say: still compressed\n")));
+}
+
 TEST_CASE("a flood arrives complete") {
   Fixture f;
   f.session->sendInput("flood 5000");
@@ -358,6 +418,31 @@ namespace {
   };
 
 }  // namespace
+
+TEST_CASE("the debug log gets the compression ratio at disconnect") {
+  auto sink = std::make_shared<LogCapture>();
+  telnetica::log::setSink(sink);
+  {
+    Fixture f;
+    f.session->sendInput("compress");
+    REQUIRE(f.recorder->waitFor(has("Compression off")));
+    f.session->sendInput("compress-input");
+    REQUIRE(f.recorder->waitFor([](const Recorder::Seen &s) {
+      return s.partial.text.ends_with("Type a line: ");
+    }));
+    f.session->sendInput("look");
+    REQUIRE(f.recorder->waitFor(has("You sent: look\n")));
+  }
+  telnetica::log::setSink(nullptr);
+  bool mccp2 = false;
+  bool mccp3 = false;
+  for (const auto &l : sink->lines()) {
+    mccp2 = mccp2 || contains(l, "telnet: mccp2 received: ");
+    mccp3 = mccp3 || contains(l, "telnet: mccp3 sent: ");
+  }
+  CHECK(mccp2);
+  CHECK(mccp3);
+}
 
 TEST_CASE("the debug log records the connection but never what is typed") {
   auto sink = std::make_shared<LogCapture>();

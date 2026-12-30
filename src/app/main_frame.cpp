@@ -739,6 +739,8 @@ namespace telnetica::app {
       return tr("The server closed the connection.");
     case Failure::Reset:
       return wxString::Format(tr("The connection to %s was interrupted."), where);
+    case Failure::Compression:
+      return tr("The compressed stream from the server was corrupted.");
     case Failure::Other: {
       // The system's own text for the error is English: it goes to the
       // debug log, and the user gets its number when the system gave one.

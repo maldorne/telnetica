@@ -6,6 +6,8 @@
 #include <chrono>
 #include <cstdint>
 #include <format>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -20,6 +22,7 @@
 #include <boost/asio/write.hpp>
 
 #include "core/encoding/encoding.hpp"
+#include "core/net/compression.hpp"
 #include "telnet/parser.hpp"
 #include "telnet/payloads.hpp"
 
@@ -38,7 +41,8 @@ namespace testmud {
         "Telnetica test MUD\n"
         "Scenarios: ansi, room, echo, prompt, flood [lines], disconnect,\n"
         "           telnet, telnet-options [charsets], encodings [id],\n"
-        "           say <text>, help, quit\n";
+        "           compress [split|broken], compress-input, say <text>,\n"
+        "           help, quit\n";
 
     // One line per script the single-byte encodings cover; each encoding
     // shows its own lines and '?' for the rest.
@@ -59,6 +63,14 @@ namespace testmud {
       p.allow(telnet::Side::Local, opt::Echo)
           .allow(telnet::Side::Local, opt::SuppressGoAhead);
       return p;
+    }
+
+    // The client's input after its MCCP3 start is compressed: the parser
+    // stops there so it can be inflated first.
+    telnet::Parser serverParser() {
+      telnet::Parser parser(serverPolicy());
+      parser.stopAfter(opt::Mccp3);
+      return parser;
     }
 
     // Text as a telnet server must send it: "\n" as CR LF, IAC doubled.
@@ -87,7 +99,7 @@ namespace testmud {
     class Connection {
     public:
       explicit Connection(tcp::socket socket)
-          : socket_(std::move(socket)), telnet_(serverPolicy()) {}
+          : socket_(std::move(socket)), telnet_(serverParser()) {}
 
       asio::awaitable<void> run();
 
@@ -98,7 +110,9 @@ namespace testmud {
       asio::awaitable<void> pause(std::chrono::milliseconds duration);
       asio::awaitable<std::optional<std::string>> readLine();
       asio::awaitable<void> absorb(std::string_view bytes);
+      std::size_t           parse(std::string_view bytes, std::string &reply);
       asio::awaitable<void> drain();
+      asio::awaitable<bool> waitUntil(const std::function<bool()> &done);
 
       asio::awaitable<void> ansi();
       asio::awaitable<void> room();
@@ -109,6 +123,8 @@ namespace testmud {
       asio::awaitable<void> negotiation();
       asio::awaitable<void> telnetOptions(std::string_view charsets);
       asio::awaitable<void> encodings(std::string_view id);
+      asio::awaitable<void> compress(std::string_view argument);
+      asio::awaitable<void> compressInput();
       asio::awaitable<std::optional<std::string>> answer(std::uint8_t option,
                                                          std::string  bytes);
 
@@ -119,6 +135,9 @@ namespace testmud {
       std::vector<telnet::SubnegotiationEvent> answers_;
       std::optional<telnet::WindowSize>        size_;
       std::size_t                              sizeReports_ = 0;
+      // MCCP3: what the client sends is inflated while it is set.
+      std::unique_ptr<telnetica::net::Inflater> inflater_;
+      bool                                      broken_ = false;
     };
 
     asio::awaitable<void> Connection::run() {
@@ -165,6 +184,10 @@ namespace testmud {
           co_await send("You say: " + std::string(argument) + "\n");
         } else if (command == "encodings") {
           co_await encodings(argument);
+        } else if (command == "compress") {
+          co_await compress(argument);
+        } else if (command == "compress-input") {
+          co_await compressInput();
         } else {
           co_await send("Unknown command. Type help for the list of "
                         "scenarios.\n");
@@ -209,13 +232,41 @@ namespace testmud {
         if (ec)
           co_return std::nullopt;
         co_await absorb({buffer.data(), n});
+        if (broken_)
+          co_return std::nullopt;
       }
     }
 
     asio::awaitable<void> Connection::absorb(std::string_view bytes) {
+      std::string reply;
+      while (!bytes.empty() && !broken_) {
+        if (!inflater_) {
+          bytes.remove_prefix(parse(bytes, reply));
+          continue;
+        }
+        std::string plain;
+        const auto  result = inflater_->inflate(bytes, plain);
+        bytes.remove_prefix(result.consumed);
+        for (std::string_view rest = plain; !rest.empty();)
+          rest.remove_prefix(parse(rest, reply));
+        if (result.status == telnetica::net::Inflater::Status::Error) {
+          broken_ = true;  // the client's stream is corrupted: hang up
+          boost::system::error_code ec;
+          socket_.close(ec);
+          co_return;
+        }
+        if (result.status == telnetica::net::Inflater::Status::End)
+          inflater_.reset();
+        else if (result.consumed == 0)
+          break;
+      }
+      if (!reply.empty())
+        co_await sendRaw(std::move(reply));
+    }
+
+    std::size_t Connection::parse(std::string_view bytes, std::string &reply) {
       std::vector<telnet::Event> events;
-      std::string                reply;
-      telnet_.feed(bytes, events, reply);
+      const auto                 used = telnet_.feed(bytes, events, reply);
       for (const auto &e : events) {
         if (const auto *data = std::get_if<telnet::DataEvent>(&e)) {
           input_ += data->bytes;
@@ -226,13 +277,15 @@ namespace testmud {
               size_ = size;
               ++sizeReports_;
             }
+          } else if (sub->option == opt::Mccp3) {
+            if (telnet_.enabled(telnet::Side::Local, opt::Mccp3) && !inflater_)
+              inflater_ = std::make_unique<telnetica::net::Inflater>();
           } else {
             answers_.push_back(*sub);
           }
         }
       }
-      if (!reply.empty())
-        co_await sendRaw(std::move(reply));
+      return used;
     }
 
     // Reads whatever the client has already sent, without waiting for more.
@@ -380,6 +433,18 @@ namespace testmud {
           state(Side::Remote, opt::WindowSize)));
     }
 
+    // Reads what the client sends until `done`, for up to a second.
+    asio::awaitable<bool>
+    Connection::waitUntil(const std::function<bool()> &done) {
+      for (int i = 0; i < 50 && !broken_; ++i) {
+        co_await drain();
+        if (done())
+          co_return true;
+        co_await pause(20ms);
+      }
+      co_return done();
+    }
+
     // Sends `bytes` and waits up to a second for the client's subnegotiation
     // for `option`; its payload, or nothing when none came.
     asio::awaitable<std::optional<std::string>>
@@ -475,6 +540,83 @@ namespace testmud {
       co_await send(report);
       if (chosen)
         co_await encodings(chosen->id);
+    }
+
+    // MCCP2: compression on, a page of text, the end of the stream and plain
+    // text again. The start, the compressed page, the end and the plain
+    // text go in one write, so the client must split one read three ways.
+    // `split`: the same bytes, a few at a time, so they arrive in many
+    // reads. `broken`: what follows the start is no zlib stream at all.
+    asio::awaitable<void> Connection::compress(std::string_view argument) {
+      using telnet::Side;
+      if (!telnet_.enabled(Side::Local, opt::Mccp2)) {
+        std::string will;
+        telnet_.enable(Side::Local, opt::Mccp2, will);
+        co_await sendRaw(std::move(will));
+        co_await waitUntil(
+            [this] { return telnet_.enabled(Side::Local, opt::Mccp2); });
+      }
+      if (!telnet_.enabled(Side::Local, opt::Mccp2)) {
+        co_await send("MCCP2: refused\n");
+        co_return;
+      }
+      std::string bytes;
+      telnet::Parser::subnegotiationBytes(opt::Mccp2, {}, bytes);
+      if (argument == "broken") {
+        bytes += "This is no zlib stream.";
+        co_await sendRaw(std::move(bytes));
+        co_return;
+      }
+      std::string page = "Compression on (MCCP2).\n";
+      for (int i = 1; i <= 40; ++i)
+        page += std::format("Compressed line {:02}: \x1b[3{}mThe quick brown "
+                            "fox jumps over the lazy dog.\x1b[0m\n",
+                            i, 1 + i % 7);
+      telnetica::net::Deflater deflater;
+      deflater.deflate(wire(page), bytes);
+      deflater.finish(bytes);
+      bytes += wire(std::format("Compression off: this line came plain. The "
+                                "page took {} bytes for {}.\n",
+                                deflater.totalOut(), deflater.totalIn()));
+      if (argument != "split") {
+        co_await sendRaw(std::move(bytes));
+        co_return;
+      }
+      boost::system::error_code ec;
+      socket_.set_option(tcp::no_delay(true), ec);
+      for (std::size_t at = 0; at < bytes.size(); at += 3) {
+        co_await sendRaw(bytes.substr(at, 3));
+        co_await pause(2ms);
+      }
+      socket_.set_option(tcp::no_delay(false), ec);
+    }
+
+    // MCCP3: the client compresses what it sends from now on, for the rest
+    // of the connection; one line read through it is echoed back.
+    asio::awaitable<void> Connection::compressInput() {
+      using telnet::Side;
+      if (!telnet_.enabled(Side::Local, opt::Mccp3)) {
+        std::string will;
+        telnet_.enable(Side::Local, opt::Mccp3, will);
+        co_await sendRaw(std::move(will));
+        co_await waitUntil([this] { return inflater_ != nullptr; });
+      }
+      if (!telnet_.enabled(Side::Local, opt::Mccp3)) {
+        co_await send("MCCP3: refused\n");
+        co_return;
+      }
+      if (!inflater_) {
+        co_await send("MCCP3: accepted, but no compressed stream started\n");
+        co_return;
+      }
+      co_await send("Your input is compressed (MCCP3). Type a line: ");
+      const auto line = co_await readLine();
+      if (!line || !inflater_)
+        co_return;
+      co_await send(std::format("You sent: {}\nYour input so far: {} bytes "
+                                "compressed, {} plain.\n",
+                                *line, inflater_->totalIn(),
+                                inflater_->totalOut()));
     }
 
     asio::awaitable<void> Connection::encodings(std::string_view id) {

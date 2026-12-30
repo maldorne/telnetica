@@ -6,7 +6,7 @@
 using telnet::Side;
 namespace opt = telnet::opt;
 
-TEST_CASE("the client accepts NAWS, TTYPE, CHARSET and EOR") {
+TEST_CASE("the client accepts NAWS, TTYPE, CHARSET, EOR and MCCP") {
   const auto p = telnetica::clientPolicy();
   CHECK(p.local[opt::WindowSize]);
   CHECK(p.local[opt::TerminalType]);
@@ -19,7 +19,10 @@ TEST_CASE("the client accepts NAWS, TTYPE, CHARSET and EOR") {
   CHECK_FALSE(p.remote[opt::WindowSize]);
   CHECK_FALSE(p.local[opt::Echo]);
   CHECK_FALSE(p.local[opt::Gmcp]);
-  CHECK_FALSE(p.remote[opt::Mccp2]);
+  CHECK(p.remote[opt::Mccp2]);
+  CHECK(p.remote[opt::Mccp3]);
+  CHECK_FALSE(p.local[opt::Mccp2]);
+  CHECK_FALSE(p.local[opt::Mccp3]);
 }
 
 TEST_CASE("the MTTS bitmask says what the client can do") {
