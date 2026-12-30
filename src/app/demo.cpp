@@ -24,6 +24,7 @@
 #include "app/text.hpp"
 #include "app/theme_editor.hpp"
 #include "app/title_band.hpp"
+#include "app/update_dialog.hpp"
 #include "core/config/paths.hpp"
 #include "core/directory/fetch.hpp"
 #include "core/log/debug_log.hpp"
@@ -293,6 +294,28 @@ namespace telnetica::app {
       showForm();
       after(300, [this] { openDirectory(); });
       after(1400, [this, finish] { finish(otherWindow(this)); });
+      return;
+    }
+    if (scene == "software-update") {
+      // A made-up release, never fetched, against a fixed version, so the
+      // picture does not change with each release.
+      update::Release release{
+          .tag     = "v0.2.0",
+          .version = {0, 2, 0, {}},
+          .name    = "Telnetica 0.2.0",
+          .url   = "https://github.com/maldorne/telnetica/releases/tag/v0.2.0",
+          .notes = "## What's new\n\n"
+                   "- SSH connections, with keys from your agent.\n"
+                   "- GMCP and MSDP: room and vitals data from the MUD.\n"
+                   "- A mapper that draws the rooms you walk through.\n\n"
+                   "## Fixes\n\n"
+                   "- Reconnecting keeps the character you chose.\n"
+                   "- Long lines wrap at the window's edge again.",
+          .prerelease = true};
+      showForm();
+      auto *dialog = new UpdateDialog(this, release, "0.1.1", theme_.dark, {});
+      dialog->Show();
+      after(600, [this, finish] { finish(otherWindow(this)); });
       return;
     }
     if (scene == "settings") {
