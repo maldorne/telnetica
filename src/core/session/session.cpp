@@ -7,6 +7,7 @@
 #include <utility>
 
 #include <boost/asio/post.hpp>
+#include <boost/beast/websocket/error.hpp>
 
 #ifdef TELNETICA_TLS
 #include <boost/asio/ssl/error.hpp>
@@ -40,6 +41,12 @@ namespace telnetica {
         return "certificate key changed";
       case Failure::CertificateRejected:
         return "certificate not trusted";
+      case Failure::WebSocketNotFound:
+        return "no WebSocket at that path";
+      case Failure::WebSocketForbidden:
+        return "WebSocket refused";
+      case Failure::NotWebSocket:
+        return "not a WebSocket server";
       case Failure::Other:          return "lost";
       }
       return "lost";
@@ -67,10 +74,24 @@ namespace telnetica {
     if (ec == asio::ssl::error::stream_truncated)
       return Failure::ClosedByServer;
 #endif
+    // A WebSocket server's close frame.
+    if (ec == boost::beast::websocket::error::closed)
+      return Failure::ClosedByServer;
     if (ec == e::connection_reset || ec == e::connection_aborted ||
         ec == e::broken_pipe)
       return Failure::Reset;
     return Failure::Other;
+  }
+
+  Failure upgradeFailureFor(const error_code &ec) {
+    using net::UpgradeError;
+    if (ec == UpgradeError::NotFound)
+      return Failure::WebSocketNotFound;
+    if (ec == UpgradeError::Forbidden)
+      return Failure::WebSocketForbidden;
+    if (ec == UpgradeError::NotWebSocket)
+      return Failure::NotWebSocket;
+    return failureFor(ec);
   }
 
   NetworkError networkErrorFor(const error_code &ec) {
@@ -222,7 +243,9 @@ namespace telnetica {
     state_ = SessionState::Connecting;
     listener_->stateChanged(state_, Failure::None, {});
 
-    transport_ = net::makeTransport(io_, options.transport);
+    transport_ = net::makeTransport(
+        io_, options.transport,
+        {.path = options.path, .subprotocol = options.subprotocol});
     if (!transport_) {
       fail(Failure::TlsHandshake);  // not in this build
       return;
@@ -249,6 +272,9 @@ namespace telnetica {
             return;
           case net::ConnectStep::Handshake:
             self->fail(Failure::TlsHandshake, ec);
+            return;
+          case net::ConnectStep::Upgrade:
+            self->fail(upgradeFailureFor(ec), ec);
             return;
           case net::ConnectStep::Done:
             break;
@@ -474,9 +500,9 @@ namespace telnetica {
         telnet_.enabled(Side::Local, opt::TerminalType) &&
         telnet::isTerminalTypeSend(event.data)) {
       const bool utf8 = encoding_->kind == encoding::Kind::Utf8;
-      const auto name = terminalTypeName(
-          ttypeStep_, mttsBitmask(utf8, screenReader_,
-                                  transportKind_ == TransportKind::Tls));
+      const auto name =
+          terminalTypeName(ttypeStep_, mttsBitmask(utf8, screenReader_,
+                                                   usesTls(transportKind_)));
       ++ttypeStep_;
       log::write("telnet", "terminal type sent: " + name);
       telnet::Parser::subnegotiationBytes(opt::TerminalType,

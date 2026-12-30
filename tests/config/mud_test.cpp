@@ -470,15 +470,92 @@ TEST_CASE("a MUD with a transport this version does not know is left out") {
   test_support::TempDir dir;
   REQUIRE(writeFileAtomic(dir / "web.toml",
                           "name = \"Web\"\nhost = \"web.example.org\"\n"
-                          "port = 443\ntransport = \"wss\"\n"));
+                          "port = 443\ntransport = \"quic\"\n"));
   MudLibrary lib(dir.path());
   const auto problems = lib.load();
   CHECK(lib.muds().empty());
   REQUIRE(problems.size() == 1);
   CHECK(problems[0].code == ProblemCode::UnknownTransport);
-  CHECK(problems[0].detail == "wss");
+  CHECK(problems[0].detail == "quic");
   CHECK(problems[0].line == 4);
   // Its id stays taken, so nothing overwrites the file.
   REQUIRE(lib.add(named("Web")));
   CHECK(lib.muds()[0].id != "web");
+}
+
+TEST_CASE("a WebSocket MUD keeps its path and subprotocol") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  Mud web         = named("Web");
+  web.port        = 443;
+  web.transport   = telnetica::TransportKind::Wss;
+  web.path        = "mud/socket";
+  web.subprotocol = " telnet ";
+  REQUIRE(lib.add(web));
+  Mud plain       = named("Plain");
+  plain.port      = 4002;
+  plain.transport = telnetica::TransportKind::Ws;
+  REQUIRE(lib.add(plain));
+  const auto text = readFile(dir / "web.toml");
+  REQUIRE(text);
+  CHECK(text->find("transport = 'wss'") != std::string::npos);
+  CHECK(text->find("path = '/mud/socket'") != std::string::npos);
+  CHECK(text->find("subprotocol = 'telnet'") != std::string::npos);
+  CHECK(readFile(dir / "plain.toml")->find("subprotocol") == std::string::npos);
+  // A telnet MUD has neither.
+  REQUIRE(lib.add(named("Telnet")));
+  CHECK(readFile(dir / "telnet.toml")->find("path") == std::string::npos);
+
+  MudLibrary again(dir.path());
+  CHECK(again.load().empty());
+  const Mud *w = again.findByName("Web");
+  REQUIRE(w);
+  CHECK(w->transport == telnetica::TransportKind::Wss);
+  CHECK(w->path == "/mud/socket");
+  CHECK(w->subprotocol == "telnet");
+  const Mud *p = again.findByName("Plain");
+  REQUIRE(p);
+  CHECK(p->transport == telnetica::TransportKind::Ws);
+  CHECK(p->path == "/");
+  CHECK(p->subprotocol.empty());
+}
+
+TEST_CASE("a WebSocket path or subprotocol that cannot be used falls back") {
+  test_support::TempDir dir;
+  REQUIRE(writeFileAtomic(
+      dir / "web.toml",
+      "name = \"Web\"\nhost = \"h\"\nport = 443\ntransport = \"wss\"\n"
+      "path = \"/a b\"\nsubprotocol = \"x y\"\n"));
+  MudLibrary lib(dir.path());
+  CHECK(lib.load().empty());
+  REQUIRE(lib.findByName("Web"));
+  CHECK(lib.findByName("Web")->path == "/");
+  CHECK(lib.findByName("Web")->subprotocol.empty());
+  Mud bad       = named("Bad");
+  bad.transport = telnetica::TransportKind::Ws;
+  bad.path      = "/with space";
+  CHECK(lib.add(bad).error() == MudError::BadPath);
+}
+
+TEST_CASE("WebSocket paths are sent as typed, with a leading slash") {
+  CHECK(normalizePath("") == "/");
+  CHECK(normalizePath("  ") == "/");
+  CHECK(normalizePath("ws") == "/ws");
+  CHECK(normalizePath(" /ws?token=1 ") == "/ws?token=1");
+  CHECK(normalizePath("/ñ") == "/%C3%B1");
+  CHECK_FALSE(normalizePath("/a b"));
+  CHECK_FALSE(normalizePath("/a#b"));
+  CHECK_FALSE(normalizePath("/a\tb"));
+}
+
+TEST_CASE("subprotocols are HTTP tokens separated by commas") {
+  CHECK(isSubprotocolList(""));
+  CHECK(isSubprotocolList("telnet"));
+  CHECK(isSubprotocolList("binary, base64"));
+  CHECK(isSubprotocolList("v1.mud.example"));
+  CHECK_FALSE(isSubprotocolList("a b"));
+  CHECK_FALSE(isSubprotocolList("a,,b"));
+  CHECK_FALSE(isSubprotocolList("a,"));
+  CHECK_FALSE(isSubprotocolList("a;b"));
 }

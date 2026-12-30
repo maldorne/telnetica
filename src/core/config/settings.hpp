@@ -42,6 +42,7 @@ namespace telnetica::config {
     std::uint16_t port = 0;
     std::string   encoding;
     TransportKind transport = TransportKind::Telnet;
+    std::string   path      = "/";  // WebSocket only
     bool operator==(const LastConnection &) const = default;
   };
 

@@ -23,6 +23,10 @@ namespace telnetica::config {
     std::string   host{};
     std::uint16_t port     = 4000;
     TransportKind transport = TransportKind::Telnet;
+    // WebSocket only (saved for wss and ws): the request target, and the
+    // subprotocol offered, none when empty.
+    std::string   path = "/";
+    std::string   subprotocol{};
     std::string   encoding = "utf-8";
     std::string   preset{};  // reserved: per-MUD theme, Phase 2
     std::string   notes{};
@@ -34,6 +38,7 @@ namespace telnetica::config {
     MissingHost,
     BadHost,
     BadPort,
+    BadPath,
     DuplicateName,
     NotFound,
     WriteFailed
@@ -46,6 +51,16 @@ namespace telnetica::config {
   // without brackets, and non-ASCII names are accepted.
   std::expected<void, MudError> checkAddress(std::string_view host,
                                              std::int64_t     port);
+
+  // A WebSocket request target as it is sent and saved: "/" when blank, and
+  // a '/' put in front when missing; bytes outside ASCII are
+  // percent-encoded. Nothing when it has spaces, control characters or a
+  // '#'.
+  std::optional<std::string> normalizePath(std::string_view path);
+
+  // Whether `text` can be offered as WebSocket subprotocols: empty, or HTTP
+  // tokens separated by commas (and spaces).
+  bool isSubprotocolList(std::string_view text);
 
   // True for names Windows keeps for devices (con, prn, aux, nul, com1-9,
   // lpt1-9), ignoring case. They are never used as ids, on any platform.

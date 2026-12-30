@@ -53,6 +53,16 @@ namespace telnetica::config {
                             .detail = word.value_or(std::string{})});
         m.transport = *kind;
       }
+      // Like an unknown encoding, a path or subprotocol that cannot be used
+      // falls back to the default.
+      if (isWebSocket(m.transport)) {
+        if (const auto path = normalizePath(t["path"].value_or(std::string{})))
+          m.path = *path;
+        const std::string subprotocol(
+            trimAscii(t["subprotocol"].value_or(std::string{})));
+        if (isSubprotocolList(subprotocol))
+          m.subprotocol = subprotocol;
+      }
       m.name = std::string(trimAscii(t["name"].value_or(std::string{})));
       if (m.name.empty())
         m.name = m.host;
@@ -70,7 +80,14 @@ namespace telnetica::config {
       if (mud.name.empty())
         return std::unexpected(MudError::EmptyName);
       mud.host = std::string(trimAscii(mud.host));
-      return checkAddress(mud.host, mud.port);
+      if (const auto ok = checkAddress(mud.host, mud.port); !ok)
+        return ok;
+      const auto path = normalizePath(mud.path);
+      mud.subprotocol = std::string(trimAscii(mud.subprotocol));
+      if (!path || !isSubprotocolList(mud.subprotocol))
+        return std::unexpected(MudError::BadPath);
+      mud.path = *path;
+      return {};
     }
 
     std::string formatMud(const Mud &m) {
@@ -79,6 +96,11 @@ namespace telnetica::config {
                     {"port", static_cast<std::int64_t>(m.port)},
                     {"transport", transportId(m.transport)},
                     {"encoding", m.encoding}};
+      if (isWebSocket(m.transport)) {
+        t.insert("path", m.path);
+        if (!m.subprotocol.empty())
+          t.insert("subprotocol", m.subprotocol);
+      }
       if (!m.preset.empty())
         t.insert("preset", m.preset);
       if (!m.notes.empty())
@@ -105,6 +127,48 @@ namespace telnetica::config {
     if (port < 1 || port > 65535)
       return std::unexpected(MudError::BadPort);
     return {};
+  }
+
+  std::optional<std::string> normalizePath(std::string_view path) {
+    path = trimAscii(path);
+    std::string out;
+    if (!path.starts_with('/'))
+      out = "/";
+    for (const char ch : path) {
+      const auto c = static_cast<unsigned char>(ch);
+      if (c <= 0x20 || c == 0x7F || c == '#')
+        return std::nullopt;
+      if (c >= 0x80) {
+        static constexpr char kHex[] = "0123456789ABCDEF";
+        out += '%';
+        out += kHex[c >> 4];
+        out += kHex[c & 0x0F];
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  bool isSubprotocolList(std::string_view text) {
+    if (trimAscii(text).empty())
+      return true;
+    // RFC 9110 tchar: ALPHA, DIGIT and !#$%&'*+-.^_`|~
+    static constexpr std::string_view kSymbols = "!#$%&'*+-.^_`|~";
+    for (;;) {
+      const auto             comma = text.find(',');
+      const std::string_view item  = trimAscii(text.substr(0, comma));
+      if (item.empty())
+        return false;
+      for (const char c : item)
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') ||
+              kSymbols.find(c) != std::string_view::npos))
+          return false;
+      if (comma == std::string_view::npos)
+        return true;
+      text.remove_prefix(comma + 1);
+    }
   }
 
   bool isReservedDeviceName(std::string_view id) {

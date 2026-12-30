@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "core/config/files.hpp"
+#include "core/config/mud.hpp"
 #include "core/config/toml_file.hpp"
 #include "core/encoding/encoding.hpp"
 
@@ -154,6 +155,10 @@ namespace telnetica::config {
           else
             r.unknownValue("last.transport");
         }
+        if (isWebSocket(l.transport))
+          if (const auto path =
+                  normalizePath(r.get<std::string>("last.path").value_or("/")))
+            l.path = *path;
         const auto port = r.get<std::int64_t>("last.port");
         if (port && *port >= 1 && *port <= 65535)
           l.port = static_cast<std::uint16_t>(*port);
@@ -191,13 +196,16 @@ namespace telnetica::config {
     t.insert("logging", toml::table{{"every_session", s.logSessions}});
     t.insert("accessibility", toml::table{{"announce_lines", s.announceLines},
                                           {"contrast", contrastWord(s.contrast)}});
-    if (s.last)
-      t.insert("last",
-               toml::table{{"mud", s.last->mudId},
-                           {"host", s.last->host},
-                           {"port", static_cast<std::int64_t>(s.last->port)},
-                           {"encoding", s.last->encoding},
-                           {"transport", transportId(s.last->transport)}});
+    if (s.last) {
+      toml::table last{{"mud", s.last->mudId},
+                       {"host", s.last->host},
+                       {"port", static_cast<std::int64_t>(s.last->port)},
+                       {"encoding", s.last->encoding},
+                       {"transport", transportId(s.last->transport)}};
+      if (isWebSocket(s.last->transport))
+        last.insert("path", s.last->path);
+      t.insert("last", std::move(last));
+    }
     return formatToml(t);
   }
 

@@ -31,11 +31,34 @@
 #include "core/encoding/encoding.hpp"
 #include "core/log/debug_log.hpp"
 #include "core/model/font_size.hpp"
+#include "core/net/websocket_transport.hpp"
 #include "core/session/history_file.hpp"
 
 namespace telnetica::app {
 
   namespace {
+
+    // "wss://host:port/path", the port left out when it is the scheme's.
+    std::string webSocketUrl(const ConnectOptions &o) {
+      const bool secure = o.transport == TransportKind::Wss;
+      return std::string(secure ? "wss://" : "ws://") +
+             net::webSocketHostHeader(o.host, o.port, secure) + o.path;
+    }
+
+    // What the title band shows after the encoding: the way the connection
+    // goes, when it is not plain telnet.
+    wxString transportTag(TransportKind kind) {
+      switch (kind) {
+      case TransportKind::Telnet:
+        return {};
+      case TransportKind::Tls:
+        return "TLS";
+      case TransportKind::Wss:
+      case TransportKind::Ws:
+        return fromUtf8(transportId(kind));
+      }
+      return {};
+    }
 
     enum MenuId : int {
       IdNewConnection = wxID_HIGHEST + 1,
@@ -601,9 +624,12 @@ namespace telnetica::app {
     switchHistory(historyFile(request.mudId, request.options.host,
                               request.options.port));
     const bool saved = ctx_.settings.update([&request](config::Settings &s) {
-      s.last = config::LastConnection{
-          request.mudId, request.options.host, request.options.port,
-          request.options.encoding, request.options.transport};
+      s.last = config::LastConnection{request.mudId,
+                                      request.options.host,
+                                      request.options.port,
+                                      request.options.encoding,
+                                      request.options.transport,
+                                      request.options.path};
     });
     if (!saved)
       output_->appendSystem(tr("Could not save settings."));
@@ -901,11 +927,17 @@ namespace telnetica::app {
         startLog(false);
       if (const auto *r = running_.current()) {
         encoding_ = r->options.encoding;
-        output_->appendSystem(wxString::Format(
-            r->options.transport == TransportKind::Tls
-                ? tr("Connecting to %s:%u over TLS…")
-                : tr("Connecting to %s:%u…"),
-            fromUtf8(r->options.host), static_cast<unsigned>(r->options.port)));
+        if (isWebSocket(r->options.transport))
+          output_->appendSystem(
+              wxString::Format(tr("Connecting to %s over WebSocket…"),
+                               fromUtf8(webSocketUrl(r->options))));
+        else
+          output_->appendSystem(
+              wxString::Format(r->options.transport == TransportKind::Tls
+                                   ? tr("Connecting to %s:%u over TLS…")
+                                   : tr("Connecting to %s:%u…"),
+                               fromUtf8(r->options.host),
+                               static_cast<unsigned>(r->options.port)));
       }
       break;
     case SessionState::Connected:
@@ -959,6 +991,18 @@ namespace telnetica::app {
       return wxString::Format(tr("The connection to %s was interrupted."), where);
     case Failure::Compression:
       return tr("The compressed stream from the server was corrupted.");
+    case Failure::WebSocketNotFound:
+      return wxString::Format(tr("%s has no WebSocket at %s. Check the path."),
+                              where,
+                              fromUtf8(r ? r->options.path : std::string("/")));
+    case Failure::WebSocketForbidden:
+      return wxString::Format(
+          tr("%s refused the WebSocket connection: access is not allowed."),
+          where);
+    case Failure::NotWebSocket:
+      return wxString::Format(tr("%s did not answer as a WebSocket server. "
+                                 "Check the port and the connection type."),
+                              where);
     case Failure::TlsHandshake:
       if (!tlsAvailable())
         return tr("This build of Telnetica cannot make TLS connections.");
@@ -1027,7 +1071,7 @@ namespace telnetica::app {
 #endif
     band_->setStatus(TitleStatus{state_, name,
                                  info ? fromUtf8(info->id).Upper() : wxString(),
-                                 r->options.transport == TransportKind::Tls});
+                                 transportTag(r->options.transport)});
   }
 
   void MainFrame::rebuildConnectTo() {
@@ -1048,12 +1092,14 @@ namespace telnetica::app {
     if (!mud)
       return;
     ConnectRequest request;
-    request.options.host     = mud->host;
-    request.options.port     = mud->port;
-    request.options.encoding = mud->encoding;
+    request.options.host          = mud->host;
+    request.options.port          = mud->port;
+    request.options.encoding      = mud->encoding;
     request.options.transport     = mud->transport;
-    request.mudId            = mud->id;
-    request.name             = mud->name;
+    request.options.path          = mud->path;
+    request.options.subprotocol   = mud->subprotocol;
+    request.mudId                 = mud->id;
+    request.name                  = mud->name;
     const bool live = state_ != SessionState::Disconnected;
     const ConnectRequest *running = running_.current();
     if (live && running && running->mudId == mud->id) {

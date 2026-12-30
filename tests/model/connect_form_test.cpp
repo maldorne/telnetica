@@ -108,3 +108,71 @@ TEST_CASE("the usual ports follow the transport; typed ones stay") {
   CHECK(portAfterSwitch("992", Telnet, Tls) == "992");
   CHECK(portAfterSwitch("23", Telnet, Telnet) == "23");
 }
+
+TEST_CASE("WebSocket ports default to the web's") {
+  using enum TransportKind;
+  CHECK(connectOptionsFrom({"", "h", "", "utf-8", Wss})->port == 443);
+  CHECK(connectOptionsFrom({"", "h", "", "utf-8", Ws})->port == 80);
+  CHECK(portAfterSwitch("4000", Telnet, Wss) == "443");
+  CHECK(portAfterSwitch("4443", Tls, Ws) == "80");
+  CHECK(portAfterSwitch("443", Wss, Ws) == "80");
+  CHECK(portAfterSwitch("80", Ws, Telnet) == "4000");
+  CHECK(portAfterSwitch("443", Wss, Tls) == "4443");
+  CHECK(portAfterSwitch("23", Telnet, Wss) == "23");
+  CHECK(portAfterSwitch("8443", Wss, Telnet) == "8443");
+}
+
+TEST_CASE("the path goes with WebSocket only") {
+  using enum TransportKind;
+  FormFields f{"Web", "mud.example.org", "443", "utf-8", Wss, "ws"};
+  const auto o = connectOptionsFrom(f);
+  REQUIRE(o);
+  CHECK(o->path == "/ws");
+  const auto m = mudFrom(f);
+  REQUIRE(m);
+  CHECK(m->path == "/ws");
+  CHECK(fieldsFrom(*m).path == "/ws");
+  CHECK_FALSE(differs(f, *m));
+  f.path = "/other";
+  CHECK(differs(f, *m));
+  f.path = "/a b";
+  CHECK(connectOptionsFrom(f).error() == FormError::BadPath);
+  // Telnet ignores whatever the hidden field holds.
+  f.transport = Telnet;
+  CHECK(connectOptionsFrom(f)->path == "/");
+  CHECK(fieldsFrom(*mudFrom(f)).path.empty());
+}
+
+TEST_CASE("a WebSocket URL in the host field is spread over the fields") {
+  using enum TransportKind;
+  FormFields f{"Web", " wss://mud.example.org:4443/ws?x=1 ", "23", "utf-8"};
+  auto       s = spreadUrl(f);
+  REQUIRE(s);
+  CHECK(s->transport == Wss);
+  CHECK(s->host == "mud.example.org");
+  CHECK(s->port == "4443");
+  CHECK(s->path == "/ws?x=1");
+  CHECK(s->name == "Web");
+
+  f.host = "WS://[::1]:8080";
+  s      = spreadUrl(f);
+  REQUIRE(s);
+  CHECK(s->transport == Ws);
+  CHECK(s->host == "::1");
+  CHECK(s->port == "8080");
+  CHECK(s->path == "/");
+
+  f.host = "wss://user@mud.example.org?token=2";
+  s      = spreadUrl(f);
+  REQUIRE(s);
+  CHECK(s->host == "mud.example.org");
+  CHECK(s->port.empty());
+  CHECK(s->path == "/?token=2");
+
+  f.host = "mud.example.org";
+  CHECK_FALSE(spreadUrl(f));
+  f.host = "https://mud.example.org/";
+  CHECK_FALSE(spreadUrl(f));
+  f.host = "wss:///path";
+  CHECK_FALSE(spreadUrl(f));
+}

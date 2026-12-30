@@ -79,28 +79,52 @@ namespace telnetica::app {
                            wxSize(FromDIP(90), -1), wxTE_PROCESS_ENTER);
     setAccessibleLabel(port_, tr("Port"));
     port_->SetHint(std::to_string(kDefaultPort));  // empty means this port
-    // Builds without TLS have nothing to choose.
-    wxStaticText *transportLabel = nullptr;
-    transport_                   = nullptr;
-    if (tlsAvailable()) {
-      transportLabel = new wxStaticText(this, wxID_ANY, tr("Connection"));
-      transport_     = new wxChoice(this, wxID_ANY);
-      transport_->Append(tr("Telnet"));
-      // TRANSLATORS: a connection type: telnet inside an encrypted TLS
-      // connection.
-      transport_->Append(tr("Telnet over TLS"));
-      transport_->SetSelection(0);
-      setAccessibleLabel(transport_, tr("Connection"));
+    // Builds without TLS offer only the plain kinds.
+    auto *transportLabel = new wxStaticText(this, wxID_ANY, tr("Connection"));
+    transport_           = new wxChoice(this, wxID_ANY);
+    for (const auto kind : {TransportKind::Telnet, TransportKind::Tls,
+                            TransportKind::Wss, TransportKind::Ws}) {
+      if (!transportAvailable(kind))
+        continue;
+      choices_.push_back(kind);
+      switch (kind) {
+      case TransportKind::Telnet:
+        transport_->Append(tr("Telnet"));
+        break;
+      case TransportKind::Tls:
+        // TRANSLATORS: a connection type: telnet inside an encrypted TLS
+        // connection.
+        transport_->Append(tr("Telnet over TLS"));
+        break;
+      case TransportKind::Wss:
+        // TRANSLATORS: a connection type: WebSocket encrypted with TLS, as
+        // web clients use (wss:// addresses).
+        transport_->Append(tr("WebSocket (wss)"));
+        break;
+      case TransportKind::Ws:
+        // TRANSLATORS: a connection type: WebSocket without encryption
+        // (ws:// addresses).
+        transport_->Append(tr("WebSocket (ws)"));
+        break;
+      }
     }
+    transport_->SetSelection(0);
+    setAccessibleLabel(transport_, tr("Connection"));
+    // TRANSLATORS: the path of a WebSocket address, e.g. /ws in
+    // wss://mud.example.org/ws.
+    pathLabel_ = new wxStaticText(this, wxID_ANY, tr("Path"));
+    path_ = new wxTextCtrl(this, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
+                           wxTE_PROCESS_ENTER);
+    setAccessibleLabel(path_, tr("Path"));
+    path_->SetHint("/");
     auto *encodingLabel = new wxStaticText(this, wxID_ANY, tr("Encoding"));
     encoding_ = new wxChoice(this, wxID_ANY);
     setAccessibleLabel(encoding_, tr("Encoding"));
     for (const auto &info : encoding::encodings())
       encoding_->Append(fromUtf8(info.displayName));
     encoding_->SetSelection(0);
-    labels_ = {listLabel_, nameLabel, hostLabel, portLabel, encodingLabel};
-    if (transportLabel)
-      labels_.push_back(transportLabel);
+    labels_ = {listLabel_, nameLabel,     hostLabel,     portLabel,
+               pathLabel_, encodingLabel, transportLabel};
 
     error_ = new wxStaticText(this, wxID_ANY, "");
     error_->Hide();
@@ -131,13 +155,15 @@ namespace telnetica::app {
     grid->Add(portLabel, wxSizerFlags().CenterVertical().Right());
     auto *portRow = new wxBoxSizer(wxHORIZONTAL);
     portRow->Add(port_, wxSizerFlags().CenterVertical());
-    if (transport_) {
-      portRow->Add(transportLabel,
-                   wxSizerFlags().CenterVertical().Border(wxLEFT, FromDIP(18)));
-      portRow->Add(transport_,
-                   wxSizerFlags().CenterVertical().Border(wxLEFT, 12));
-    }
+    portRow->Add(transportLabel,
+                 wxSizerFlags().CenterVertical().Border(wxLEFT, FromDIP(18)));
+    portRow->Add(transport_,
+                 wxSizerFlags().CenterVertical().Border(wxLEFT, 12));
     grid->Add(portRow);
+    // WebSocket only: a row with both cells hidden takes no room or gap.
+    grid->Add(pathLabel_, wxSizerFlags().CenterVertical().Right());
+    grid->Add(path_, wxSizerFlags().Expand());
+    showPath(false);
     grid->Add(encodingLabel, wxSizerFlags().CenterVertical().Right());
     grid->Add(encoding_, wxSizerFlags().Expand());
 
@@ -171,14 +197,17 @@ namespace telnetica::app {
     list_->Bind(wxEVT_DATAVIEW_ITEM_ACTIVATED, [this](wxDataViewEvent &) { submit(); });
     list_->Bind(wxEVT_DATAVIEW_ITEM_CONTEXT_MENU, &ConnectPanel::onContextMenu, this);
     Bind(wxEVT_CHAR_HOOK, &ConnectPanel::onKey, this);
-    for (wxTextCtrl *text : {name_, host_, port_}) {
+    for (wxTextCtrl *text : {name_, host_, port_, path_}) {
       text->Bind(wxEVT_TEXT, [this](wxCommandEvent &) { updateButtons(); });
       text->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent &) { submit(); });
     }
     encoding_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) { updateButtons(); });
-    if (transport_)
-      transport_->Bind(wxEVT_CHOICE,
-                       [this](wxCommandEvent &) { transportChosen(); });
+    transport_->Bind(wxEVT_CHOICE,
+                     [this](wxCommandEvent &) { transportChosen(); });
+    host_->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent &event) {
+      spreadTypedUrl();
+      event.Skip();
+    });
     connect_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { submit(); });
     save_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { save(); });
     saveAsNew_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { saveAsNew(); });
@@ -232,6 +261,8 @@ namespace telnetica::app {
       host_->ChangeValue(fromUtf8(last->host));
       port_->ChangeValue(wxString::Format("%u", static_cast<unsigned>(last->port)));
       setTransport(last->transport);
+      path_->ChangeValue(isWebSocket(last->transport) ? fromUtf8(last->path)
+                                                      : wxString());
       encoding_->SetSelection(encodingIndex(last->encoding));
     } else {
       encoding_->SetSelection(encodingIndex(settings.defaultEncoding));
@@ -242,8 +273,19 @@ namespace telnetica::app {
   wxString ConnectPanel::whereText(const config::Mud &mud) const {
     wxString where = wxString::Format("%s:%u", fromUtf8(mud.host),
                                       static_cast<unsigned>(mud.port));
-    if (mud.transport == TransportKind::Tls)
+    if (isWebSocket(mud.transport) && mud.path != "/")
+      where += fromUtf8(mud.path);
+    switch (mud.transport) {
+    case TransportKind::Telnet:
+      break;
+    case TransportKind::Tls:
       where += wxString::FromUTF8(" · TLS");
+      break;
+    case TransportKind::Wss:
+    case TransportKind::Ws:
+      where += wxString::FromUTF8(" · ") + fromUtf8(transportId(mud.transport));
+      break;
+    }
     return dimMarkup(where, dim_);
   }
 
@@ -268,25 +310,37 @@ namespace telnetica::app {
     host_->ChangeValue(fromUtf8(f.host));
     port_->ChangeValue(fromUtf8(f.port));
     setTransport(f.transport);
+    path_->ChangeValue(fromUtf8(f.path));
     encoding_->SetSelection(encodingIndex(f.encoding));
     clearErrors();
     updateButtons();
   }
 
   TransportKind ConnectPanel::transport() const {
-    return transport_ && transport_->GetSelection() == 1
-               ? TransportKind::Tls
-               : TransportKind::Telnet;
+    const int at = transport_->GetSelection();
+    return at == wxNOT_FOUND ? shownTransport_
+                             : choices_[static_cast<std::size_t>(at)];
   }
 
   // Shows `kind` without touching the port, as when a MUD is filled in.
-  // Without TLS in the build a TLS MUD still says so: connecting reports
-  // that it cannot be done.
+  // Without TLS in the build a TLS or wss MUD is shown with no type chosen:
+  // connecting reports that it cannot be done.
   void ConnectPanel::setTransport(TransportKind kind) {
     shownTransport_ = kind;
-    if (transport_)
-      transport_->SetSelection(kind == TransportKind::Tls ? 1 : 0);
+    const auto it   = std::ranges::find(choices_, kind);
+    transport_->SetSelection(it == choices_.end()
+                                 ? wxNOT_FOUND
+                                 : static_cast<int>(it - choices_.begin()));
     port_->SetHint(std::to_string(defaultPort(kind)));
+    showPath(isWebSocket(kind));
+  }
+
+  void ConnectPanel::showPath(bool shown) {
+    if (pathLabel_->IsShown() == shown)
+      return;
+    pathLabel_->Show(shown);
+    path_->Show(shown);
+    Layout();
   }
 
   // The user picked another connection type: the port follows when it held
@@ -302,12 +356,26 @@ namespace telnetica::app {
     updateButtons();
   }
 
+  // A wss:// or ws:// URL in the host field goes to the fields it is made
+  // of, so the user sees what will be used.
+  void ConnectPanel::spreadTypedUrl() {
+    const auto spread = spreadUrl(fields());
+    if (!spread)
+      return;
+    host_->ChangeValue(fromUtf8(spread->host));
+    port_->ChangeValue(fromUtf8(spread->port));
+    path_->ChangeValue(fromUtf8(spread->path));
+    setTransport(spread->transport);
+    updateButtons();
+  }
+
   FormFields ConnectPanel::fields() const {
     FormFields f;
     f.name         = name_->GetValue().utf8_string();
     f.host         = host_->GetValue().utf8_string();
     f.port         = port_->GetValue().utf8_string();
-    f.transport    = transport_ ? transport() : shownTransport_;
+    f.transport    = transport();
+    f.path         = path_->GetValue().utf8_string();
     const int item = encoding_->GetSelection();
     if (item != wxNOT_FOUND)
       f.encoding = std::string(encoding::encodings()[static_cast<std::size_t>(item)].id);
@@ -322,6 +390,7 @@ namespace telnetica::app {
   }
 
   void ConnectPanel::submit() {
+    spreadTypedUrl();
     const FormFields f       = fields();
     const auto       options = connectOptionsFrom(f);
     if (!options) {
@@ -333,9 +402,10 @@ namespace telnetica::app {
     const config::Mud *mud = selected();
     if (mud && mud->host == options->host && mud->port == options->port &&
         mud->encoding == options->encoding &&
-        mud->transport == options->transport) {
-      request.mudId = mud->id;
-      request.name  = mud->name;
+        mud->transport == options->transport && mud->path == options->path) {
+      request.mudId               = mud->id;
+      request.name                = mud->name;
+      request.options.subprotocol = mud->subprotocol;
     } else {
       const std::string_view name = trimAscii(f.name);
       request.name = name.empty() ? options->host : std::string(name);
@@ -349,14 +419,16 @@ namespace telnetica::app {
     const config::Mud *current = selected();
     if (!current)
       return;
+    spreadTypedUrl();
     auto mud = mudFrom(fields());
     if (!mud) {
       showFormError(mud.error());
       return;
     }
     mud->id     = current->id;
-    mud->preset = current->preset;
-    mud->notes  = current->notes;
+    mud->preset         = current->preset;
+    mud->notes          = current->notes;
+    mud->subprotocol    = current->subprotocol;
     const wxString name = fromUtf8(mud->name);
     if (const auto done = muds_.update(*mud); !done) {
       showMudError(done.error(), name);
@@ -370,6 +442,7 @@ namespace telnetica::app {
   }
 
   void ConnectPanel::saveAsNew() {
+    spreadTypedUrl();
     auto mud = mudFrom(fields());
     if (!mud) {
       showFormError(mud.error());
@@ -483,6 +556,9 @@ namespace telnetica::app {
     case FormError::BadPort:
       showError(tr("Enter a port between 1 and 65535."), port_, error_);
       return;
+    case FormError::BadPath:
+      showError(tr("Enter a path such as /ws, without spaces."), path_, error_);
+      return;
     case FormError::MissingName:
       showError(tr("Enter a name to save this MUD."), name_, nameError_);
       return;
@@ -506,6 +582,9 @@ namespace telnetica::app {
       return;
     case config::MudError::BadPort:
       showFormError(FormError::BadPort);
+      return;
+    case config::MudError::BadPath:
+      showFormError(FormError::BadPath);
       return;
     case config::MudError::NotFound:
     case config::MudError::WriteFailed:

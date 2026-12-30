@@ -50,5 +50,5 @@ TEST_CASE("transports have a saved word") {
   CHECK(telnetica::transportId(TransportKind::Tls) == "tls");
   CHECK(telnetica::transportFromId("TLS") == TransportKind::Tls);
   CHECK(telnetica::transportFromId("telnet") == TransportKind::Telnet);
-  CHECK_FALSE(telnetica::transportFromId("wss"));
+  CHECK_FALSE(telnetica::transportFromId("quic"));
 }

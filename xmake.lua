@@ -90,7 +90,7 @@ if has_config("tls") then
     end
 end
 
--- Asio only; header-only, nothing of Boost is linked.
+-- Asio and Beast (WebSocket); header-only, nothing of Boost is linked.
 add_requires("boost 1.90.0", {configs = {asio = true, filesystem = false}})
 
 if is_plat("windows") then
@@ -280,7 +280,8 @@ target("telnetica-core")
 target("telnetica-testmud-lib")
     set_kind("static")
     set_default(false)
-    add_files("src/testmud/server.cpp", "src/testmud/connection.cpp")
+    add_files("src/testmud/server.cpp", "src/testmud/connection.cpp",
+              "src/testmud/websocket_server.cpp")
     if has_config("tls") then
         add_files("src/testmud/tls_server.cpp")
     end

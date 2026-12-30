@@ -16,7 +16,9 @@ namespace telnetica::app {
     SessionState state = SessionState::Disconnected;
     wxString     name;      // the MUD's name, or its host
     wxString     encoding;  // e.g. "UTF-8"
-    bool         secure = false;  // over TLS: "TLS" after the encoding
+    // How the connection goes when not plain telnet ("TLS", "wss", "ws"),
+    // after the encoding.
+    wxString transport;
   };
 
   // The strip under the macOS traffic lights, painted with the preset so the

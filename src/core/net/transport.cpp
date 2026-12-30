@@ -6,8 +6,11 @@
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/write.hpp>
 
-#include "core/net/tls_transport.hpp"
+#include "core/net/websocket_transport.hpp"
 #include "core/text/fold.hpp"
+#ifdef TELNETICA_TLS
+#include "core/net/tls_transport.hpp"
+#endif
 
 namespace telnetica {
 
@@ -17,6 +20,10 @@ namespace telnetica {
       return "telnet";
     case TransportKind::Tls:
       return "tls";
+    case TransportKind::Wss:
+      return "wss";
+    case TransportKind::Ws:
+      return "ws";
     }
     return "telnet";
   }
@@ -27,6 +34,10 @@ namespace telnetica {
       return TransportKind::Telnet;
     if (word == "tls")
       return TransportKind::Tls;
+    if (word == "wss")
+      return TransportKind::Wss;
+    if (word == "ws")
+      return TransportKind::Ws;
     return std::nullopt;
   }
 
@@ -45,6 +56,50 @@ namespace telnetica::net {
   namespace asio = boost::asio;
   using tcp      = asio::ip::tcp;
   using boost::system::error_code;
+
+  namespace {
+
+    class UpgradeCategory final : public boost::system::error_category {
+    public:
+      const char *name() const noexcept override {
+        return "websocket-upgrade";
+      }
+      std::string message(int value) const override {
+        switch (static_cast<UpgradeError>(value)) {
+        case UpgradeError::NotFound:
+          return "no WebSocket at that path";
+        case UpgradeError::Forbidden:
+          return "WebSocket refused";
+        case UpgradeError::NotWebSocket:
+          return "not a WebSocket server";
+        }
+        return "WebSocket handshake failed";
+      }
+    };
+
+  }  // namespace
+
+  const boost::system::error_category &upgradeCategory() {
+    static const UpgradeCategory category;
+    return category;
+  }
+
+  error_code make_error_code(UpgradeError error) {
+    return {static_cast<int>(error), upgradeCategory()};
+  }
+
+  UpgradeError upgradeErrorFor(unsigned status) {
+    switch (status) {
+    case 404:
+    case 410:
+      return UpgradeError::NotFound;
+    case 401:
+    case 403:
+      return UpgradeError::Forbidden;
+    default:
+      return UpgradeError::NotWebSocket;
+    }
+  }
 
   namespace {
 
@@ -102,7 +157,10 @@ namespace telnetica::net {
   }  // namespace
 
   std::shared_ptr<Transport> makeTransport(asio::io_context &io,
-                                           TransportKind     kind) {
+                                           TransportKind     kind,
+                                           WebSocketTarget   target) {
+    if (!transportAvailable(kind))
+      return nullptr;
     switch (kind) {
     case TransportKind::Telnet:
       return std::make_shared<TcpTransport>(io);
@@ -112,6 +170,10 @@ namespace telnetica::net {
 #else
       return nullptr;
 #endif
+    case TransportKind::Wss:
+    case TransportKind::Ws:
+      return makeWebSocketTransport(io, kind == TransportKind::Wss,
+                                    std::move(target));
     }
     return nullptr;
   }

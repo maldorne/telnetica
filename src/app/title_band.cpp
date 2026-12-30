@@ -59,7 +59,8 @@ namespace telnetica::app {
                     }() +
                     (status_->encoding.empty() ? wxString()
                                                : ", " + status_->encoding) +
-                    (status_->secure ? wxString(", TLS") : wxString()));
+                    (status_->transport.empty() ? wxString()
+                                                : ", " + status_->transport));
     } else {
       setAccessibleText(this, wxString());
       hideFromAccessibility(this);
@@ -88,8 +89,8 @@ namespace telnetica::app {
     wxString       rest   = " " + status_->name;
     if (!status_->encoding.empty())
       rest += wxString::FromUTF8(" · ") + status_->encoding;
-    if (status_->secure)
-      rest += wxString::FromUTF8(" · TLS");
+    if (!status_->transport.empty())
+      rest += wxString::FromUTF8(" · ") + status_->transport;
     dc.SetFont(GetFont());
     const wxSize a      = dc.GetTextExtent(symbol);
     const wxSize b      = dc.GetTextExtent(rest);

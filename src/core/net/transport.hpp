@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <type_traits>
 
 #include <boost/asio/buffer.hpp>
 #include <boost/asio/io_context.hpp>
@@ -20,7 +21,31 @@ namespace telnetica::net {
     Resolve,    // looking the host up
     Connect,    // opening the TCP connection
     Handshake,  // setting up what runs over it (TLS)
+    Upgrade,    // the WebSocket handshake (an HTTP upgrade)
     Done
+  };
+
+  // Why a server did not take the WebSocket handshake, as the error code of
+  // ConnectStep::Upgrade (upgradeCategory). Network errors on the way keep
+  // their own codes.
+  enum class UpgradeError : int {
+    NotFound = 1,  // HTTP 404 (or 410): nothing at that path
+    Forbidden,     // HTTP 401 or 403
+    NotWebSocket   // any other answer, or one that is not HTTP at all
+  };
+
+  const boost::system::error_category &upgradeCategory();
+  boost::system::error_code            make_error_code(UpgradeError error);
+
+  // The UpgradeError for the HTTP status a server answered the handshake
+  // with (anything but 101 Switching Protocols).
+  UpgradeError upgradeErrorFor(unsigned status);
+
+  // Where a WebSocket connection goes on the server.
+  struct WebSocketTarget {
+    std::string path = "/";   // the request target: path, and query if any
+    std::string subprotocol;  // offered in Sec-WebSocket-Protocol; none when
+                              // empty
   };
 
   // A byte stream to the server, used by the session on the engine thread.
@@ -55,9 +80,15 @@ namespace telnetica::net {
     }
   };
 
-  // A transport of `kind`; null for TLS in a build without it
-  // (tlsAvailable() false), never a plain one in its place.
+  // A transport of `kind`; `target` is for WebSocket only. Null for TLS or
+  // wss in a build without TLS (tlsAvailable() false), never a plain one in
+  // its place.
   std::shared_ptr<Transport> makeTransport(boost::asio::io_context &io,
-                                           TransportKind            kind);
+                                           TransportKind            kind,
+                                           WebSocketTarget target = {});
 
 }  // namespace telnetica::net
+
+template <>
+struct boost::system::is_error_code_enum<telnetica::net::UpgradeError>
+    : std::true_type {};

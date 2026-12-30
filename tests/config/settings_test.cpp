@@ -232,3 +232,20 @@ TEST_CASE("the last connection's transport defaults to telnet, and an unknown "
   CHECK(odd.problems[0].detail == "last.transport");
   CHECK(odd.problems[0].line == 4);
 }
+
+TEST_CASE("the last connection keeps its WebSocket path") {
+  test_support::TempDir dir;
+  Settings              s;
+  s.last = LastConnection{.host      = "h",
+                          .port      = 443,
+                          .encoding  = "utf-8",
+                          .transport = telnetica::TransportKind::Wss,
+                          .path      = "/ws"};
+  REQUIRE(writeFileAtomic(dir / "settings.toml", formatSettings(s)));
+  const auto again = loadSettings(dir / "settings.toml");
+  REQUIRE(again.settings.last);
+  CHECK(again.settings.last->transport == telnetica::TransportKind::Wss);
+  CHECK(again.settings.last->path == "/ws");
+  s.last->transport = telnetica::TransportKind::Telnet;
+  CHECK(formatSettings(s).find("path") == std::string::npos);
+}

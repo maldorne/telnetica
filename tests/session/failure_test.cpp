@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <boost/asio/error.hpp>
+#include <boost/beast/websocket/error.hpp>
 
 #include "core/session/session.hpp"
 
@@ -39,6 +40,31 @@ TEST_CASE("only the system's error numbers are meant for the user") {
 #endif
   CHECK_FALSE(networkErrorFor(e::already_open).system);
   CHECK(networkErrorFor({}) == NetworkError{});
+}
+
+TEST_CASE("a WebSocket close frame means the server closed the connection") {
+  CHECK(failureFor(boost::beast::websocket::error::closed) ==
+        Failure::ClosedByServer);
+}
+
+TEST_CASE("WebSocket handshake errors map to their failures") {
+  using telnetica::upgradeFailureFor;
+  using telnetica::net::UpgradeError;
+  using telnetica::net::upgradeErrorFor;
+  CHECK(upgradeErrorFor(404) == UpgradeError::NotFound);
+  CHECK(upgradeErrorFor(410) == UpgradeError::NotFound);
+  CHECK(upgradeErrorFor(403) == UpgradeError::Forbidden);
+  CHECK(upgradeErrorFor(401) == UpgradeError::Forbidden);
+  CHECK(upgradeErrorFor(200) == UpgradeError::NotWebSocket);
+  CHECK(upgradeErrorFor(500) == UpgradeError::NotWebSocket);
+  CHECK(upgradeFailureFor(UpgradeError::NotFound) ==
+        Failure::WebSocketNotFound);
+  CHECK(upgradeFailureFor(UpgradeError::Forbidden) ==
+        Failure::WebSocketForbidden);
+  CHECK(upgradeFailureFor(UpgradeError::NotWebSocket) == Failure::NotWebSocket);
+  // Network errors on the way stay network errors.
+  CHECK(upgradeFailureFor(e::connection_reset) == Failure::Reset);
+  CHECK_FALSE(networkErrorFor(UpgradeError::NotFound).system);
 }
 
 #ifdef TELNETICA_TLS

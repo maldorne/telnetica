@@ -46,11 +46,18 @@ namespace telnetica {
     TlsHandshake,    // TLS could not be set up (or is not in this build)
     CertificateChanged,   // not the key pinned for the server: refused
     CertificateRejected,  // the user did not trust the certificate
+    WebSocketNotFound,    // HTTP 404: no WebSocket at the path
+    WebSocketForbidden,   // HTTP 401 or 403
+    NotWebSocket,    // the server did not answer the WebSocket handshake as one
     Other            // see the error code
   };
 
   // The failure a network error stands for.
   Failure failureFor(const boost::system::error_code &ec);
+
+  // The failure for an error in the WebSocket handshake
+  // (net::ConnectStep::Upgrade).
+  Failure upgradeFailureFor(const boost::system::error_code &ec);
 
   // The network error behind a failure, as the UI may show it. `code` is a
   // number the user can look up only when `system` is set (it comes from
@@ -67,6 +74,10 @@ namespace telnetica {
     std::string               host;
     std::uint16_t             port      = 23;
     TransportKind             transport = TransportKind::Telnet;
+    // WebSocket only: the request target, and the subprotocol offered (none
+    // when empty).
+    std::string               path = "/";
+    std::string               subprotocol;
     std::string               encoding  = "utf-8";
     bool                      localEcho = true;
     // The system's screen reader is running: told to the server in the
@@ -98,9 +109,9 @@ namespace telnetica {
     // registry's id of the new one. Lines decoded before the switch have
     // been reported already.
     virtual void encodingChanged(std::string id) = 0;
-    // A TLS server's certificate is not verified by the system and its key
-    // is not pinned: the connection waits, still Connecting, nothing read or
-    // sent, until Session::trustCertificate answers.
+    // A TLS (or wss) server's certificate is not verified by the system and its
+    // key is not pinned: the connection waits, still Connecting, nothing read
+    // or sent, until Session::trustCertificate answers.
     virtual void certificateNeedsTrust(net::CertificateInfo certificate) = 0;
   };
 

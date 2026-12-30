@@ -28,6 +28,11 @@ namespace testmud {
       return fingerprint_;
     }
 
+    // The context with the certificate, for the wss listener.
+    boost::asio::ssl::context &context() {
+      return context_;
+    }
+
   private:
     boost::asio::ssl::context      context_;
     std::string                    fingerprint_;

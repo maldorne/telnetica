@@ -22,6 +22,7 @@
 #include "core/session/engine.hpp"
 #include "support/temp_dir.hpp"
 #include "testmud/server.hpp"
+#include "testmud/websocket_server.hpp"
 #ifdef TELNETICA_TLS
 #include "testmud/tls_server.hpp"
 #endif
@@ -113,6 +114,9 @@ namespace {
         : server_(io_, asio::ip::make_address("127.0.0.1"), 0),
 #ifdef TELNETICA_TLS
           tls_(io_, asio::ip::make_address("127.0.0.1"), 0),
+          ws_(io_, asio::ip::make_address("127.0.0.1"), 0, tls_.context()),
+#else
+          ws_(io_, asio::ip::make_address("127.0.0.1"), 0),
 #endif
           thread_([this] { io_.run(); }) {
     }
@@ -124,6 +128,10 @@ namespace {
 
     std::uint16_t port() const {
       return server_.port();
+    }
+
+    std::uint16_t wsPort() const {
+      return ws_.port();
     }
 
 #ifdef TELNETICA_TLS
@@ -141,7 +149,8 @@ namespace {
 #ifdef TELNETICA_TLS
     testmud::TlsServer tls_;
 #endif
-    std::thread thread_;
+    testmud::WebSocketServer ws_;
+    std::thread              thread_;
   };
 
   bool contains(const std::string &text, std::string_view part) {
@@ -692,6 +701,151 @@ TEST_CASE("over TLS the MTTS bitmask has the TLS bit") {
   CHECK(f.recorder->waitFor(
       has("TTYPE: TELNETICA, XTERM-TRUECOLOR, MTTS 2317, MTTS 2317\n")));
   CHECK(f.recorder->waitFor(has("NAWS: ")));
+}
+
+#endif
+
+namespace {
+
+  // A session to the test MUD's WebSocket port.
+  struct WsFixture {
+    test_support::TempDir                          dir;
+    std::shared_ptr<telnetica::config::KnownHosts> hosts =
+        std::make_shared<telnetica::config::KnownHosts>(dir /
+                                                        "known_hosts.toml");
+    TestMud                             mud;
+    telnetica::Engine                   engine;
+    std::shared_ptr<Recorder>           recorder = std::make_shared<Recorder>();
+    std::shared_ptr<telnetica::Session> session =
+        engine.createSession(recorder);
+
+    WsFixture() {
+      hosts->load();
+    }
+
+    ~WsFixture() {
+      session->disconnect();
+      recorder->waitFor([](const Recorder::Seen &s) {
+        return !s.states.empty() &&
+               s.states.back().first == SessionState::Disconnected;
+      });
+    }
+
+    void connect(telnetica::TransportKind kind, std::string path = "/",
+                 std::uint16_t port = 0, std::string subprotocol = {}) {
+      telnetica::ConnectOptions o;
+      o.host        = "127.0.0.1";
+      o.port        = port ? port : mud.wsPort();
+      o.transport   = kind;
+      o.path        = std::move(path);
+      o.subprotocol = std::move(subprotocol);
+      o.knownHosts  = hosts;
+      session->connect(o);
+    }
+  };
+
+}  // namespace
+
+TEST_CASE("over plain WebSocket the session plays as over telnet") {
+  WsFixture f;
+  f.connect(telnetica::TransportKind::Ws);
+  REQUIRE(f.recorder->waitFor(has("Telnetica test MUD")));
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return s.partial.text == "> "; }));
+  f.session->sendInput("say over WebSocket");
+  CHECK(f.recorder->waitFor(has("You say: over WebSocket\n")));
+  // No TLS bit for ws.
+  f.session->sendInput("telnet-options");
+  CHECK(f.recorder->waitFor(
+      has("TTYPE: TELNETICA, XTERM-TRUECOLOR, MTTS 269, MTTS 269\n")));
+  CHECK(f.recorder->waitFor(has("NAWS: ")));
+  CHECK(f.recorder->snapshot().certificates.empty());
+  // The user's goodbye is the close handshake, and an orderly end.
+  f.session->disconnect();
+  CHECK(f.recorder->waitFor(lastState(SessionState::Disconnected)));
+}
+
+TEST_CASE("a WebSocket path and subprotocol reach the server") {
+  WsFixture f;
+  f.connect(telnetica::TransportKind::Ws, "/ws?client=telnetica", 0, "telnet");
+  CHECK(f.recorder->waitFor(has("Telnetica test MUD")));
+}
+
+TEST_CASE("the server quitting over WebSocket is an orderly close") {
+  WsFixture f;
+  f.connect(telnetica::TransportKind::Ws);
+  REQUIRE(f.recorder->waitFor(has("Telnetica test MUD")));
+  f.session->sendInput("quit");
+  CHECK(f.recorder->waitFor(
+      lastState(SessionState::Disconnected, Failure::ClosedByServer)));
+}
+
+TEST_CASE("WebSocket handshake refusals are told apart") {
+  SUBCASE("a path with nothing there") {
+    WsFixture f;
+    f.connect(telnetica::TransportKind::Ws, "/nothing");
+    CHECK(f.recorder->waitFor(
+        lastState(SessionState::Disconnected, Failure::WebSocketNotFound)));
+  }
+  SUBCASE("a path the server forbids") {
+    WsFixture f;
+    f.connect(telnetica::TransportKind::Ws, "/forbidden");
+    CHECK(f.recorder->waitFor(
+        lastState(SessionState::Disconnected, Failure::WebSocketForbidden)));
+  }
+  SUBCASE("a telnet port") {
+    WsFixture f;
+    f.connect(telnetica::TransportKind::Ws, "/", f.mud.port());
+    CHECK(f.recorder->waitFor(
+        lastState(SessionState::Disconnected, Failure::NotWebSocket)));
+  }
+}
+
+#ifdef TELNETICA_TLS
+
+TEST_CASE("over wss the certificate is trusted on first use, as over TLS") {
+  WsFixture f;
+  f.connect(telnetica::TransportKind::Wss);
+  REQUIRE(f.recorder->waitFor(
+      [](const auto &s) { return s.certificates.size() == 1; }));
+  const auto  seen = f.recorder->snapshot();
+  const auto &c    = seen.certificates[0];
+  CHECK(c.port == f.mud.wsPort());
+  CHECK(c.fingerprint == f.mud.tlsFingerprint());
+  CHECK(c.problems == std::vector{CertificateProblem::SelfSigned});
+  CHECK(seen.states.back().first == SessionState::Connecting);
+  CHECK(seen.text.empty());
+
+  f.session->trustCertificate(true);
+  REQUIRE(f.recorder->waitFor(has("Telnetica test MUD")));
+  REQUIRE(f.hosts->find("127.0.0.1", f.mud.wsPort()));
+  f.session->sendInput("telnet-options");
+  CHECK(f.recorder->waitFor(
+      has("TTYPE: TELNETICA, XTERM-TRUECOLOR, MTTS 2317, MTTS 2317\n")));
+
+  // Pinned: the next connection goes straight in.
+  f.connect(telnetica::TransportKind::Wss);
+  REQUIRE(f.recorder->waitFor(connections(2)));
+  CHECK(f.recorder->snapshot().certificates.size() == 1);
+}
+
+TEST_CASE("wss refused by the user, or to a telnet port, does not connect") {
+  SUBCASE("not trusted") {
+    WsFixture f;
+    f.connect(telnetica::TransportKind::Wss);
+    REQUIRE(f.recorder->waitFor(
+        [](const auto &s) { return !s.certificates.empty(); }));
+    f.session->trustCertificate(false);
+    CHECK(f.recorder->waitFor(
+        lastState(SessionState::Disconnected, Failure::CertificateRejected)));
+    CHECK_FALSE(f.hosts->find("127.0.0.1", f.mud.wsPort()));
+  }
+  SUBCASE("a telnet port") {
+    WsFixture f;
+    f.connect(telnetica::TransportKind::Wss, "/", f.mud.port());
+    CHECK(f.recorder->waitFor(
+        lastState(SessionState::Disconnected, Failure::TlsHandshake)));
+  }
 }
 
 #endif

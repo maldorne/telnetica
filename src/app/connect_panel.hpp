@@ -35,9 +35,11 @@ namespace telnetica::app {
   // Shown in place of the output while disconnected. The saved MUDs first
   // (arrows move, Enter connects, Delete removes, context menu: Edit and
   // Delete), then name, host, port and encoding with Connect, Save and Save
-  // as New; the connection type (Telnet or Telnet over TLS) sits beside the
-  // port. Messages that would be system lines appear in the notice line
-  // under the buttons and are spoken.
+  // as New; the connection type (Telnet, Telnet over TLS, WebSocket wss or
+  // ws) sits beside the port, and a Path field shows under it for
+  // WebSocket. A wss:// or ws:// URL typed in the host field is spread over
+  // the fields. Messages that would be system lines appear in the notice
+  // line under the buttons and are spoken.
   class ConnectPanel : public wxPanel {
   public:
     ConnectPanel(wxWindow *parent, config::MudLibrary &muds);
@@ -69,6 +71,8 @@ namespace telnetica::app {
     TransportKind      transport() const;
     void               setTransport(TransportKind kind);
     void               transportChosen();
+    void               showPath(bool shown);
+    void               spreadTypedUrl();
     void               updateButtons();
     wxString           whereText(const config::Mud &mud) const;
     void               submit();
@@ -93,8 +97,11 @@ namespace telnetica::app {
     wxTextCtrl              *name_;
     wxTextCtrl              *host_;
     wxTextCtrl              *port_;
-    wxChoice                   *transport_;  // null when the build has no TLS
+    wxChoice                   *transport_;
+    std::vector<TransportKind>  choices_;  // the kinds this build offers
     TransportKind               shownTransport_ = TransportKind::Telnet;
+    wxStaticText               *pathLabel_;
+    wxTextCtrl                 *path_;
     wxChoice                *encoding_;
     wxStaticText            *nameError_;
     wxStaticText            *error_;

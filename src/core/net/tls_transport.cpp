@@ -29,22 +29,6 @@ namespace telnetica::net {
 
   namespace {
 
-    // One client context for every connection: the system's roots are
-    // loaded once, the first time TLS is used.
-    ssl::context &clientContext() {
-      static ssl::context context = [] {
-        ssl::context c(ssl::context::tls_client);
-        SSL_CTX_set_min_proto_version(c.native_handle(), TLS1_2_VERSION);
-        c.set_options(ssl::context::default_workarounds |
-                      ssl::context::no_compression);
-        const int added = loadSystemTrust(c.native_handle());
-        log::write("tls", "trusted roots loaded (" + std::to_string(added) +
-                              " from the system store)");
-        return c;
-      }();
-      return context;
-    }
-
     CertificateProblem problemFor(int error) {
       switch (error) {
       case X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT:
@@ -97,7 +81,7 @@ namespace telnetica::net {
           public std::enable_shared_from_this<TlsTransport> {
     public:
       explicit TlsTransport(asio::io_context &io)
-          : resolver_(io), stream_(io, clientContext()) {}
+          : resolver_(io), stream_(io, clientTlsContext()) {}
 
       void asyncConnect(std::string host, std::uint16_t port,
                         ConnectHandler handler) override {
@@ -150,26 +134,74 @@ namespace telnetica::net {
 
     private:
       void handshake(const ConnectHandler &handler) {
-        SSL *ssl = stream_.native_handle();
-        // An IP address is checked against the certificate's addresses and
-        // never sent as SNI (RFC 6066); a name is both.
-        error_code ipError;
-        asio::ip::make_address(host_, ipError);
-        X509_VERIFY_PARAM *param = SSL_get0_param(ssl);
-        X509_VERIFY_PARAM_set_hostflags(param,
-                                        X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
-        if (!ipError) {
-          X509_VERIFY_PARAM_set1_ip_asc(param, host_.c_str());
-        } else {
-          SSL_set_tlsext_host_name(ssl, host_.c_str());
-          X509_VERIFY_PARAM_set1_host(param, host_.c_str(), 0);
-        }
-        // Every problem is noted and the handshake goes on: the session
-        // decides once it knows whether the key is pinned. Nothing is read
-        // or written before that.
-        stream_.set_verify_mode(ssl::verify_peer);
-        stream_.set_verify_callback([this](bool                 preverified,
-                                           ssl::verify_context &context) {
+        verifier_.prepare(stream_, host_);
+        stream_.async_handshake(
+            ssl::stream_base::client,
+            [self = shared_from_this(), handler](const error_code &ec) {
+              if (ec) {
+                handler(ec, ConnectStep::Handshake);
+                return;
+              }
+              self->certificate_ = self->verifier_.finish(
+                  self->stream_.native_handle(), self->host_, self->port_);
+              if (!self->certificate_) {
+                handler(
+                    asio::error::make_error_code(asio::error::no_permission),
+                    ConnectStep::Handshake);
+                return;
+              }
+              handler({}, ConnectStep::Done);
+            });
+      }
+
+      tcp::resolver                  resolver_;
+      ssl::stream<tcp::socket>       stream_;
+      std::string                    host_;
+      std::uint16_t                  port_ = 0;
+      TlsVerifier                    verifier_;
+      std::optional<CertificateInfo> certificate_;
+    };
+
+  }  // namespace
+
+  std::shared_ptr<Transport> makeTlsTransport(asio::io_context &io) {
+    return std::make_shared<TlsTransport>(io);
+  }
+
+  // One client context for every connection: the system's roots are loaded
+  // once, the first time TLS is used.
+  ssl::context &clientTlsContext() {
+    static ssl::context context = [] {
+      ssl::context c(ssl::context::tls_client);
+      SSL_CTX_set_min_proto_version(c.native_handle(), TLS1_2_VERSION);
+      c.set_options(ssl::context::default_workarounds |
+                    ssl::context::no_compression);
+      const int added = loadSystemTrust(c.native_handle());
+      log::write("tls", "trusted roots loaded (" + std::to_string(added) +
+                            " from the system store)");
+      return c;
+    }();
+    return context;
+  }
+
+  void TlsVerifier::prepare(ssl::stream<tcp::socket> &stream,
+                            const std::string        &host) {
+    problems_.clear();
+    SSL       *ssl = stream.native_handle();
+    error_code ipError;
+    asio::ip::make_address(host, ipError);
+    X509_VERIFY_PARAM *param = SSL_get0_param(ssl);
+    X509_VERIFY_PARAM_set_hostflags(param,
+                                    X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+    if (!ipError) {
+      X509_VERIFY_PARAM_set1_ip_asc(param, host.c_str());
+    } else {
+      SSL_set_tlsext_host_name(ssl, host.c_str());
+      X509_VERIFY_PARAM_set1_host(param, host.c_str(), 0);
+    }
+    stream.set_verify_mode(ssl::verify_peer);
+    stream.set_verify_callback(
+        [this](bool preverified, ssl::verify_context &context) {
           if (!preverified) {
             const auto problem =
                 problemFor(X509_STORE_CTX_get_error(context.native_handle()));
@@ -178,55 +210,27 @@ namespace telnetica::net {
           }
           return true;
         });
-        stream_.async_handshake(
-            ssl::stream_base::client,
-            [self = shared_from_this(), handler](const error_code &ec) {
-              if (ec) {
-                handler(ec, ConnectStep::Handshake);
-                return;
-              }
-              X509 *peer =
-                  SSL_get1_peer_certificate(self->stream_.native_handle());
-              if (!peer) {
-                // Anonymous TLS: nothing to verify or pin.
-                handler(
-                    asio::error::make_error_code(asio::error::no_permission),
-                    ConnectStep::Handshake);
-                return;
-              }
-              CertificateInfo info = describeCertificate(peer);
-              X509_free(peer);
-              info.host     = self->host_;
-              info.port     = self->port_;
-              info.problems = self->problems_;
-              if (info.problems.empty() &&
-                  SSL_get_verify_result(self->stream_.native_handle()) !=
-                      X509_V_OK)
-                info.problems.push_back(CertificateProblem::Other);
-              self->certificate_ = std::move(info);
-              const char *version =
-                  SSL_get_version(self->stream_.native_handle());
-              const char *cipher =
-                  SSL_get_cipher_name(self->stream_.native_handle());
-              log::write("tls", std::string("handshake done: ") +
-                                    (version ? version : "?") + ", " +
-                                    (cipher ? cipher : "?"));
-              handler({}, ConnectStep::Done);
-            });
-      }
+  }
 
-      tcp::resolver                   resolver_;
-      ssl::stream<tcp::socket>        stream_;
-      std::string                     host_;
-      std::uint16_t                   port_ = 0;
-      std::vector<CertificateProblem> problems_;
-      std::optional<CertificateInfo>  certificate_;
-    };
-
-  }  // namespace
-
-  std::shared_ptr<Transport> makeTlsTransport(asio::io_context &io) {
-    return std::make_shared<TlsTransport>(io);
+  std::optional<CertificateInfo> TlsVerifier::finish(SSL               *ssl,
+                                                     const std::string &host,
+                                                     std::uint16_t port) const {
+    X509 *peer = SSL_get1_peer_certificate(ssl);
+    if (!peer)
+      return std::nullopt;
+    CertificateInfo info = describeCertificate(peer);
+    X509_free(peer);
+    info.host     = host;
+    info.port     = port;
+    info.problems = problems_;
+    if (info.problems.empty() && SSL_get_verify_result(ssl) != X509_V_OK)
+      info.problems.push_back(CertificateProblem::Other);
+    const char *version = SSL_get_version(ssl);
+    const char *cipher  = SSL_get_cipher_name(ssl);
+    log::write("tls", std::string("handshake done: ") +
+                          (version ? version : "?") + ", " +
+                          (cipher ? cipher : "?"));
+    return info;
   }
 
   CertificateInfo describeCertificate(X509 *certificate) {
