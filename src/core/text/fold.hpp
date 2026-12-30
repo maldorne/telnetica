@@ -16,4 +16,8 @@ namespace telnetica {
   // `text` without ASCII white space at either end.
   std::string_view trimAscii(std::string_view text);
 
+  // `text` with ASCII capitals lowered and every other byte kept: host
+  // names, hex and keywords.
+  std::string lowerAscii(std::string_view text);
+
 }  // namespace telnetica

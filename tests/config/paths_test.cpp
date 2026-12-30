@@ -35,6 +35,7 @@ TEST_CASE("macOS keeps configuration and data in Application Support") {
   CHECK(p->data == dir);
   CHECK(p->settingsFile() == dir / "settings.toml");
   CHECK(p->mudsDir() == dir / "muds");
+  CHECK(p->knownHostsFile() == dir / "known_hosts.toml");
   CHECK(p->historyDir() == dir / "history");
   CHECK(p->logFile() == dir / "telnetica.log");
   CHECK(p->sessionLogsDir() == dir / "logs");

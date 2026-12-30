@@ -125,4 +125,12 @@ namespace telnetica {
     return text;
   }
 
+  std::string lowerAscii(std::string_view text) {
+    std::string out(text);
+    for (char &c : out)
+      if (c >= 'A' && c <= 'Z')
+        c = static_cast<char>(c - 'A' + 'a');
+    return out;
+  }
+
 }  // namespace telnetica
