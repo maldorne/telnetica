@@ -28,26 +28,39 @@ It aims to stay small in memory and quiet on the CPU.
 
 ## Status
 
-Early development: Phase 1 is complete, and Phase 2 (secure connections
-and the full telnet protocol) is next. macOS on Apple Silicon, macOS 15 or later, is
-the platform it is built for first. Windows (x64 and ARM64) and Linux
-(x86-64) versions are built, tested and released too, but they are not
-ready for everyday play yet.
+Early development: Phases 1 and 2 are in. macOS on Apple Silicon, macOS 15
+or later, is the platform it is built for first. Windows (x64 and ARM64)
+and Linux (x86-64) versions are built, tested and released too, but they
+are not ready for everyday play yet.
 
-Phase 1 brought plain telnet connections, ANSI colour, a choice of character
-encodings, saved MUDs, themes and settings. See the
-[user guide](https://maldorne.github.io/telnetica/guide/connecting.html) for
-what works today.
+What works today:
+
+- Telnet, telnet over TLS (with trust on first use for self-signed
+  certificates) and WebSocket (wss and ws) connections.
+- Telnet options NAWS, TTYPE/MTTS, CHARSET and EOR, and MCCP2/MCCP3
+  compression.
+- ANSI colour (16, 256 and truecolour) and character encodings from
+  UTF-8 to the single-byte code pages and Chinese, Japanese and Korean.
+- Saved MUDs with characters and auto-login, passwords kept in the
+  system's password store.
+- Themes, a theme editor and a theme per MUD.
+- Plain-text session logs.
+- A browser for the shared MUD directory.
+- An MCP server so AI agents can drive the client and the MUD it is
+  connected to, off by default.
+
+The [user guide](https://maldorne.github.io/telnetica/guide/connecting.html)
+explains each.
 
 Planned, not implemented yet:
 
 - SSH connections.
 - TinTin++-compatible scripting, with Lua for larger scripts.
-- The MUD protocols in common use (GMCP, MSDP, MCCP, MXP, MSSP, ...).
+- The out-of-band MUD protocols (GMCP, MSDP, MSSP, ...) and markup (MXP,
+  ...).
+- A mapper.
 - Importing settings, scripts and maps from other MUD clients.
 - Log export, including the colour format accepted by deathlogs.com.
-- An MCP server so AI agents can drive the client and the MUD it is
-  connected to.
 
 ## Install
 
