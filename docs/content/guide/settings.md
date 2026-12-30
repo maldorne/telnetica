@@ -23,7 +23,7 @@ Each change takes effect at once and is saved straight away. If the settings fil
 
 ## Appearance
 
-**Theme:** one of the six themes. See [Themes](/guide/themes.html).
+**Theme:** one of the six built-in themes or one of your own, listed after them. Under it, **Duplicate…** starts a theme of your own from the chosen one, and **Edit…** and **Delete** work on your own themes. See [Themes](/guide/themes.html).
 
 **Font:** the font of the game output and the input line. The first entry is "Default (SF Mono)" on macOS, "Default (Cascadia Mono)" on Windows and "Default (DejaVu Sans Mono)" on Linux. The rest of the list shows the fixed-width fonts installed on your computer.
 
@@ -47,4 +47,4 @@ On Windows and Linux the label is "Screen reader:" and the checkbox reads "Annou
 
 ## Where settings are kept
 
-Settings are stored in a file named `settings.toml` in Telnetica's configuration folder, next to the `muds` folder that holds the saved MUDs and `known_hosts.toml`, which holds the trusted certificates. If the file cannot be read when Telnetica starts, the connection form shows why, for example "Could not read *file*, line 4: the file is not valid TOML", and the defaults are used. A setting with a value of the wrong type is ignored and reported, for example "*name* must be true or false, so it was ignored".
+Settings are stored in a file named `settings.toml` in Telnetica's configuration folder, next to the `muds` folder that holds the saved MUDs, the `themes` folder that holds your own themes, and `known_hosts.toml`, which holds the trusted certificates. If the file cannot be read when Telnetica starts, the connection form shows why, for example "Could not read *file*, line 4: the file is not valid TOML", and the defaults are used. A setting with a value of the wrong type is ignored and reported, for example "*name* must be true or false, so it was ignored".

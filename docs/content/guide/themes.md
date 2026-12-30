@@ -27,7 +27,35 @@ MUDs mark text as bold in two ways that old terminals treated as one. Each theme
 - **Brighter colour**: the eight basic colours switch to their bright variants. In Classic VGA, bold text in the default colour turns bright white, as on the VGA text screen.
 - **Heavier weight**: the text is drawn in the font's bold weight and keeps its colour.
 
-Night and Phosphor do both. You cannot change this per theme yet.
+Night and Phosphor do both. In your own themes, the "Draw bold text in bright colours" option chooses between heavier weight alone and both.
+
+## Your own themes
+
+The built-in themes cannot be changed, but any of them can be the start of one of your own. In the Appearance tab of [Settings](/guide/settings.html), choose a theme and press **Duplicate…**. The theme editor opens with a copy of its colours, called "Night copy" or the like. Nothing is created until you press Save; then the new theme is chosen.
+
+Your themes are listed after the built-in ones, in View > Theme, in the command palette and in Settings. Select one of yours in Settings to use **Edit…**, which opens it in the editor, and **Delete**, which asks first. If you delete the theme in use, Telnetica goes back to Night or Paper, as on the first launch.
+
+![The theme editor: a name, a dark or light base, colour wells for the background, foreground, accent, selection and the 16 ANSI colours with their contrast, and a preview](/static/screenshots/theme-editor.png)
+
+The editor has:
+
+- **Name**: shown in the lists. It must not be the name of a built-in theme or of another of yours.
+- **Base**: dark or light. It sets the appearance of the window's title bar and controls, and which way increased contrast pushes the colours.
+- **Colours**: the background, the foreground (the text), the accent (the prompt mark, the cursor and the connected dot) and the selection. Each one is a colour well: select it to open the system's colour picker. The colour of system lines and of the commands you send is made from the foreground, a little fainter but always readable.
+- **ANSI colours**: the eight normal colours and their bright variants, each under its name.
+- **Draw bold text in bright colours**: see [Bold text](#bold-text).
+
+Under each text colour is its contrast against the background, as defined by WCAG 2.2 (from 1:1 to 21:1). Under 4.5:1 a warning sign appears beside the number, and the line under the colours names every colour that is hard to read. With VoiceOver, each well says its colour's name and its contrast, and whether it is low. ANSI black on a dark base is not flagged, since MUDs use it as a background.
+
+The preview at the bottom is drawn the same way as the game output, and changes as soon as you change a colour. Save writes the theme, and if it is the theme in use, the window changes at once. Cancel or Escape leaves everything as it was.
+
+Each theme is a TOML file in the `themes` folder of the configuration folder (see [Settings](/guide/settings.html)): `name`, `base` (`"dark"` or `"light"`), `background`, `foreground`, `accent`, `selection` and `bold_as_bright`, and an `[ansi]` table with `black` to `white` and `bright_black` to `bright_white`. Colours are written `"#RRGGBB"`. A file with a missing or wrong colour, or with the name of another theme, is left out, and Telnetica says which file and line when it starts.
+
+## A theme for each MUD
+
+A saved MUD can have a theme of its own. Select it in the connection form and choose one under **Theme**, then Save. "Default" means the theme chosen in Settings.
+
+While you are connected to that MUD, the window uses its theme. When the session ends, or you connect to another MUD, the window goes back to the theme chosen in Settings, or takes the other MUD's own. Choosing a theme while connected (in View > Theme, the command palette or Settings) changes the theme chosen in Settings, as always, and the window shows it for the rest of the session; the MUD keeps its own theme for the next time.
 
 ## Increased contrast
 

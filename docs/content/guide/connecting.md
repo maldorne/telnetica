@@ -19,7 +19,7 @@ On Windows and Linux, Ctrl instead of Cmd.
 
 </aside>
 
-![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection, Path, Encoding and Character fields and the Save as New, Save and Connect buttons; a WebSocket MUD is selected, with its character Mira](/static/screenshots/connect-form.png)
+![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection, Path, Encoding, Character and Theme fields and the Save as New, Save and Connect buttons; a WebSocket MUD is selected, with its character Mira](/static/screenshots/connect-form.png)
 
 ## The connection form
 
@@ -32,6 +32,7 @@ The form has these fields:
 - **Path**, only for WebSocket: the path of the address, such as `/ws`. Empty means `/`. See [WebSocket](#websocket).
 - **Encoding**: how the MUD's text is turned into characters, in both directions. See [Encodings](/reference/encodings.html) for the list.
 - **Character**, only for a saved MUD: "None" or one of the MUD's characters, with **Characters…** next to it to add and edit them. Connecting with a character logs in with it. See [Characters and auto-login](/guide/characters.html).
+- **Theme**, only for a saved MUD: "Default" for the theme chosen in Settings, or a theme the window takes while you are connected to this MUD. See [A theme for each MUD](/guide/themes.html#a-theme-for-each-mud).
 
 Press Enter in any field, or click "Connect", to connect. The form hides and the game output takes its place, with the input line under it. If you did not type a name, the host is used as the name.
 
