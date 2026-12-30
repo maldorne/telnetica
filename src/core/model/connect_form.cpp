@@ -119,19 +119,22 @@ namespace telnetica {
     m.encoding  = options->encoding;
     m.transport = options->transport;
     m.path      = options->path;
+    m.preset    = f.preset;
     return m;
   }
 
   FormFields fieldsFrom(const config::Mud &m) {
     return {m.name,     m.host,      std::to_string(m.port),
-            m.encoding, m.transport, isWebSocket(m.transport) ? m.path : ""};
+            m.encoding, m.transport, isWebSocket(m.transport) ? m.path : "",
+            m.preset};
   }
 
   bool differs(const FormFields &f, const config::Mud &m) {
     const auto options = connectOptionsFrom(f);
     return !options || trimAscii(f.name) != m.name || options->host != m.host ||
            options->port != m.port || options->encoding != m.encoding ||
-           options->transport != m.transport || options->path != m.path;
+           options->transport != m.transport || options->path != m.path ||
+           f.preset != m.preset;
   }
 
   std::optional<FormFields> spreadUrl(const FormFields &fields) {

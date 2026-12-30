@@ -37,6 +37,7 @@ namespace telnetica {
     std::string encoding;
     TransportKind transport                            = TransportKind::Telnet;
     std::string   path{};  // WebSocket only; "/" when empty
+    std::string   preset{};  // a saved MUD's theme; empty for the global one
     bool operator==(const FormFields &) const = default;
   };
 

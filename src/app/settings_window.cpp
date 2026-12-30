@@ -11,8 +11,10 @@
 #include <wx/choice.h>
 #include <wx/dataview.h>
 #include <wx/fontenum.h>
+#include <wx/msgdlg.h>
 #include <wx/panel.h>
 #include <wx/preferences.h>
+#include <wx/settings.h>
 #include <wx/sizer.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
@@ -22,10 +24,9 @@
 #include "app/platform.hpp"
 #include "app/text.hpp"
 #include "app/theme.hpp"
+#include "app/theme_editor.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/model/number_field.hpp"
-#include "core/text/ansi.hpp"
-#include "core/text/line_builder.hpp"
 
 namespace telnetica::app {
 
@@ -278,33 +279,28 @@ namespace telnetica::app {
       wxCheckBox  *log_;
     };
 
-    // A few lines that show every role a preset colours.
-    std::vector<StyledLine> sampleLines() {
-      LineBuilder lines;
-      AnsiParser  ansi;
-      ansi.feed("\x1b[1;37mThe Old Lighthouse\x1b[0m\r\n"
-                "Waves break on the \x1b[36mrocks\x1b[0m below. A \x1b[33mbrass lamp\x1b[0m"
-                " hangs from a hook.\r\n"
-                "\x1b[31mA gull\x1b[0m screeches. \x1b[35mMagic\x1b[0m hums in the"
-                " \x1b[34mwater\x1b[0m. Exits: \x1b[32mnorth\x1b[0m, \x1b[32mdown\x1b[0m.\r\n"
-                "\x1b[90mgrey \x1b[91mred \x1b[92mgreen \x1b[93myellow \x1b[94mblue"
-                " \x1b[95mmagenta \x1b[96mcyan \x1b[97mwhite\x1b[0m\r\n"
-                "HP 100/100 > ",
-                lines);
-      lines.endPrompt();
-      lines.echo("look");
-      return lines.takeLines();
-    }
-
     class AppearancePanel final : public Page {
     public:
-      AppearancePanel(wxWindow *parent, config::SettingsStore &settings)
-          : Page(parent, settings) {
+      AppearancePanel(wxWindow *parent, config::SettingsStore &settings,
+                      config::ThemeLibrary &themes)
+          : Page(parent, settings), themes_(themes) {
         auto *presetLabel = new wxStaticText(this, wxID_ANY, tr("Theme:"));
         preset_ = new wxChoice(this, wxID_ANY);
-        for (const auto &p : config::themePresets())
-          preset_->Append(presetDisplayName(p.id));
         setAccessibleLabel(preset_, tr("Theme"));
+        fillPresets();
+        // Built-ins are duplicated, never edited: Edit and Delete are for
+        // the user's own themes.
+        const auto smallButton = [this](const wxString &label,
+                                        const wxString &spoken) {
+          auto *b = new wxButton(this, wxID_ANY, label, wxDefaultPosition,
+                                 wxDefaultSize, wxBU_EXACTFIT);
+          b->SetWindowVariant(wxWINDOW_VARIANT_SMALL);
+          setAccessibleLabel(b, spoken);
+          return b;
+        };
+        duplicate_ = smallButton(tr("Duplicate…"), tr("Duplicate Theme…"));
+        edit_      = smallButton(tr("Edit…"), tr("Edit Theme…"));
+        delete_    = smallButton(tr("Delete"), tr("Delete Theme"));
 
         auto *fontLabel = new wxStaticText(this, wxID_ANY, tr("Font:"));
         font_ = new wxChoice(this, wxID_ANY);
@@ -339,15 +335,24 @@ namespace telnetica::app {
         followSystem_->SetWindowVariant(wxWINDOW_VARIANT_SMALL);
 
         const auto &s = settings_.get();
-        preview_ = new OutputView(this, themeFor(s, true), makeGameFont(s.fontFamily, s.fontSize),
-                                  tr("Preview"));
+        preview_      = new OutputView(this, themeFor(s, themes_, true),
+                                       makeGameFont(s.fontFamily, s.fontSize),
+                                       tr("Preview"));
         preview_->SetMinSize(FromDIP(wxSize(460, 170)));
         preview_->setAnnounce(false);  // sample text, never read aloud as news
-        preview_->appendLines(sampleLines());
+        preview_->appendLines(themeSampleLines());
         preview_->appendSystem(tr("Connected."));
 
         auto *grid = new wxFlexGridSizer(2, wxSize(10, 10));
         row(grid, presetLabel, preset_);
+        auto *themeButtons = new wxBoxSizer(wxHORIZONTAL);
+        themeButtons->Add(duplicate_, wxSizerFlags().CenterVertical());
+        themeButtons->Add(edit_,
+                          wxSizerFlags().CenterVertical().Border(wxLEFT, 6));
+        themeButtons->Add(delete_,
+                          wxSizerFlags().CenterVertical().Border(wxLEFT, 6));
+        grid->AddSpacer(0);
+        grid->Add(themeButtons);
         row(grid, fontLabel, font_);
         auto *sizeRow = new wxBoxSizer(wxHORIZONTAL);
         sizeRow->Add(size_, wxSizerFlags().CenterVertical());
@@ -370,8 +375,18 @@ namespace telnetica::app {
           const int i = preset_->GetSelection();
           if (i == wxNOT_FOUND)
             return;
-          const std::string id(config::themePresets()[static_cast<std::size_t>(i)].id);
+          const std::string id = entries_[static_cast<std::size_t>(i)].id;
           change([&id](config::Settings &s) { s.preset = id; });
+        });
+        duplicate_->Bind(wxEVT_BUTTON,
+                         [this](wxCommandEvent &) { duplicateTheme(); });
+        edit_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { editSelected(); });
+        delete_->Bind(wxEVT_BUTTON,
+                      [this](wxCommandEvent &) { deleteSelected(); });
+        // A theme saved, added or deleted: the list and preview follow.
+        themesToken_ = themes_.subscribe([this] {
+          fillPresets();
+          show(settings_.get());
         });
         font_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) {
           const int         i      = font_->GetSelection();
@@ -396,13 +411,100 @@ namespace telnetica::app {
       }
       ~AppearancePanel() override {
         unwatchDisplayOptions(displayToken_);
+        themes_.unsubscribe(themesToken_);
       }
 
     private:
+      void fillPresets() {
+        entries_ = presetEntries(themes_);
+        preset_->Clear();
+        for (const auto &e : entries_)
+          preset_->Append(e.label);
+      }
+
+      // The entry of the theme chosen in Settings, or null.
+      const PresetEntry *chosen() const {
+        const int i = preset_->GetSelection();
+        return i >= 0 && i < static_cast<int>(entries_.size())
+                   ? &entries_[static_cast<std::size_t>(i)]
+                   : nullptr;
+      }
+
+      wxFont gameFont() const {
+        const auto &s = settings_.get();
+        return makeGameFont(s.fontFamily, s.fontSize);
+      }
+
+      // A new user theme from the chosen one, opened in the editor; it
+      // becomes the theme once saved.
+      void duplicateTheme() {
+        const PresetEntry *from = chosen();
+        if (!from)
+          return;
+        const auto preset = themes_.preset(from->id);
+        if (!preset)
+          return;
+        // TRANSLATORS: the name proposed for a copy of a theme, e.g. "Night
+        // copy".
+        const wxString base = wxString::Format(tr("%s copy"), from->label);
+        wxString       name = base;
+        for (int n = 2; themes_.nameTaken(name.utf8_string()); ++n)
+          name = wxString::Format("%s %d", base, n);
+        editTheme(this, themes_,
+                  config::userThemeFrom(*preset, name.utf8_string()),
+                  gameFont(), increasedContrastNow(settings_.get()),
+                  [this](const std::string &id) {
+                    change([&id](config::Settings &s) { s.preset = id; });
+                  });
+      }
+
+      void editSelected() {
+        const PresetEntry *entry = chosen();
+        const auto        *theme =
+            entry && entry->user ? themes_.find(entry->id) : nullptr;
+        if (!theme)
+          return;
+        editTheme(this, themes_, *theme, gameFont(),
+                  increasedContrastNow(settings_.get()), nullptr);
+      }
+
+      // Asks first; the theme in use falls back to the system's default.
+      void deleteSelected() {
+        const PresetEntry *entry = chosen();
+        if (!entry || !entry->user)
+          return;
+        const std::string id    = entry->id;
+        const wxString    label = entry->label;
+        wxMessageDialog   ask(
+            this, wxString::Format(tr("Delete the theme %s?"), label),
+            tr("Delete Theme"), wxYES_NO | wxNO_DEFAULT | wxICON_WARNING);
+        ask.SetExtendedMessage(
+            tr("MUDs that use it go back to the theme chosen here."));
+        ask.SetYesNoLabels(tr("Delete"), tr("Cancel"));
+        if (ask.ShowModal() != wxID_YES)
+          return;
+        const bool inUse = settings_.get().preset == id;
+        if (!themes_.remove(id)) {
+          announce(this, wxString::Format(tr("Could not delete %s."), label));
+          return;
+        }
+        if (inUse) {
+          const bool dark = wxSystemSettings::GetAppearance().IsDark();
+          change([dark](config::Settings &s) {
+            s.preset = std::string(config::defaultPreset(dark).id);
+          });
+        }
+        announce(this, wxString::Format(tr("Deleted %s"), label));
+        preset_->SetFocus();
+      }
+
       void show(const config::Settings &s) override {
-        const auto presets = config::themePresets();
-        const auto *p      = config::findPreset(s.preset);
-        preset_->SetSelection(p ? static_cast<int>(p - presets.data()) : 0);
+        const auto at = std::ranges::find(entries_, s.preset, &PresetEntry::id);
+        preset_->SetSelection(
+            at == entries_.end() ? 0 : static_cast<int>(at - entries_.begin()));
+        const PresetEntry *entry = chosen();
+        edit_->Enable(entry && entry->user);
+        delete_->Enable(entry && entry->user);
         const auto it = std::ranges::find(faces_, fromUtf8(s.fontFamily));
         font_->SetSelection(s.fontFamily.empty() || it == faces_.end()
                                 ? 0
@@ -419,9 +521,16 @@ namespace telnetica::app {
 #endif
         followSystem_->Show(!following);
         Layout();
-        preview_->setAppearance(themeFor(s, true), makeGameFont(s.fontFamily, s.fontSize));
+        preview_->setAppearance(themeFor(s, themes_, true),
+                                makeGameFont(s.fontFamily, s.fontSize));
       }
 
+      config::ThemeLibrary    &themes_;
+      std::vector<PresetEntry> entries_;
+      int                      themesToken_ = 0;
+      wxButton                *duplicate_;
+      wxButton                *edit_;
+      wxButton                *delete_;
       wxChoice             *preset_;
       wxChoice             *font_;
       std::vector<wxString> faces_;
@@ -635,7 +744,8 @@ namespace telnetica::app {
 
     class AppearancePage final : public wxPreferencesPage {
     public:
-      explicit AppearancePage(config::SettingsStore &s) : settings_(s) {}
+      AppearancePage(config::SettingsStore &s, config::ThemeLibrary &themes)
+          : settings_(s), themes_(themes) {}
       wxString GetName() const override {
         return tr("Appearance");
       }
@@ -643,11 +753,12 @@ namespace telnetica::app {
         return systemSymbol("paintpalette");
       }
       wxWindow *CreateWindow(wxWindow *parent) override {
-        return new AppearancePanel(parent, settings_);
+        return new AppearancePanel(parent, settings_, themes_);
       }
 
     private:
       config::SettingsStore &settings_;
+      config::ThemeLibrary  &themes_;
     };
 
     class AccessibilityPage final : public wxPreferencesPage {
@@ -670,12 +781,13 @@ namespace telnetica::app {
   }  // namespace
 
   SettingsWindow::SettingsWindow(config::SettingsStore              &settings,
+                                 config::ThemeLibrary               &themes,
                                  std::shared_ptr<config::KnownHosts> knownHosts,
                                  std::function<void()> showLogsFolder)
       : editor_(std::make_unique<wxPreferencesEditor>(tr("Settings"))) {
     // The editor owns its pages.
     editor_->AddPage(new GeneralPage(settings, std::move(showLogsFolder)));
-    editor_->AddPage(new AppearancePage(settings));
+    editor_->AddPage(new AppearancePage(settings, themes));
     editor_->AddPage(new ConnectionsPage(std::move(knownHosts)));
     editor_->AddPage(new AccessibilityPage(settings));
   }

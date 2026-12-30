@@ -3,6 +3,7 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <wx/colour.h>
 #include <wx/font.h>
@@ -10,6 +11,7 @@
 
 #include "core/config/settings.hpp"
 #include "core/config/theme_presets.hpp"
+#include "core/config/user_themes.hpp"
 #include "core/text/style.hpp"
 
 namespace telnetica::app {
@@ -58,13 +60,34 @@ namespace telnetica::app {
   // setting says, or as the system does when the setting follows it.
   bool increasedContrastNow(const config::Settings &settings);
 
-  // The theme the settings ask for: the chosen preset (Night or Paper by
-  // `fallbackDark` while none is chosen), with increased contrast when it
-  // applies.
-  Theme themeFor(const config::Settings &settings, bool fallbackDark);
+  // The id of the preset to draw: `mudPreset` (the connected MUD's) while
+  // it exists, else the chosen one, else Night or Paper by `fallbackDark`.
+  std::string activePreset(const config::Settings     &settings,
+                           const config::ThemeLibrary &themes,
+                           bool fallbackDark, std::string_view mudPreset = {});
 
-  // The preset's name in the interface language.
+  // The theme to draw: the preset activePreset() names, with increased
+  // contrast when it applies.
+  Theme themeFor(const config::Settings     &settings,
+                 const config::ThemeLibrary &themes, bool fallbackDark,
+                 std::string_view mudPreset = {});
+
+  // A built-in preset's name in the interface language; any other id as it
+  // is.
   wxString presetDisplayName(std::string_view id);
+
+  // Every preset as the lists show it: the built-ins in their order, then
+  // the user's themes by name.
+  struct PresetEntry {
+    std::string id;
+    wxString    label;
+    bool        user = false;
+  };
+  std::vector<PresetEntry> presetEntries(const config::ThemeLibrary &themes);
+
+  // The label of the preset `id` (a built-in's translated name, a user
+  // theme's own), or the id when there is none.
+  wxString presetLabel(const config::ThemeLibrary &themes, std::string_view id);
 
   // The monospace font for game text: `family` when it exists and is fixed
   // width, else the platform default (SF Mono, Cascadia Mono, DejaVu Sans

@@ -86,7 +86,7 @@ namespace telnetica::app {
       IdShowDebugLog,
       IdThirdPartyNotices,
       IdThemeFirst = wxID_HIGHEST + 100,
-      IdThemeLast  = IdThemeFirst + 31,
+      IdThemeLast      = IdThemeFirst + 99,
       IdConnectToFirst = wxID_HIGHEST + 200,
       IdConnectToLast  = IdConnectToFirst + 499,
     };
@@ -254,6 +254,17 @@ namespace telnetica::app {
                                    "version of Telnetica knows, "
                                    "so the MUD was left out"),
                                 fromUtf8(p.detail));
+      case ProblemCode::BadColour:
+        // TRANSLATORS: %s is a key in a theme file, e.g. "ansi.red".
+        return wxString::Format(tr("%s is missing or is not a colour written "
+                                   "as #RRGGBB, so the theme was left out"),
+                                fromUtf8(p.detail));
+      case ProblemCode::BadBase:
+        return tr("base must be \"dark\" or \"light\", so the theme was left "
+                  "out");
+      case ProblemCode::DuplicateThemeName:
+        return wxString::Format(tr("a theme named %s already exists"),
+                                fromUtf8(p.detail));
       }
       return tr("the file cannot be used");
     }
@@ -286,6 +297,9 @@ namespace telnetica::app {
       case ProblemCode::WrongType:
       case ProblemCode::BadValue:
       case ProblemCode::UnknownTransport:
+      case ProblemCode::BadColour:
+      case ProblemCode::BadBase:
+      case ProblemCode::DuplicateThemeName:
         return inLine();
       }
       return inLine();
@@ -303,7 +317,8 @@ namespace telnetica::app {
       : wxFrame(nullptr, wxID_ANY, "Telnetica", wxDefaultPosition,
                 wxSize(920, 640)),
         ctx_(context),
-        theme_(themeFor(context.settings.get(), wxSystemSettings::GetAppearance().IsDark())),
+        theme_(themeFor(context.settings.get(), context.themes,
+                        wxSystemSettings::GetAppearance().IsDark())),
         font_(makeGameFont(context.settings.get().fontFamily,
                            context.settings.get().fontSize)) {
     SetMinClientSize(kMinClientSize);
@@ -312,7 +327,8 @@ namespace telnetica::app {
 
     useUnifiedTitleBar(this);
     band_      = new TitleBand(this, theme_);
-    form_      = new ConnectPanel(this, ctx_.muds, ctx_.secrets, ctx_.settings);
+    form_      = new ConnectPanel(this, ctx_.muds, ctx_.themes, ctx_.secrets,
+                                  ctx_.settings);
     output_    = new OutputView(this, theme_, font_, tr("Game output"));
     separator_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
     separator_->SetBackgroundColour(theme_.separator);
@@ -397,6 +413,13 @@ namespace telnetica::app {
         [this](const config::Settings &s) { applySettings(s); });
     // Following the system's contrast: its changes apply at once.
     displayToken_ = watchDisplayOptions([this] { applySettings(ctx_.settings.get()); });
+    // A theme saved, added or deleted: the menu lists it, and the one on
+    // screen is drawn again.
+    themesToken_ = ctx_.themes.subscribe([this] {
+      rebuildThemeMenu();
+      form_->refreshThemes();
+      applyTheme(ctx_.settings.get(), true);
+    });
     Bind(wxEVT_CLOSE_WINDOW, &MainFrame::onClose, this);
     showForm();
     updateTitle();
@@ -431,11 +454,9 @@ namespace telnetica::app {
     edit->AppendSeparator();
     edit->Append(wxID_PREFERENCES, tr("Settings…\tCtrl+,"));  // macOS moves it to the application menu
 
-    auto *themes = new wxMenu;
-    const auto presets = config::themePresets();
-    for (std::size_t i = 0; i < presets.size(); ++i)
-      themes->AppendRadioItem(IdThemeFirst + static_cast<int>(i),
-                              presetDisplayName(presets[i].id));
+    themeMenu_   = new wxMenu;
+    auto *themes = themeMenu_;
+    rebuildThemeMenu();
     auto *view = new wxMenu;
     // TRANSLATORS: the colour scheme of the game text (Paper, Night, ...),
     // as a menu name and as the screen reader's name for the list.
@@ -534,13 +555,12 @@ namespace telnetica::app {
     }, IdPaste);
     Bind(wxEVT_MENU, [this](wxCommandEvent &e) {
       const auto i = static_cast<std::size_t>(e.GetId() - IdThemeFirst);
-      if (i < config::themePresets().size())
-        choosePreset(config::themePresets()[i].id);
+      if (i < themeMenuIds_.size())
+        choosePreset(themeMenuIds_[i]);
     }, IdThemeFirst, IdThemeLast);
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
       const auto i = static_cast<std::size_t>(e.GetId() - IdThemeFirst);
-      e.Check(i < config::themePresets().size() &&
-              config::themePresets()[i].id == ctx_.settings.get().preset);
+      e.Check(i < themeMenuIds_.size() && themeMenuIds_[i] == appliedPreset_);
     }, IdThemeFirst, IdThemeLast);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { toggleContrast(); }, IdIncreaseContrast);
     Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent &e) {
@@ -561,13 +581,56 @@ namespace telnetica::app {
     }, IdScrollToEnd);
   }
 
+  // The user theme list in View > Theme: built-ins, a separator, the
+  // user's own.
+  void MainFrame::rebuildThemeMenu() {
+    while (themeMenu_->GetMenuItemCount() > 0)
+      themeMenu_->Destroy(themeMenu_->FindItemByPosition(0));
+    themeMenuIds_.clear();
+    bool userSeen = false;
+    for (const auto &entry : presetEntries(ctx_.themes)) {
+      if (IdThemeFirst + static_cast<int>(themeMenuIds_.size()) > IdThemeLast)
+        break;
+      if (entry.user && !userSeen) {
+        themeMenu_->AppendSeparator();
+        userSeen = true;
+      }
+      themeMenu_->AppendRadioItem(IdThemeFirst +
+                                      static_cast<int>(themeMenuIds_.size()),
+                                  menuLabel(entry.label));
+      themeMenuIds_.push_back(entry.id);
+    }
+  }
+
   void MainFrame::applySettings(const config::Settings &s) {
-    const bool contrast = increasedContrastNow(s);
-    const bool looks    = !applied_ || applied_->preset != s.preset ||
+    // Choosing a theme ends the connected MUD's own for this session.
+    if (applied_ && applied_->preset != s.preset)
+      sessionPreset_.clear();
+    applyTheme(s, false);
+    output_->setCapacity(s.scrollbackLines);
+    output_->setAnnounce(s.announceLines);
+    applied_ = s;
+  }
+
+  void MainFrame::setSessionPreset(std::string preset) {
+    if (preset == sessionPreset_)
+      return;
+    sessionPreset_ = std::move(preset);
+    applyTheme(ctx_.settings.get(), false);
+  }
+
+  void MainFrame::applyTheme(const config::Settings &s, bool force) {
+    const bool        contrast = increasedContrastNow(s);
+    const std::string preset =
+        activePreset(s, ctx_.themes, theme_.dark, sessionPreset_);
+    const bool looks = force || !applied_ || appliedPreset_ != preset ||
                        applied_->fontFamily != s.fontFamily ||
-                       applied_->fontSize != s.fontSize || appliedContrast_ != contrast;
+                       applied_->fontSize != s.fontSize ||
+                       appliedContrast_ != contrast;
+    appliedPreset_   = preset;
+    appliedContrast_ = contrast;
     if (looks) {
-      theme_ = themeFor(s, theme_.dark);
+      theme_ = themeFor(s, ctx_.themes, theme_.dark, sessionPreset_);
       font_  = makeGameFont(s.fontFamily, s.fontSize);
       output_->setAppearance(theme_, font_);
       input_->setAppearance(theme_, font_);
@@ -581,10 +644,6 @@ namespace telnetica::app {
         palette_->applyTheme(theme_);
       Layout();
     }
-    output_->setCapacity(s.scrollbackLines);
-    output_->setAnnounce(s.announceLines);
-    applied_         = s;
-    appliedContrast_ = contrast;
   }
 
   // Flips the contrast on screen: from then on it no longer follows the
@@ -596,8 +655,12 @@ namespace telnetica::app {
     });
   }
 
+  // Also when it is already the global one: the connected MUD's own theme
+  // gives way to the one the player chose.
   void MainFrame::choosePreset(std::string_view id) {
+    sessionPreset_.clear();
     ctx_.settings.update([id](config::Settings &s) { s.preset = std::string(id); });
+    applyTheme(ctx_.settings.get(), false);
   }
 
   void MainFrame::changeFontSize(int size) {
@@ -984,6 +1047,9 @@ namespace telnetica::app {
     switch (state) {
     case SessionState::Connecting:
       running_.started();
+      // The MUD's own theme, or the global one, from now on.
+      setSessionPreset(running_.current() ? running_.current()->preset
+                                          : std::string());
       if (ctx_.settings.get().logSessions)
         startLog(false);
       if (const auto *r = running_.current()) {
@@ -1020,6 +1086,10 @@ namespace telnetica::app {
       }
       stopLog();
       input_->setPasswordMode(false);
+      // The MUD's theme ends with its session; a connection that follows
+      // brings its own.
+      if (!running_.replaced())
+        setSessionPreset({});
       break;
     }
     updateTitle();
@@ -1162,6 +1232,7 @@ namespace telnetica::app {
     request.mudId                 = mud->id;
     request.name                  = mud->name;
     request.character          = characterFor(*mud, ctx_.settings.get().last);
+    request.preset                = mud->preset;
     const bool live = state_ != SessionState::Disconnected;
     const ConnectRequest *running = running_.current();
     if (live && running && running->mudId == mud->id) {
@@ -1224,7 +1295,8 @@ namespace telnetica::app {
   void MainFrame::openSettings() {
     if (!settingsWindow_)
       settingsWindow_ = std::make_unique<SettingsWindow>(
-          ctx_.settings, ctx_.knownHosts, [this] { showLogsFolder(); });
+          ctx_.settings, ctx_.themes, ctx_.knownHosts,
+          [this] { showLogsFolder(); });
     settingsWindow_->show(this);
   }
 
@@ -1251,14 +1323,14 @@ namespace telnetica::app {
       commands.push_back({tr("Start Log"), {}, {}, [this] { startLog(true); }});
     commands.push_back(
         {tr("Show Logs Folder"), {}, {}, [this] { showLogsFolder(); }});
-    // The theme on screen is left out; with no preset chosen yet, that is the
-    // default one.
-    const auto *chosen = config::findPreset(ctx_.settings.get().preset);
-    const auto  active = chosen ? chosen->id : config::defaultPreset(theme_.dark).id;
-    for (const auto &p : config::themePresets())
-      if (p.id != active)
-        commands.push_back({wxString::Format(tr("Theme: %s"), presetDisplayName(p.id)), {}, {},
-                            [this, id = std::string(p.id)] { choosePreset(id); }});
+    // The theme on screen is left out: the connected MUD's own while it
+    // shows, else the chosen one (the default while none is chosen).
+    for (const auto &p : presetEntries(ctx_.themes))
+      if (p.id != appliedPreset_)
+        commands.push_back({wxString::Format(tr("Theme: %s"), p.label),
+                            {},
+                            {},
+                            [this, id = p.id] { choosePreset(id); }});
     commands.push_back({increasedContrastNow(ctx_.settings.get()) ? tr("Normal contrast")
                                                                   : tr("Increase contrast"),
                         {}, {}, [this] { toggleContrast(); }});
@@ -1301,6 +1373,7 @@ namespace telnetica::app {
       palette_ = nullptr;
     }
     ctx_.settings.unsubscribe(settingsToken_);
+    ctx_.themes.unsubscribe(themesToken_);
     unwatchDisplayOptions(displayToken_);
     displayToken_ = 0;
     if (settingsWindow_)

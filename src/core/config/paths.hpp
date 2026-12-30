@@ -15,8 +15,8 @@ namespace telnetica::config {
     Linux
   };
 
-  // Where Telnetica keeps its files. Configuration: settings, saved MUDs and
-  // trusted certificates.
+  // Where Telnetica keeps its files. Configuration: settings, saved MUDs, user
+  // themes and trusted certificates.
   // Data: command history, session logs and the debug log. The same directory
   // except on Linux.
   struct Paths {
@@ -28,6 +28,10 @@ namespace telnetica::config {
     }
     std::filesystem::path mudsDir() const {
       return config / "muds";
+    }
+    // The user's own themes, one TOML file each.
+    std::filesystem::path themesDir() const {
+      return config / "themes";
     }
     // Certificates trusted on first use (TLS).
     std::filesystem::path knownHostsFile() const {

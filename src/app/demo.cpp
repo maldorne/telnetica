@@ -11,6 +11,7 @@
 #include "app/main_frame.hpp"
 #include "app/platform.hpp"
 #include "app/text.hpp"
+#include "app/theme_editor.hpp"
 #include "core/config/paths.hpp"
 #include "core/log/debug_log.hpp"
 
@@ -98,6 +99,19 @@ namespace telnetica::app {
         after(1200, [this, finish] { finish(otherWindow(this)); });
       else
         after(600, [this, finish] { finish(this); });
+      return;
+    }
+    if (scene == "theme-editor") {
+      // A copy of Night with a blue too dark to read, so the sheet shows a
+      // flagged colour; nothing is saved.
+      auto theme =
+          config::userThemeFrom(*config::findPreset("night"), "Lantern");
+      theme.ansi[4] = config::rgb(0x34508A);
+      showForm();
+      after(300, [this, theme] {
+        editTheme(this, ctx_.themes, theme, font_, false, nullptr);
+      });
+      after(1200, [this, finish] { finish(otherWindow(this)); });
       return;
     }
     if (scene == "settings") {

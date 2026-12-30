@@ -35,7 +35,7 @@ capture() {
     exit 1
   fi
 }
-for scene in connect-form characters ansi palette settings password; do
+for scene in connect-form characters theme-editor ansi palette settings password; do
   capture "$scene" "$scene"
 done
 # The readme's picture: the colour scene in Classic VGA with increased contrast.

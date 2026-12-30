@@ -5,6 +5,7 @@
 
 #include "core/config/known_hosts.hpp"
 #include "core/config/settings.hpp"
+#include "core/config/user_themes.hpp"
 
 class wxPreferencesEditor;
 class wxWindow;
@@ -19,6 +20,7 @@ namespace telnetica::app {
   public:
     // `showLogsFolder`: opens the session logs' folder (General page).
     SettingsWindow(config::SettingsStore              &settings,
+                   config::ThemeLibrary               &themes,
                    std::shared_ptr<config::KnownHosts> knownHosts,
                    std::function<void()>               showLogsFolder);
     ~SettingsWindow();

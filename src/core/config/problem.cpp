@@ -39,6 +39,12 @@ namespace telnetica::config {
       return p.detail + " has a value that is not known; ignored";
     case ProblemCode::UnknownTransport:
       return "transport " + p.detail + " is not known; MUD left out";
+    case ProblemCode::BadColour:
+      return p.detail + " is missing or not a #RRGGBB colour; theme left out";
+    case ProblemCode::BadBase:
+      return "base must be \"dark\" or \"light\"; theme left out";
+    case ProblemCode::DuplicateThemeName:
+      return "a theme named " + p.detail + " already exists";
     }
     return "unknown problem";
   }

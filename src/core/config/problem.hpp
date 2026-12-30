@@ -21,8 +21,12 @@ namespace telnetica::config {
     DuplicateName,     // `detail` is the name already in use
     WrongType,         // `detail` is the key ("section.name"), see `expected`
     BadValue,          // `detail` is the key; its word is not one it knows
-    UnknownTransport   // a saved MUD's; `detail` is the word. The MUD is left
+    UnknownTransport,  // a saved MUD's; `detail` is the word. The MUD is left
                        // out
+    BadColour,         // a user theme's; `detail` is the key, missing or not
+                       // "#RRGGBB". The theme is left out
+    BadBase,           // a user theme's base is not "dark" or "light"; left out
+    DuplicateThemeName  // `detail` is the theme's name already in use
   };
 
   // The type a value must have, for WrongType.

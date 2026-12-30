@@ -46,9 +46,11 @@ namespace telnetica::app {
   }  // namespace
 
   ConnectPanel::ConnectPanel(wxWindow *parent, config::MudLibrary &muds,
+                             const config::ThemeLibrary  &themes,
                              secrets::SecretStore        &secrets,
                              const config::SettingsStore &settings)
-      : wxPanel(parent), muds_(muds), secrets_(secrets), settings_(settings) {
+      : wxPanel(parent), muds_(muds), themes_(themes), secrets_(secrets),
+        settings_(settings) {
     heading_ = new wxStaticText(this, wxID_ANY, tr("Connect to a MUD"));
     heading_->SetFont(heading_->GetFont().Scaled(1.4f).Bold());
 
@@ -133,8 +135,14 @@ namespace telnetica::app {
     setAccessibleLabel(character_, tr("Character"));
     characters_ = new wxButton(this, wxID_ANY, tr("Characters…"));
     setAccessibleLabel(characters_, tr("Characters…"));
-    labels_ = {listLabel_, nameLabel,     hostLabel,      portLabel,
-               pathLabel_, encodingLabel, transportLabel, characterLabel_};
+    // A saved MUD's theme while connected to it; "Default" is the one
+    // chosen in Settings.
+    themeLabel_  = new wxStaticText(this, wxID_ANY, tr("Theme"));
+    themeChoice_ = new wxChoice(this, wxID_ANY);
+    setAccessibleLabel(themeChoice_, tr("Theme"));
+    labels_ = {listLabel_,     nameLabel,       hostLabel,
+               portLabel,      pathLabel_,      encodingLabel,
+               transportLabel, characterLabel_, themeLabel_};
 
     error_ = new wxStaticText(this, wxID_ANY, "");
     error_->Hide();
@@ -183,6 +191,8 @@ namespace telnetica::app {
     characterRow->Add(characters_,
                       wxSizerFlags().CenterVertical().Border(wxLEFT, 8));
     grid->Add(characterRow, wxSizerFlags().Expand());
+    grid->Add(themeLabel_, wxSizerFlags().CenterVertical().Right());
+    grid->Add(themeChoice_, wxSizerFlags().Expand());
 
     auto *buttons = new wxBoxSizer(wxHORIZONTAL);
     buttons->AddStretchSpacer();
@@ -219,6 +229,8 @@ namespace telnetica::app {
       text->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent &) { submit(); });
     }
     encoding_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) { updateButtons(); });
+    themeChoice_->Bind(wxEVT_CHOICE,
+                       [this](wxCommandEvent &) { updateButtons(); });
     characters_->Bind(wxEVT_BUTTON,
                       [this](wxCommandEvent &) { editCharacters(); });
     transport_->Bind(wxEVT_CHOICE,
@@ -282,6 +294,33 @@ namespace telnetica::app {
     Layout();
   }
 
+  void ConnectPanel::fillThemes(const config::Mud *mud,
+                                std::string_view   select) {
+    themeChoice_->Clear();
+    themeIds_ = {std::string()};
+    // TRANSLATORS: a saved MUD's theme: the one chosen in Settings.
+    themeChoice_->Append(tr("Default"));
+    for (const auto &entry : presetEntries(themes_)) {
+      themeIds_.push_back(entry.id);
+      themeChoice_->Append(entry.label);
+    }
+    const auto it = std::ranges::find(themeIds_, select);
+    themeChoice_->SetSelection(
+        it == themeIds_.end() ? 0 : static_cast<int>(it - themeIds_.begin()));
+    const bool shown = mud != nullptr;
+    if (themeLabel_->IsShown() != shown) {
+      themeLabel_->Show(shown);
+      themeChoice_->Show(shown);
+    }
+    Layout();
+  }
+
+  void ConnectPanel::refreshThemes() {
+    const FormFields f = fields();
+    fillThemes(selected(), f.preset);
+    updateButtons();
+  }
+
   void ConnectPanel::editCharacters() {
     const config::Mud *mud = selected();
     if (!mud)
@@ -318,8 +357,10 @@ namespace telnetica::app {
     const bool any = !rowIds_.empty();
     listLabel_->Show(any);
     list_->Show(any);
-    if (!any)
+    if (!any) {
       fillCharacters(nullptr, {});
+      fillThemes(nullptr, {});
+    }
     const int rows = std::min<int>(static_cast<int>(rowIds_.size()), kVisibleRows);
     list_->SetMinSize(wxSize(-1, rows * FromDIP(24) + FromDIP(6)));
     if (any) {
@@ -393,6 +434,7 @@ namespace telnetica::app {
     path_->ChangeValue(fromUtf8(f.path));
     encoding_->SetSelection(encodingIndex(f.encoding));
     fillCharacters(&mud, characterFor(mud, settings_.get().last));
+    fillThemes(&mud, f.preset);
     clearErrors();
     updateButtons();
   }
@@ -460,6 +502,14 @@ namespace telnetica::app {
     const int item = encoding_->GetSelection();
     if (item != wxNOT_FOUND)
       f.encoding = std::string(encoding::encodings()[static_cast<std::size_t>(item)].id);
+    const int theme = themeChoice_->GetSelection();
+    if (theme > 0 && theme < static_cast<int>(themeIds_.size()))
+      f.preset = themeIds_[static_cast<std::size_t>(theme)];
+    // A theme that is gone shows as Default, and is kept until another is
+    // chosen.
+    else if (const config::Mud *mud = selected();
+             mud && !themes_.exists(mud->preset))
+      f.preset = mud->preset;
     return f;
   }
 
@@ -488,6 +538,7 @@ namespace telnetica::app {
       request.name                = mud->name;
       request.options.subprotocol = mud->subprotocol;
       request.character           = selectedCharacter();
+      request.preset              = f.preset;  // as chosen, saved or not
     } else {
       const std::string_view name = trimAscii(f.name);
       request.name = name.empty() ? options->host : std::string(name);
@@ -508,7 +559,6 @@ namespace telnetica::app {
       return;
     }
     mud->id     = current->id;
-    mud->preset         = current->preset;
     mud->notes          = current->notes;
     mud->subprotocol    = current->subprotocol;
     mud->characters     = current->characters;

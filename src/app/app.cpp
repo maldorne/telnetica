@@ -22,6 +22,7 @@
 #include "core/config/paths.hpp"
 #include "core/config/settings.hpp"
 #include "core/config/theme_presets.hpp"
+#include "core/config/user_themes.hpp"
 #include "core/log/debug_log.hpp"
 #include "core/model/launch_options.hpp"
 #include "core/session/engine.hpp"
@@ -78,8 +79,11 @@ public:
     for (auto &problem : settings_->load())
       problems.push_back(std::move(problem));
     telnetica::app::setUpTranslations(settings_->get().language);
+    themes_ = std::make_unique<config::ThemeLibrary>(paths->themesDir());
+    for (auto &problem : themes_->load())
+      problems.push_back(std::move(problem));
     // First launch, or a preset that no longer exists: follow the system.
-    if (!config::findPreset(settings_->get().preset)) {
+    if (!themes_->exists(settings_->get().preset)) {
       const bool dark = wxSystemSettings::GetAppearance().IsDark();
       settings_->update([dark](config::Settings &s) {
         s.preset = std::string(config::defaultPreset(dark).id);
@@ -104,8 +108,8 @@ public:
     engine_  = std::make_unique<telnetica::Engine>();
     context_ =
         std::make_unique<telnetica::app::AppContext>(telnetica::app::AppContext{
-            *engine_, *paths, *settings_, *muds_, std::move(knownHosts),
-            *secrets_, std::move(problems)});
+            *engine_, *paths, *settings_, *muds_, *themes_,
+            std::move(knownHosts), *secrets_, std::move(problems)});
     auto *frame = new telnetica::app::MainFrame(*context_);
     if (launch_.exitAfterPaint || !launch_.demoScene.empty())
       telnetica::app::moveToSideDisplay(frame);
@@ -154,6 +158,7 @@ private:
   bool                                        measured_ = false;
   std::unique_ptr<config::SettingsStore>      settings_;
   std::unique_ptr<config::MudLibrary>         muds_;
+  std::unique_ptr<config::ThemeLibrary>            themes_;
   std::unique_ptr<telnetica::secrets::SecretStore> secrets_;
   std::unique_ptr<telnetica::Engine>          engine_;
   std::unique_ptr<telnetica::app::AppContext> context_;

@@ -10,6 +10,7 @@
 
 #include "core/config/mud.hpp"
 #include "core/config/settings.hpp"
+#include "core/config/user_themes.hpp"
 #include "core/model/connect_form.hpp"
 #include "core/secrets/secret_store.hpp"
 #include "core/session/session.hpp"
@@ -34,6 +35,8 @@ namespace telnetica::app {
     std::string    mudId;
     std::string    name;
     std::string    character;
+    // A saved MUD's theme, drawn while connected; empty for the global one.
+    std::string preset{};
   };
 
   // Shown in place of the output while disconnected. The saved MUDs first
@@ -43,11 +46,13 @@ namespace telnetica::app {
   // ws) sits beside the port, and a Path field shows under it for
   // WebSocket. A wss:// or ws:// URL typed in the host field is spread over
   // the fields. A saved MUD shows its characters in a Character choice,
-  // with Characters… beside it to edit them. Messages that would be system
+  // with Characters… beside it to edit them, and its theme in a Theme
+  // choice. Messages that would be system
   // lines appear in the notice line under the buttons and are spoken.
   class ConnectPanel : public wxPanel {
   public:
     ConnectPanel(wxWindow *parent, config::MudLibrary &muds,
+                 const config::ThemeLibrary  &themes,
                  secrets::SecretStore        &secrets,
                  const config::SettingsStore &settings);
     // A deleted MUD's passwords are kept for undo until another is deleted
@@ -72,6 +77,9 @@ namespace telnetica::app {
     std::string selectedCharacter() const;
     // Opens the Characters sheet for the selected MUD.
     void editCharacters();
+    // The themes changed: the Theme choice lists them again, keeping its
+    // choice.
+    void refreshThemes();
 
     std::function<void(const ConnectRequest &)> onConnect;
     std::function<void()>                       onMudsChanged;
@@ -85,6 +93,8 @@ namespace telnetica::app {
     void               select(int row);
     void               fill(const config::Mud &mud);
     void fillCharacters(const config::Mud *mud, std::string_view select);
+    // The Theme row for `mud` (hidden without one), `select` chosen.
+    void fillThemes(const config::Mud *mud, std::string_view select);
     TransportKind      transport() const;
     void               setTransport(TransportKind kind);
     void               transportChosen();
@@ -106,6 +116,7 @@ namespace telnetica::app {
     void               onContextMenu(wxDataViewEvent &event);
 
     config::MudLibrary          &muds_;
+    const config::ThemeLibrary  &themes_;
     secrets::SecretStore        &secrets_;
     const config::SettingsStore &settings_;
     bool                         dark_ = false;
@@ -127,6 +138,9 @@ namespace telnetica::app {
     wxChoice                    *character_;
     wxButton                    *characters_;
     std::vector<std::string>     characterNames_;  // after "None" in the choice
+    wxStaticText                *themeLabel_;
+    wxChoice                    *themeChoice_;
+    std::vector<std::string>     themeIds_;  // "" first: the global theme
     wxStaticText            *nameError_;
     wxStaticText            *error_;
     wxStaticText            *notice_;

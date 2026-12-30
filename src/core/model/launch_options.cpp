@@ -7,9 +7,9 @@
 namespace telnetica {
 
   namespace {
-    constexpr std::array<std::string_view, 8> scenes = {
-        "connect-form", "ansi",  "palette", "settings",
-        "password",     "flood", "theme",   "characters"};
+    constexpr std::array<std::string_view, 9> scenes = {
+        "connect-form", "ansi",  "palette",    "settings",    "password",
+        "flood",        "theme", "characters", "theme-editor"};
   }  // namespace
 
   std::span<const std::string_view> demoScenes() {

@@ -88,6 +88,18 @@ TEST_CASE("the transport goes from the form to the options and the saved MUD") {
   CHECK(differs(f, *m));
 }
 
+TEST_CASE("the theme goes from the form to the saved MUD") {
+  FormFields f{"Lit", "mud.example.org", "4000", "utf-8"};
+  f.preset     = "sepia";
+  const auto m = mudFrom(f);
+  REQUIRE(m);
+  CHECK(m->preset == "sepia");
+  CHECK(fieldsFrom(*m).preset == "sepia");
+  CHECK_FALSE(differs(f, *m));
+  f.preset.clear();
+  CHECK(differs(f, *m));
+}
+
 TEST_CASE("an empty port is the default for the transport") {
   CHECK(
       connectOptionsFrom({"", "h", "", "utf-8", TransportKind::Telnet})->port ==

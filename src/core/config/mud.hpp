@@ -36,7 +36,7 @@ namespace telnetica::config {
     std::string   path = "/";
     std::string   subprotocol{};
     std::string   encoding = "utf-8";
-    std::string   preset{};  // reserved: per-MUD theme, Phase 2
+    std::string   preset{};  // its theme while connected; empty: the global one
     std::string   notes{};
     // In the order the player keeps them; names unique ignoring case and
     // accents.

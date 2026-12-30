@@ -80,10 +80,40 @@ namespace telnetica::app {
     return config::contrastIncreased(s.contrast, systemIncreasesContrast());
   }
 
-  Theme themeFor(const config::Settings &s, bool fallbackDark) {
-    const auto               *chosen = config::findPreset(s.preset);
-    const config::ThemePreset &preset = chosen ? *chosen : config::defaultPreset(fallbackDark);
+  std::string activePreset(const config::Settings     &s,
+                           const config::ThemeLibrary &themes,
+                           bool fallbackDark, std::string_view mudPreset) {
+    std::string id = config::activePresetId(
+        s.preset, mudPreset,
+        [&themes](std::string_view id) { return themes.exists(id); });
+    return id.empty() ? std::string(config::defaultPreset(fallbackDark).id)
+                      : id;
+  }
+
+  Theme themeFor(const config::Settings &s, const config::ThemeLibrary &themes,
+                 bool fallbackDark, std::string_view mudPreset) {
+    const auto preset =
+        themes.preset(activePreset(s, themes, fallbackDark, mudPreset))
+            .value_or(config::defaultPreset(fallbackDark));
     return themeFrom(increasedContrastNow(s) ? config::withIncreasedContrast(preset) : preset);
+  }
+
+  std::vector<PresetEntry> presetEntries(const config::ThemeLibrary &themes) {
+    std::vector<PresetEntry> entries;
+    for (const auto &p : config::themePresets())
+      entries.push_back({std::string(p.id), presetDisplayName(p.id), false});
+    for (const auto &t : themes.themes())
+      entries.push_back({t.id, fromUtf8(t.name), true});
+    return entries;
+  }
+
+  wxString presetLabel(const config::ThemeLibrary &themes,
+                       std::string_view            id) {
+    if (config::findPreset(id))
+      return presetDisplayName(id);
+    if (const auto *t = themes.find(id))
+      return fromUtf8(t->name);
+    return fromUtf8(id);
   }
 
   wxString presetDisplayName(std::string_view id) {

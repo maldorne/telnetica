@@ -49,6 +49,6 @@ TEST_CASE("mistakes are reported") {
 }
 
 TEST_CASE("the scene list is the one the documentation names") {
-  CHECK(telnetica::demoScenes().size() == 8);
+  CHECK(telnetica::demoScenes().size() == 9);
   CHECK(telnetica::demoScenes().front() == "connect-form");
 }

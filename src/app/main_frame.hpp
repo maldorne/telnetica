@@ -76,6 +76,12 @@ namespace telnetica::app {
     void     onClose(wxCloseEvent &event);
     void     applySettings(const config::Settings &settings);
     void     choosePreset(std::string_view id);
+    // Draws the theme the settings and the connected MUD ask for, when it
+    // differs from the one on screen (always with `force`).
+    void applyTheme(const config::Settings &settings, bool force);
+    // The MUD's theme for the session that starts or ends.
+    void     setSessionPreset(std::string preset);
+    void     rebuildThemeMenu();
     void     toggleContrast();
     void     changeFontSize(int size);
     void     switchHistory(const std::filesystem::path &file);
@@ -108,6 +114,13 @@ namespace telnetica::app {
     Theme                                      theme_;
     wxFont                                     font_;
     std::optional<config::Settings>            applied_;
+    std::string appliedPreset_;  // the id on screen
+    // The connected MUD's theme, until the session ends or the player
+    // chooses one.
+    std::string                                sessionPreset_;
+    std::vector<std::string>                   themeMenuIds_;
+    wxMenu                                    *themeMenu_       = nullptr;
+    int                                        themesToken_     = 0;
     bool                                       appliedContrast_ = false;
     int                                        settingsToken_ = 0;
     int                                        displayToken_  = 0;
