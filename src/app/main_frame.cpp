@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <ctime>
+#include <system_error>
 
 #include <wx/aboutdlg.h>
 #include <wx/menu.h>
@@ -26,6 +28,7 @@
 #include "app/title_band.hpp"
 #include "core/config/paths.hpp"
 #include "core/encoding/encoding.hpp"
+#include "core/log/debug_log.hpp"
 #include "core/model/font_size.hpp"
 #include "core/session/history_file.hpp"
 
@@ -37,6 +40,8 @@ namespace telnetica::app {
       IdNewConnection = wxID_HIGHEST + 1,
       IdReconnect,
       IdDisconnect,
+      IdToggleLog,
+      IdShowLogsFolder,
       IdCommandPalette,
       IdUndo,
       // Own ids for the Edit menu: on macOS wx maps the stock ids to the
@@ -121,6 +126,23 @@ namespace telnetica::app {
     constexpr auto reconnectConfirmWindow = std::chrono::seconds(3);
     // How long the output's size must hold before the server is told.
     constexpr int gridSettleMs = 200;
+    // How often the session log is written to disk.
+    constexpr int logFlushMs = 1000;
+
+    std::tm localNow() {
+      const std::time_t now = std::time(nullptr);
+      std::tm           local{};
+#ifdef _WIN32
+      localtime_s(&local, &now);
+#else
+      localtime_r(&now, &local);
+#endif
+      return local;
+    }
+
+    wxString pathText(const std::filesystem::path &path) {
+      return wxString::FromUTF8(config::pathToUtf8(path));
+    }
 
     // The smallest usable area below the title band.
     const wxSize kMinClientSize(480, 320);
@@ -239,6 +261,7 @@ namespace telnetica::app {
 
   MainFrame::~MainFrame() {
     gridTimer_.Stop();
+    logTimer_.Stop();
     unwatchDisplayOptions(displayToken_);
   }
 
@@ -320,6 +343,15 @@ namespace telnetica::app {
     output_->onGridChanged = [this](int, int) {
       gridTimer_.StartOnce(gridSettleMs);
     };
+    logTimer_.SetOwner(this);
+    Bind(
+        wxEVT_TIMER, [this](wxTimerEvent &) { flushLog(); }, logTimer_.GetId());
+    // On screen, a system line ends the partial line as it is: so it does in
+    // the log.
+    output_->onSystemLine = [this](const StyledLine &line) {
+      sessionLog_.commitPartial();
+      sessionLog_.append(line);
+    };
     input_->onFocusChanged = [this](bool focused) {
       inputFocused_ = focused;
       paintSeparator();
@@ -344,6 +376,9 @@ namespace telnetica::app {
     connection->AppendSubMenu(connectTo_, tr("Connect To"));
     connection->Append(IdReconnect, tr("Reconnect\tCtrl+R"));
     connection->Append(IdDisconnect, tr("Disconnect\tCtrl+Shift+D"));
+    connection->AppendSeparator();
+    connection->Append(IdToggleLog, tr("Start Log"));
+    connection->Append(IdShowLogsFolder, tr("Show Logs Folder"));
     connection->AppendSeparator();
     connection->Append(IdCommandPalette, tr("Command Palette…\tCtrl+Shift+P"));
     connection->AppendSeparator();
@@ -400,6 +435,25 @@ namespace telnetica::app {
     }, IdConnectToFirst, IdConnectToLast);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { disconnect(); }, IdDisconnect);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { openPalette(); }, IdCommandPalette);
+    Bind(
+        wxEVT_MENU,
+        [this](wxCommandEvent &) {
+          if (sessionLog_.isOpen())
+            stopLog();
+          else if (canLog())
+            startLog(true);
+        },
+        IdToggleLog);
+    Bind(
+        wxEVT_UPDATE_UI,
+        [this](wxUpdateUIEvent &e) {
+          e.SetText(sessionLog_.isOpen() ? tr("Stop Log") : tr("Start Log"));
+          e.Enable(sessionLog_.isOpen() || canLog());
+        },
+        IdToggleLog);
+    Bind(
+        wxEVT_MENU, [this](wxCommandEvent &) { showLogsFolder(); },
+        IdShowLogsFolder);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { Close(); }, wxID_EXIT);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) {
       // The window in front, which is not always this one; this one when
@@ -658,11 +712,88 @@ namespace telnetica::app {
   }
 
   void MainFrame::onLines(std::vector<StyledLine> lines) {
+    for (const auto &line : lines)
+      sessionLog_.append(line);
     output_->appendLines(std::move(lines));
   }
 
   void MainFrame::onPartial(StyledLine line) {
+    sessionLog_.setPartial(line);
     output_->setPartial(std::move(line));
+  }
+
+  // A session to log: connecting or connected.
+  bool MainFrame::canLog() const {
+    return state_ != SessionState::Disconnected && running_.current();
+  }
+
+  // Opens a new log for the running session; on demand, it starts with
+  // what the output holds.
+  void MainFrame::startLog(bool withScrollback) {
+    const ConnectRequest *r = running_.current();
+    if (!r || sessionLog_.isOpen())
+      return;
+    const auto file =
+        ctx_.paths.sessionLogsDir() /
+        config::pathFromUtf8(log::sessionLogName(r->name, localNow()));
+    std::string error;
+    if (!sessionLog_.open(file, &error)) {
+      log::write("log",
+                 "could not open " + config::pathToUtf8(file) + ": " + error);
+      output_->appendSystem(wxString::Format(
+          tr("Could not create the log file %s."), pathText(file)));
+      return;
+    }
+    log::write("log", "logging to " + config::pathToUtf8(file));
+    if (withScrollback) {
+      const Scrollback &lines = output_->scrollback();
+      const auto        end   = lines.firstSeq() + lines.lineCount();
+      for (auto seq = lines.firstSeq(); seq < end; ++seq)
+        sessionLog_.append(lines.line(seq));
+      if (lines.hasPartial())
+        sessionLog_.setPartial(lines.line(end));
+    }
+    output_->appendSystem(
+        wxString::Format(tr("Logging to %s."), pathText(file)));
+    logTimer_.Start(logFlushMs);
+  }
+
+  void MainFrame::stopLog() {
+    if (!sessionLog_.isOpen())
+      return;
+    logTimer_.Stop();
+    const auto file = sessionLog_.file();
+    if (!sessionLog_.close()) {
+      logFailed(file);
+      return;
+    }
+    log::write("log", "stopped logging to " + config::pathToUtf8(file));
+    output_->appendSystem(tr("Logging stopped."));
+  }
+
+  void MainFrame::flushLog() {
+    const auto file = sessionLog_.file();
+    if (!sessionLog_.flush()) {
+      logTimer_.Stop();
+      logFailed(file);
+    }
+  }
+
+  // A write failed: the log is closed already, and the session goes on.
+  void MainFrame::logFailed(const std::filesystem::path &file) {
+    log::write("log", "could not write " + config::pathToUtf8(file) +
+                          "; logging stopped");
+    output_->appendSystem(wxString::Format(
+        tr("Could not write to the log file %s, so logging stopped."),
+        pathText(file)));
+  }
+
+  void MainFrame::showLogsFolder() {
+    const auto      dir = ctx_.paths.sessionLogsDir();
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (ec || !wxLaunchDefaultApplication(pathText(dir)))
+      revealInFileManager(pathText(dir));
   }
 
   void MainFrame::onEcho(bool hidden) {
@@ -684,6 +815,8 @@ namespace telnetica::app {
     switch (state) {
     case SessionState::Connecting:
       running_.started();
+      if (ctx_.settings.get().logSessions)
+        startLog(false);
       if (const auto *r = running_.current()) {
         encoding_ = r->options.encoding;
         output_->appendSystem(wxString::Format(
@@ -708,6 +841,7 @@ namespace telnetica::app {
         output_->appendSystem(failureText(failure, error, wasConnected) + " " +
                               reconnectHint());
       }
+      stopLog();
       input_->setPasswordMode(false);
       break;
     }
@@ -876,7 +1010,8 @@ namespace telnetica::app {
 
   void MainFrame::openSettings() {
     if (!settingsWindow_)
-      settingsWindow_ = std::make_unique<SettingsWindow>(ctx_.settings);
+      settingsWindow_ = std::make_unique<SettingsWindow>(
+          ctx_.settings, ctx_.paths.sessionLogsDir());
     settingsWindow_->show(this);
   }
 
@@ -890,6 +1025,12 @@ namespace telnetica::app {
       commands.push_back({tr("Disconnect"), shortcutLabel('D', true), spokenShortcut('D', true), [this] { disconnect(); }});
     if (last_)
       commands.push_back({tr("Reconnect"), shortcutLabel('R', false), spokenShortcut('R', false), [this] { reconnect(); }});
+    if (sessionLog_.isOpen())
+      commands.push_back({tr("Stop Log"), {}, {}, [this] { stopLog(); }});
+    else if (canLog())
+      commands.push_back({tr("Start Log"), {}, {}, [this] { startLog(true); }});
+    commands.push_back(
+        {tr("Show Logs Folder"), {}, {}, [this] { showLogsFolder(); }});
     // The theme on screen is left out; with no preset chosen yet, that is the
     // default one.
     const auto *chosen = config::findPreset(ctx_.settings.get().preset);
@@ -946,6 +1087,8 @@ namespace telnetica::app {
       settingsWindow_->dismiss();
     settingsWindow_.reset();
     storeHistory();
+    logTimer_.Stop();
+    sessionLog_.close();  // a write error there is past telling
     if (session_) {
       session_->disconnect();
       session_.reset();

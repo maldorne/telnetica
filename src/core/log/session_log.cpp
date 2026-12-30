@@ -135,10 +135,9 @@ namespace telnetica::log {
   }
 
   bool SessionLog::close() {
-    if (!isOpen())
-      return true;
     const bool written = flush();
-    out_.close();
+    if (out_.is_open())
+      out_.close();
     file_.reset();
     partial_.reset();
     pending_.clear();

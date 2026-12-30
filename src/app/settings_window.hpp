@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <memory>
 
 #include "core/config/settings.hpp"
@@ -14,7 +15,9 @@ namespace telnetica::app {
   // The window is kept between openings, so it reopens on the last tab.
   class SettingsWindow {
   public:
-    explicit SettingsWindow(config::SettingsStore &settings);
+    // `logsDir`: where session logs go, named on the General page.
+    SettingsWindow(config::SettingsStore       &settings,
+                   const std::filesystem::path &logsDir);
     ~SettingsWindow();
 
     void show(wxWindow *parent);

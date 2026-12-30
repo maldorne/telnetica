@@ -13,11 +13,12 @@
 #include <wx/frame.h>
 #include <wx/timer.h>
 
-#include "app/session_bridge.hpp"
-#include "app/theme.hpp"
 #include "app/app_context.hpp"
 #include "app/command_palette.hpp"
 #include "app/connect_panel.hpp"
+#include "app/session_bridge.hpp"
+#include "app/theme.hpp"
+#include "core/log/session_log.hpp"
 #include "core/model/connection_order.hpp"
 #include "core/model/launch_options.hpp"
 
@@ -83,6 +84,14 @@ namespace telnetica::app {
     void     fitTitleBand();
     bool     confirmDroppingLive();
     void     openPalette();
+    // Session logs: started on demand (with the scrollback) or for every
+    // session; stopped at disconnect.
+    bool                        canLog() const;
+    void                        startLog(bool withScrollback);
+    void                        stopLog();
+    void                        flushLog();
+    void                        logFailed(const std::filesystem::path &file);
+    void                        showLogsFolder();
     std::vector<PaletteCommand> paletteCommands();
 
     AppContext                                &ctx_;
@@ -102,6 +111,8 @@ namespace telnetica::app {
     std::string encoding_;
     // The output's size reaches the session once it has held a moment.
     wxTimer        gridTimer_;
+    log::SessionLog sessionLog_;
+    wxTimer         logTimer_;  // flushes the session log every second
     SessionState   state_     = SessionState::Disconnected;
     std::optional<std::chrono::steady_clock::time_point> reconnectAsked_;
     TitleBand     *band_      = nullptr;

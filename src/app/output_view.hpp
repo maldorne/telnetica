@@ -31,6 +31,13 @@ namespace telnetica::app {
     void setPartial(StyledLine line);
     // A client message. Ends the partial line first.
     void appendSystem(const wxString &text);
+    // Called by appendSystem with the line it adds, after ending the
+    // partial line.
+    std::function<void(const StyledLine &line)> onSystemLine;
+    // The lines on display.
+    const Scrollback &scrollback() const {
+      return scrollback_;
+    }
     void scrollByPages(int pages);
     void scrollToEnd();
     bool hasSelection() const;

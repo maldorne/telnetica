@@ -176,3 +176,13 @@ TEST_CASE("a log that cannot be opened says why") {
   log.append(plain("dropped"));
   CHECK(log.flush());  // nothing to write
 }
+
+TEST_CASE("a partial line kept while closed is not written by the next log") {
+  test_support::TempDir dir;
+  SessionLog            log;
+  log.setPartial(plain("old prompt"));
+  REQUIRE(log.open(dir / "a.txt"));
+  log.commitPartial();
+  log.close();
+  CHECK(contents(dir / "a.txt").empty());
+}

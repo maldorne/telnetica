@@ -169,6 +169,8 @@ namespace telnetica::app {
     line.runs.push_back({0, static_cast<std::uint32_t>(line.text.size()),
                          Style{}, RunSource::System});
     line.flags = StyledLine::System;
+    if (onSystemLine)
+      onSystemLine(line);
     std::vector<StyledLine> lines;
     lines.push_back(std::move(line));
     appendLines(std::move(lines));

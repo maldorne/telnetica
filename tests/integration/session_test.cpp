@@ -15,8 +15,11 @@
 #include <boost/asio/ip/address.hpp>
 #include <boost/asio/ip/tcp.hpp>
 
+#include "core/config/files.hpp"
 #include "core/log/debug_log.hpp"
+#include "core/log/session_log.hpp"
 #include "core/session/engine.hpp"
+#include "support/temp_dir.hpp"
 #include "testmud/server.hpp"
 
 using namespace std::chrono_literals;
@@ -32,6 +35,7 @@ namespace {
   public:
     struct Seen {
       std::string                                     text;  // committed lines
+      std::vector<StyledLine>                         lines;
       StyledLine                                      partial;
       std::vector<std::pair<SessionState, Failure>>   states;
       std::vector<telnetica::NetworkError>            errors;
@@ -41,8 +45,10 @@ namespace {
 
     void linesAppended(std::vector<StyledLine> lines) override {
       update([&](Seen &s) {
-        for (const auto &l : lines)
+        for (const auto &l : lines) {
           s.text += l.text + "\n";
+          s.lines.push_back(l);
+        }
       });
     }
 
@@ -488,4 +494,34 @@ TEST_CASE("the debug log records the connection but never what is typed") {
   CHECK(any("session: disconnected from 127.0.0.1:"));
   CHECK_FALSE(any("secret"));
   CHECK_FALSE(any("Password accepted"));
+}
+
+TEST_CASE(
+    "a session log has the prompts and sent commands but never a password") {
+  test_support::TempDir   dir;
+  std::vector<StyledLine> lines;
+  {
+    Fixture f;
+    f.session->sendInput("help");
+    REQUIRE(f.recorder->waitFor(has("Scenarios:")));
+    f.session->sendInput("echo");
+    REQUIRE(f.recorder->waitFor(
+        [](const auto &s) { return !s.echoes.empty() && s.echoes.back(); }));
+    f.session->sendInput("secret", telnetica::InputKind::Password);
+    REQUIRE(f.recorder->waitFor(has("Password accepted (6 characters).")));
+    lines = f.recorder->snapshot().lines;
+  }
+  telnetica::log::SessionLog log;
+  REQUIRE(log.open(dir / "a.txt"));
+  for (const auto &line : lines)
+    log.append(line);
+  REQUIRE(log.close());
+  const auto text = telnetica::config::readFile(dir / "a.txt").value_or("");
+  CHECK(contains(text, "Telnetica test MUD"));
+  CHECK(contains(text, "\n> help\n"));
+  CHECK(contains(text, "\n> echo\n"));
+  CHECK(contains(text, "Password accepted (6 characters)."));
+  CHECK_FALSE(contains(text, "secret"));
+  CHECK_FALSE(contains(text, "\x1b"));
+  CHECK_FALSE(contains(text, "\r"));
 }
