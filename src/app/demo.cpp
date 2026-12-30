@@ -58,17 +58,23 @@ namespace telnetica::app {
 
     if (scene == "connect-form") {
       // The test MUD's default ports, whichever ports it listens on now: the
-      // form is only shown, not used to connect. The TLS one is selected,
-      // so the form shows the connection choice in use.
+      // form is only shown, not used to connect. The WebSocket one is
+      // selected, so the form shows the connection choice and the path.
       if (!ctx_.muds.findByName("Test MUD"))
         ctx_.muds.add({.name = "Test MUD", .host = "127.0.0.1", .port = 4000});
+      if (!ctx_.muds.findByName("Test MUD over TLS"))
+        ctx_.muds.add({.name      = "Test MUD over TLS",
+                       .host      = "127.0.0.1",
+                       .port      = 4443,
+                       .transport = TransportKind::Tls});
       std::string id;
-      if (const auto *mud = ctx_.muds.findByName("Test MUD over TLS"))
+      if (const auto *mud = ctx_.muds.findByName("Test MUD over WebSocket"))
         id = mud->id;
-      else if (auto added = ctx_.muds.add({.name      = "Test MUD over TLS",
-                                           .host      = "127.0.0.1",
-                                           .port      = 4443,
-                                           .transport = TransportKind::Tls}))
+      else if (auto added = ctx_.muds.add({.name = "Test MUD over WebSocket",
+                                           .host = "127.0.0.1",
+                                           .port = 4080,
+                                           .transport = TransportKind::Wss,
+                                           .path      = "/ws"}))
         id = *added;
       form_->reload(id);
       rebuildConnectTo();
