@@ -517,6 +517,50 @@ TEST_CASE("mcp: send stops waiting when the connection ends") {
   CHECK(text(result).find("The connection has ended.") != std::string::npos);
 }
 
+TEST_CASE("mcp: wait_for looks at the start of long lines, a little at a "
+          "time") {
+  // std::regex takes time quadratic in a line's length for patterns as
+  // plain as ".*x": on the MUD's longest lines that would hold the server's
+  // thread (and the window, which waits for it to stop) for minutes.
+  Fixture f;
+  f.host->connectNow();
+  const std::string head(mcp::kMaxMatchBytes, 'a');
+  f.host->onSend = [&f, &head](const std::string &) {
+    for (int i = 0; i < 3; ++i)
+      f.transcript->append(head + std::string(15000, 'b'));
+    for (int i = 0; i < 8; ++i)
+      f.transcript->append(head);
+    f.transcript->append("done x");
+  };
+  const std::string                session = f.initialize();
+  std::optional<mcp::HttpResponse> out;
+  f.server->handle(f.post({{"jsonrpc", "2.0"},
+                           {"id", 7},
+                           {"method", "tools/call"},
+                           {"params",
+                            {{"name", "send"},
+                             {"arguments",
+                              {{"command", "look"},
+                               {"wait_for", ".*x"},
+                               {"timeout_ms", 30000}}}}}},
+                          session),
+                   [&out](mcp::HttpResponse r) { out = std::move(r); });
+  // Each step of the wait is short, however long the lines.
+  auto longest = std::chrono::steady_clock::duration::zero();
+  f.io.restart();
+  while (!out) {
+    const auto start = std::chrono::steady_clock::now();
+    if (f.io.run_one_for(5s) == 0)
+      break;
+    longest = std::max(longest, std::chrono::steady_clock::now() - start);
+  }
+  REQUIRE(out);
+  CHECK(longest < 1500ms);
+  const auto result = json::parse(out->body).at("result").as_object();
+  CHECK(result.at("structuredContent").at("matched") == true);
+  CHECK(text(result).find("done x") != std::string::npos);
+}
+
 TEST_CASE("mcp: a wait_for that is not a regular expression is refused") {
   Fixture f;
   f.host->connectNow();

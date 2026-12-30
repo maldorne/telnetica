@@ -115,7 +115,7 @@ namespace telnetica::mcp {
  "description":"Sends one command to the MUD, as if typed in the Telnetica window (shown there as the person's own), and returns the lines received after it: until wait_for matches a line, or for timeout_ms. At most 2000 bytes, no line breaks, 10 sends a second. Refused while the MUD asks for a password.",
  "inputSchema":{"type":"object","properties":{
    "command":{"type":"string","maxLength":2000,"description":"The command, e.g. look."},
-   "wait_for":{"type":"string","maxLength":1000,"description":"A regular expression (ECMAScript) to wait for in each line received, the prompt included; returns as soon as one matches."},
+   "wait_for":{"type":"string","maxLength":1000,"description":"A regular expression (ECMAScript) to wait for in each line received, the prompt included; returns as soon as one matches. Only the first 1024 bytes of a line are looked at."},
    "timeout_ms":{"type":"integer","minimum":0,"maximum":30000,"description":"How long to wait: for wait_for to match (default 5000), or for lines when there is no wait_for (default 1000)."}},
   "required":["command"],"additionalProperties":false},
  "annotations":{"destructiveHint":true,"openWorldHint":true}},
@@ -374,11 +374,26 @@ namespace telnetica::mcp {
           ->start();
     }
 
-    // Whether `pattern` is found in `text`. A pattern too costly for the
-    // library to run on a line counts as no match.
-    bool found(const std::regex &pattern, const std::string &text) {
+    // How long one look at the lines received may take; the rest waits for
+    // the next one, so the server's thread is never held for long.
+    constexpr auto kMatchBudget = std::chrono::milliseconds(50);
+
+    // Whether `pattern` is found in the first kMaxMatchBytes of `text`
+    // (whole characters). A pattern too costly for the library to run on a
+    // line counts as no match.
+    bool found(const std::regex &pattern, std::string_view text) {
+      auto flags = std::regex_constants::match_default;
+      if (text.size() > kMaxMatchBytes) {
+        std::size_t end = kMaxMatchBytes;
+        // Never inside a character: continuation bytes are 10xxxxxx.
+        while (end > 0 &&
+               (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80)
+          --end;
+        text = text.substr(0, end);
+        flags |= std::regex_constants::match_not_eol;  // not the line's end
+      }
       try {
-        return std::regex_search(text, pattern);
+        return std::regex_search(text.begin(), text.end(), pattern, flags);
       } catch (const std::regex_error &) {
         return false;
       }
@@ -903,12 +918,18 @@ namespace telnetica::mcp {
     auto       self  = shared_from_this();
     const auto check = [self, seen, pattern] {
       if (pattern) {
-        const auto s = self->transcript_->since(seen->checked);
-        for (const auto &line : s.lines)
+        const auto s     = self->transcript_->since(seen->checked);
+        const auto start = std::chrono::steady_clock::now();
+        seen->checked    = s.first;  // lines dropped meanwhile are gone
+        for (const auto &line : s.lines) {
           if (found(*pattern, line)) {
             seen->matched = true;
             return true;
           }
+          ++seen->checked;
+          if (std::chrono::steady_clock::now() - start >= kMatchBudget)
+            return !self->transcript_->connected();
+        }
         seen->checked = s.end;
         if (!s.partial.empty() && s.partial != seen->partial) {
           seen->partial = s.partial;

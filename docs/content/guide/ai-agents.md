@@ -73,7 +73,7 @@ Telnetica answers each request with a single JSON reply; it does not open event 
 | `list_muds` | Your saved MUDs, with the names of their characters. |
 | `connect` | Connects to a saved MUD by name (with one of its characters, which [logs in by itself](/guide/characters.html)) or to a host and port. Waits until the connection is made or fails and returns the MUD's first lines. It will not drop a session that is live unless the agent asks for that with `replace`. |
 | `disconnect` | Disconnects. |
-| `send` | Sends one command, as if you typed it, and returns the lines that arrive after it: until a regular expression (`wait_for`) matches one, or until a time limit (`timeout_ms`, at most 30 seconds). |
+| `send` | Sends one command, as if you typed it, and returns the lines that arrive after it: until a regular expression (`wait_for`) matches one (in its first 1024 bytes), or until a time limit (`timeout_ms`, at most 30 seconds). |
 | `read_output` | The last lines of the output, up to 500, as plain text. |
 
 The agent drives the same session the window shows. Everything it does appears there: "An AI agent asked to connect." when it connects, then the usual connection messages, and its commands like yours (when "Show sent commands in the output" is on). You can type at the same time.

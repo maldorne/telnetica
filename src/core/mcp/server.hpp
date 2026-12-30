@@ -38,6 +38,9 @@ namespace telnetica::mcp {
   inline constexpr std::size_t               kMaxReplyBytes     = 64 * 1024;
   inline constexpr std::size_t               kMaxReadLines      = 500;
   inline constexpr std::size_t               kMaxPatternBytes   = 1000;
+  // wait_for looks at most at this much of the start of each line:
+  // std::regex can take time quadratic in the length of what it searches.
+  inline constexpr std::size_t               kMaxMatchBytes = 1024;
   inline constexpr std::chrono::milliseconds kMaxWait{30000};
   // An agent counts as present while it made a request this recently.
   inline constexpr std::chrono::seconds kActiveWindow{60};
