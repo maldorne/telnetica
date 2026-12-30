@@ -50,7 +50,7 @@ If the host, port and encoding in the fields match the selected MUD, connecting 
 
 ## Encoding per MUD
 
-Each saved MUD keeps its own encoding. Older MUDs often send Latin-1 or another single-byte encoding; newer ones usually send UTF-8. Characters that the chosen encoding cannot represent are sent as `?`. On macOS the encoding of the current connection is shown next to the MUD's name at the top of the window, for example "Maldorne · UTF-8".
+Each saved MUD keeps its own encoding. Older MUDs often send Latin-1 or another single-byte encoding; Chinese, Japanese and Korean ones GBK, Big5, Shift_JIS, EUC-JP or EUC-KR; newer ones usually send UTF-8. Characters that the chosen encoding cannot represent are sent as `?`. On macOS the encoding of the current connection is shown next to the MUD's name at the top of the window, for example "Maldorne · UTF-8".
 
 The encoding selected on a fresh start, before any connection, comes from "Default encoding" in [Settings](/guide/settings.html).
 
