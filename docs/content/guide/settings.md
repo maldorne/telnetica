@@ -3,7 +3,7 @@ title: Settings
 section: Guide
 nav_order: 4
 ---
-Open the Settings window with Cmd+, (Ctrl+, on Windows and Linux), from the application menu on macOS, or with "Settings" in the command palette. It has four tabs: General, Appearance, Connections and Accessibility.
+Open the Settings window with Cmd+, (Ctrl+, on Windows and Linux), from the application menu on macOS, or with "Settings" in the command palette. It has five tabs: General, Appearance, Connections, Agents and Accessibility.
 
 Each change takes effect at once and is saved straight away. If the settings file cannot be written, the tab shows "Could not save settings."
 
@@ -38,6 +38,20 @@ Below the controls, a preview shows a few lines of sample game text, a prompt an
 **Trusted certificates:** the TLS and wss servers whose certificate you trusted the first time you connected (see [Certificates](/guide/connecting.html#certificates)), one per host and port, with the date you trusted it and the start of its key's fingerprint. "None yet" shows while the list is empty. The note under it says "Certificates you trusted the first time you connected. Remove one to be asked again".
 
 **Remove:** forgets the selected certificate (the Delete key does the same in the list). The next connection to that server asks again. This is how you accept a server's new key after Telnetica refused to connect because it changed. Certificates the system's authorities vouch for never appear here.
+
+## Agents
+
+Lets AI agents, such as Claude Code, use Telnetica through the Model Context Protocol. See [AI agents (MCP)](/guide/ai-agents.html) for how to set one up and what it may do.
+
+**AI agents:** the "Let AI agents use Telnetica" checkbox. It is off by default. The first time you check it, Telnetica warns that many MUDs forbid automated play and asks you to confirm with **Turn On**. The note under it says "Agents on this computer that have the token can connect, send commands and read the output, in this window. They never see passwords".
+
+**Port:** where the agents' server listens, on this computer only, from 1024 to 65535. The default is 5155. Beside it, "Listening on this computer only" while the server runs, "Off" while agents are off, or why it could not start, for example "Port 5155 is in use by another program. Choose another one."
+
+**Address:** the address to give an agent, `http://127.0.0.1:5155/mcp` with the default port.
+
+**Token:** the secret every request must carry. **Copy** puts it on the clipboard; **Regenerate…** makes a new one, after asking, and agents set up with the old one are refused from then on.
+
+**Claude Code:** the command that sets up Claude Code with this address and token, with **Copy**. The note under it says what other clients need: "Other clients: the address, with the header Authorization: Bearer and the token".
 
 ## Accessibility
 
