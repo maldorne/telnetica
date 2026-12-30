@@ -18,12 +18,14 @@
 
 #include "app/characters_dialog.hpp"
 #include "app/command_palette.hpp"
+#include "app/directory_dialog.hpp"
 #include "app/main_frame.hpp"
 #include "app/platform.hpp"
 #include "app/text.hpp"
 #include "app/theme_editor.hpp"
 #include "app/title_band.hpp"
 #include "core/config/paths.hpp"
+#include "core/directory/fetch.hpp"
 #include "core/log/debug_log.hpp"
 #include "core/mcp/token.hpp"
 
@@ -135,6 +137,43 @@ namespace telnetica::app {
         return false;
       }
     }
+
+    // The "directory" scene's directory: made-up MUDs, served without the
+    // network.
+    class FixtureFetcher final : public directory::Fetcher {
+    public:
+      directory::FetchResult fetch(const std::string &,
+                                   const std::atomic<bool> &) override {
+        return {.kind = directory::FetchResult::Kind::Ok, .body = R"({
+  "schema": 1,
+  "muds": [
+    {"name": "Ashen Keep", "host": "ashen.example.net", "port": 4000,
+     "tls_port": 4443, "language": "en", "encoding": "utf-8",
+     "website": "https://ashen.example.net/",
+     "description": "Gothic horror in a besieged fortress. Permadeath for the brave, ghosts for everyone else.",
+     "tags": ["horror", "roleplay", "permadeath"]},
+    {"name": "Brass Meridian", "host": "meridian.example.com", "port": 7777,
+     "wss_url": "wss://meridian.example.com/ws", "language": "en-GB",
+     "description": "Steampunk airships, trade routes and guild politics.",
+     "tags": ["steampunk", "pvp"]},
+    {"name": "Cuentos del Norte", "host": "norte.example.org", "port": 5000,
+     "language": "es", "encoding": "iso-8859-1",
+     "description": "Fantasía épica en español, con clanes y misiones.",
+     "tags": ["fantasy", "español"]},
+    {"name": "Deepwater Station", "host": "deepwater.example.net", "port": 2323,
+     "tls_port": 2324, "language": "en",
+     "description": "Science fiction under the ocean floor, built for screen readers.",
+     "tags": ["sci-fi", "accessible"]},
+    {"name": "Lanterns of Kel", "host": "kel.example.org", "port": 4000,
+     "language": "en", "description": "A cosy hack and slash for newcomers.",
+     "tags": ["fantasy", "hack and slash", "newbie friendly"]},
+    {"name": "Mondo Sommerso", "host": "sommerso.example.it", "port": 6000,
+     "language": "it", "description": "Avventure sottomarine in italiano.",
+     "tags": ["adventure"]}
+  ]
+})"};
+      }
+    };
   }  // namespace
 
   void MainFrame::playDemo(const LaunchOptions &options, std::function<void(bool)> done) {
@@ -245,6 +284,15 @@ namespace telnetica::app {
           after(600, [this, ok, finish] { finish(ok ? this : nullptr); });
         });
       });
+      return;
+    }
+    if (scene == "directory") {
+      // A made-up directory, never fetched; its copy goes to the scene's own
+      // data folder.
+      ctx_.directoryFetcher = std::make_shared<FixtureFetcher>();
+      showForm();
+      after(300, [this] { openDirectory(); });
+      after(1400, [this, finish] { finish(otherWindow(this)); });
       return;
     }
     if (scene == "settings") {

@@ -109,7 +109,8 @@ public:
     context_ =
         std::make_unique<telnetica::app::AppContext>(telnetica::app::AppContext{
             *engine_, *paths, *settings_, *muds_, *themes_,
-            std::move(knownHosts), *secrets_, std::move(problems)});
+            std::move(knownHosts), *secrets_, std::move(problems),
+            telnetica::directory::makeHttpsFetcher()});
     auto *frame = new telnetica::app::MainFrame(*context_);
     if (launch_.exitAfterPaint || !launch_.demoScene.empty())
       telnetica::app::moveToSideDisplay(frame);

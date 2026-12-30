@@ -37,7 +37,7 @@ capture() {
 }
 # The agents scenes turn the agents' server on at port + 5.
 for scene in connect-form characters theme-editor ansi palette settings password \
-  agents agent-settings; do
+  agents agent-settings directory; do
   capture "$scene" "$scene"
 done
 # The readme's picture: the colour scene in Classic VGA with increased contrast.

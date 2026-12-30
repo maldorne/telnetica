@@ -42,13 +42,13 @@ namespace telnetica::app {
   // Shown in place of the output while disconnected. The saved MUDs first
   // (arrows move, Enter connects, Delete removes, context menu: Edit and
   // Delete), then name, host, port and encoding with Connect, Save and Save
-  // as New; the connection type (Telnet, Telnet over TLS, WebSocket wss or
-  // ws) sits beside the port, and a Path field shows under it for
-  // WebSocket. A wss:// or ws:// URL typed in the host field is spread over
-  // the fields. A saved MUD shows its characters in a Character choice,
-  // with Characters… beside it to edit them, and its theme in a Theme
-  // choice. Messages that would be system
-  // lines appear in the notice line under the buttons and are spoken.
+  // as New, and Browse Directory… apart on the left; the connection type
+  // (Telnet, Telnet over TLS, WebSocket wss or ws) sits beside the port, and a
+  // Path field shows under it for WebSocket. A wss:// or ws:// URL typed in the
+  // host field is spread over the fields. A saved MUD shows its characters in a
+  // Character choice, with Characters… beside it to edit them, and its theme in
+  // a Theme choice. Messages that would be system lines appear in the notice
+  // line under the buttons and are spoken.
   class ConnectPanel : public wxPanel {
   public:
     ConnectPanel(wxWindow *parent, config::MudLibrary &muds,
@@ -83,6 +83,8 @@ namespace telnetica::app {
 
     std::function<void(const ConnectRequest &)> onConnect;
     std::function<void()>                       onMudsChanged;
+    // Browse Directory…: opens the shared MUD directory.
+    std::function<void()> onBrowseDirectory;
     // Escape: leaves the form when there is somewhere to go back to; false
     // when there is not, and the key goes on.
     std::function<bool()>                       onCancel;
@@ -147,6 +149,7 @@ namespace telnetica::app {
     wxButton                *connect_;
     wxButton                *save_;
     wxButton                *saveAsNew_;
+    wxButton                    *browse_;
     wxColour                 dim_;  // the host:port column
   };
 

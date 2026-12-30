@@ -22,6 +22,7 @@
 #include "app/app_icon.hpp"
 #include "app/characters_dialog.hpp"
 #include "app/connect_panel.hpp"
+#include "app/directory_dialog.hpp"
 #include "app/input_line.hpp"
 #include "app/output_view.hpp"
 #include "app/platform.hpp"
@@ -64,6 +65,7 @@ namespace telnetica::app {
 
     enum MenuId : int {
       IdNewConnection = wxID_HIGHEST + 1,
+      IdBrowseDirectory,
       IdReconnect,
       IdCharacters,
       IdDisconnect,
@@ -357,6 +359,7 @@ namespace telnetica::app {
       e.Skip();
     });
     form_->onMudsChanged = [this] { rebuildConnectTo(); };
+    form_->onBrowseDirectory = [this] { openDirectory(); };
 
     form_->onConnect = [this](const ConnectRequest &r) {
       // Connecting from the form over a live session is deliberate: no
@@ -444,6 +447,7 @@ namespace telnetica::app {
   void MainFrame::buildMenus() {
     auto *connection = new wxMenu;
     connection->Append(IdNewConnection, tr("New Connection…\tCtrl+N"));
+    connection->Append(IdBrowseDirectory, tr("Browse Directory…"));
     connectTo_ = new wxMenu;
     connection->AppendSubMenu(connectTo_, tr("Connect To"));
     connection->Append(IdCharacters, tr("Characters…"));
@@ -498,6 +502,9 @@ namespace telnetica::app {
     rebuildConnectTo();
 
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { showForm(); }, IdNewConnection);
+    Bind(
+        wxEVT_MENU, [this](wxCommandEvent &) { openDirectory(); },
+        IdBrowseDirectory);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { reconnect(); }, IdReconnect);
     Bind(
         wxEVT_MENU, [this](wxCommandEvent &) { openCharacters(); },
@@ -782,6 +789,22 @@ namespace telnetica::app {
                      form_->reload(id);
                      input_->focus();
                    });
+  }
+
+  void MainFrame::openDirectory() {
+    browseDirectory(
+        this, ctx_.directoryFetcher, ctx_.paths.directoryCacheFile(), ctx_.muds,
+        ctx_.settings.get().defaultEncoding, theme_.dark,
+        [this](const std::string &id) {
+          form_->reload(id);
+          rebuildConnectTo();
+        },
+        [this](const config::Mud &mud) {
+          // Choosing a MUD in the directory over a live session is
+          // deliberate: no confirmation.
+          reconnectAsked_.reset();
+          connect(requestFor(mud));
+        });
   }
 
   void MainFrame::sendWindowSize() {
@@ -1340,6 +1363,8 @@ namespace telnetica::app {
       commands.push_back({wxString::Format(tr("Connect to %s"), fromUtf8(mud.name)), {}, {},
                           [this, id = mud.id] { connectToSaved(id); }});
     commands.push_back({tr("New Connection"), shortcutLabel('N', false), spokenShortcut('N', false), [this] { showForm(); }});
+    commands.push_back(
+        {tr("Browse Directory"), {}, {}, [this] { openDirectory(); }});
     if (const auto *mud = ctx_.muds.find(charactersMudId()))
       // TRANSLATORS: %s is the name of a saved MUD.
       commands.push_back(

@@ -107,6 +107,9 @@ namespace telnetica::app {
     // form while it shows, else the one last connected to; empty for none.
     std::string charactersMudId() const;
     void        openCharacters();
+    // The shared MUD directory, as a sheet: Add saves a MUD in the form's
+    // list, Connect connects to it.
+    void openDirectory();
     // The login for a request with a character that logs in automatically,
     // the password read from the store now.
     std::optional<LoginDetails> loginFor(const ConnectRequest &request);

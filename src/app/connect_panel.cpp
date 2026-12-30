@@ -146,6 +146,10 @@ namespace telnetica::app {
 
     error_ = new wxStaticText(this, wxID_ANY, "");
     error_->Hide();
+    // Made first: it comes first in the button row.
+    // TRANSLATORS: opens the shared directory of MUDs, to pick one.
+    browse_ = new wxButton(this, wxID_ANY, tr("Browse Directory…"));
+    setAccessibleLabel(browse_, tr("Browse Directory…"));
     saveAsNew_ = new wxButton(this, wxID_ANY, tr("Save as New"));
     save_      = new wxButton(this, wxID_ANY, tr("Save"));
     connect_   = new wxButton(this, wxID_OK, tr("Connect"));
@@ -194,7 +198,10 @@ namespace telnetica::app {
     grid->Add(themeLabel_, wxSizerFlags().CenterVertical().Right());
     grid->Add(themeChoice_, wxSizerFlags().Expand());
 
+    // Browse Directory… finds a MUD rather than acting on the fields: apart,
+    // on the left.
     auto *buttons = new wxBoxSizer(wxHORIZONTAL);
+    buttons->Add(browse_);
     buttons->AddStretchSpacer();
     buttons->Add(saveAsNew_, wxSizerFlags().Border(wxRIGHT, 8));
     buttons->Add(save_, wxSizerFlags().Border(wxRIGHT, 8));
@@ -242,6 +249,10 @@ namespace telnetica::app {
     connect_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { submit(); });
     save_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { save(); });
     saveAsNew_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { saveAsNew(); });
+    browse_->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) {
+      if (onBrowseDirectory)
+        onBrowseDirectory();
+    });
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { editSelected(); }, IdEdit);
     Bind(wxEVT_MENU, [this](wxCommandEvent &) { remove(); }, IdDelete);
 

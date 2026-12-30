@@ -9,6 +9,7 @@
 #include "core/config/problem.hpp"
 #include "core/config/settings.hpp"
 #include "core/config/user_themes.hpp"
+#include "core/directory/fetch.hpp"
 #include "core/secrets/secret_store.hpp"
 #include "core/session/engine.hpp"
 
@@ -28,6 +29,9 @@ namespace telnetica::app {
     // the demo scenes.
     secrets::SecretStore               &secrets;
     std::vector<config::ConfigProblem>  problems;  // found at start, shown once
+    // Fetches the MUD directory: over HTTPS, or the demo's fixture; null in
+    // a build without TLS.
+    std::shared_ptr<directory::Fetcher> directoryFetcher{};
   };
 
 }  // namespace telnetica::app
