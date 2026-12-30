@@ -1011,7 +1011,7 @@ namespace telnetica::app {
   void MainFrame::openSettings() {
     if (!settingsWindow_)
       settingsWindow_ = std::make_unique<SettingsWindow>(
-          ctx_.settings, ctx_.paths.sessionLogsDir());
+          ctx_.settings, [this] { showLogsFolder(); });
     settingsWindow_->show(this);
   }
 

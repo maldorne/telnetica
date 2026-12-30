@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Telnetica\n"
 "Report-Msgid-Bugs-To: https://github.com/maldorne/telnetica/issues\n"
-"POT-Creation-Date: 2026-12-30 03:48+0100\n"
+"POT-Creation-Date: 2026-12-30 03:51+0100\n"
 "PO-Revision-Date: 2026-12-14 02:33+0100\n"
 "Last-Translator: Telnetica\n"
 "Language-Team: none\n"
@@ -303,7 +303,7 @@ msgstr "Texto del juego"
 msgid "New Connection…\tCtrl+N"
 msgstr "Nueva conexión…\tCtrl+N"
 
-#: src/app/main_frame.cpp:376 src/app/main_frame.cpp:972
+#: src/app/main_frame.cpp:376 src/app/main_frame.cpp:987
 msgid "Connect To"
 msgstr "Conectar a"
 
@@ -315,12 +315,13 @@ msgstr "Reconectar\tCtrl+R"
 msgid "Disconnect\tCtrl+Shift+D"
 msgstr "Desconectar\tCtrl+Shift+D"
 
-#: src/app/main_frame.cpp:380 src/app/main_frame.cpp:445
-#: src/app/main_frame.cpp:1015
+#: src/app/main_frame.cpp:380 src/app/main_frame.cpp:450
+#: src/app/main_frame.cpp:1031
 msgid "Start Log"
 msgstr "Iniciar registro"
 
-#: src/app/main_frame.cpp:381 src/app/main_frame.cpp:1016
+#: src/app/main_frame.cpp:381 src/app/main_frame.cpp:1033
+#: src/app/settings_window.cpp:203
 msgid "Show Logs Folder"
 msgstr "Mostrar carpeta de registros"
 
@@ -358,7 +359,7 @@ msgstr "Ajustes…\tCtrl+,"
 
 #. TRANSLATORS: the colour scheme of the game text (Paper, Night, ...),
 #. as a menu name and as the screen reader's name for the list.
-#: src/app/main_frame.cpp:407 src/app/settings_window.cpp:306
+#: src/app/main_frame.cpp:407 src/app/settings_window.cpp:302
 msgid "Theme"
 msgstr "Tema"
 
@@ -410,121 +411,121 @@ msgstr "&Visualización"
 msgid "&Help"
 msgstr "Ay&uda"
 
-#: src/app/main_frame.cpp:445 src/app/main_frame.cpp:1013
+#: src/app/main_frame.cpp:450 src/app/main_frame.cpp:1029
 msgid "Stop Log"
 msgstr "Detener registro"
 
-#: src/app/main_frame.cpp:592 src/app/settings_window.cpp:39
+#: src/app/main_frame.cpp:600 src/app/settings_window.cpp:37
 msgid "Could not save settings."
 msgstr "No se han podido guardar los ajustes."
 
-#: src/app/main_frame.cpp:632
+#: src/app/main_frame.cpp:640
 #, c-format
 msgid "Still connected to %s:%u."
 msgstr "Sigues conectado a %s:%u."
 
-#: src/app/main_frame.cpp:652
+#: src/app/main_frame.cpp:660
 msgid "Not connected."
 msgstr "Sin conexión."
 
-#: src/app/main_frame.cpp:701
+#: src/app/main_frame.cpp:709
 msgid "A MUD client."
 msgstr "Un cliente de MUD."
 
-#: src/app/main_frame.cpp:732
+#: src/app/main_frame.cpp:744
 #, c-format
 msgid "Could not create the log file %s."
 msgstr "No se ha podido crear el archivo de registro %s."
 
-#: src/app/main_frame.cpp:744
+#: src/app/main_frame.cpp:757
 #, c-format
 msgid "Logging to %s."
 msgstr "Registrando en %s."
 
-#: src/app/main_frame.cpp:758
+#: src/app/main_frame.cpp:771
 msgid "Logging stopped."
 msgstr "Registro detenido."
 
-#: src/app/main_frame.cpp:773
+#: src/app/main_frame.cpp:787
 #, c-format
 msgid "Could not write to the log file %s, so logging stopped."
 msgstr "No se ha podido escribir en el archivo de registro %s, así que el registro se ha detenido."
 
-#: src/app/main_frame.cpp:792
+#: src/app/main_frame.cpp:807
 #, c-format
 msgid "The server changed the encoding to %s."
 msgstr "El servidor ha cambiado la codificación a %s."
 
-#: src/app/main_frame.cpp:808
+#: src/app/main_frame.cpp:823
 #, c-format
 msgid "Connecting to %s:%u…"
 msgstr "Conectando a %s:%u…"
 
-#: src/app/main_frame.cpp:813 src/app/settings_window.cpp:346
+#: src/app/main_frame.cpp:828 src/app/settings_window.cpp:342
 msgid "Connected."
 msgstr "Conectado."
 
-#: src/app/main_frame.cpp:823
+#: src/app/main_frame.cpp:838
 #, c-format
 msgid "Disconnected from %s:%u."
 msgstr "Desconectado de %s:%u."
 
-#: src/app/main_frame.cpp:846
+#: src/app/main_frame.cpp:861
 msgid "Disconnected."
 msgstr "Desconectado."
 
-#: src/app/main_frame.cpp:848
+#: src/app/main_frame.cpp:863
 #, c-format
 msgid "Host not found: %s."
 msgstr "No se ha encontrado el servidor %s."
 
-#: src/app/main_frame.cpp:850
+#: src/app/main_frame.cpp:865
 #, c-format
 msgid "Connection refused by %s."
 msgstr "%s ha rechazado la conexión."
 
-#: src/app/main_frame.cpp:852
+#: src/app/main_frame.cpp:867
 #, c-format
 msgid "No answer from %s."
 msgstr "%s no responde."
 
-#: src/app/main_frame.cpp:854
+#: src/app/main_frame.cpp:869
 #, c-format
 msgid "%s is unreachable."
 msgstr "No se puede acceder a %s."
 
-#: src/app/main_frame.cpp:856
+#: src/app/main_frame.cpp:871
 msgid "The network is not available."
 msgstr "La red no está disponible."
 
-#: src/app/main_frame.cpp:858
+#: src/app/main_frame.cpp:873
 msgid "The server closed the connection."
 msgstr "El servidor ha cerrado la conexión."
 
-#: src/app/main_frame.cpp:860
+#: src/app/main_frame.cpp:875
 #, c-format
 msgid "The connection to %s was interrupted."
 msgstr "Se ha interrumpido la conexión con %s."
 
-#: src/app/main_frame.cpp:862
+#: src/app/main_frame.cpp:877
 msgid "The compressed stream from the server was corrupted."
 msgstr "El flujo comprimido del servidor llegó dañado."
 
-#: src/app/main_frame.cpp:867
+#: src/app/main_frame.cpp:882
 #, c-format
 msgid "network error %d"
 msgstr "error de red %d"
 
-#: src/app/main_frame.cpp:868
+#: src/app/main_frame.cpp:883
 msgid "a network error"
 msgstr "un error de red"
 
-#: src/app/main_frame.cpp:870
+#: src/app/main_frame.cpp:885
 #, c-format
 msgid "Connection lost: %s."
 msgstr "Se ha perdido la conexión: %s."
 
-#: src/app/main_frame.cpp:871
+#: src/app/main_frame.cpp:886
 #, c-format
 msgid "Could not connect to %s: %s."
 msgstr "No se ha podido conectar a %s: %s."
@@ -532,66 +533,66 @@ msgstr "No se ha podido conectar a %s: %s."
 #. TRANSLATORS: connection status after the MUD's name, in the window
 #. title and for the screen reader ("Maldorne, connecting"). Lower
 #. case; an adjective or participle that fits any MUD name.
-#: src/app/main_frame.cpp:890 src/app/title_band.cpp:50
+#: src/app/main_frame.cpp:905 src/app/title_band.cpp:50
 msgid "connecting"
 msgstr "conectando"
 
 #. TRANSLATORS: connection status after the MUD's name ("Maldorne,
 #. connected"). Lower case.
-#: src/app/main_frame.cpp:895 src/app/title_band.cpp:49
+#: src/app/main_frame.cpp:910 src/app/title_band.cpp:49
 msgid "connected"
 msgstr "conectado"
 
 #. TRANSLATORS: connection status after the MUD's name ("Maldorne,
 #. disconnected"). Lower case.
-#: src/app/main_frame.cpp:900 src/app/title_band.cpp:51
+#: src/app/main_frame.cpp:915 src/app/title_band.cpp:51
 msgid "disconnected"
 msgstr "desconectado"
 
-#: src/app/main_frame.cpp:919 src/app/main_frame.cpp:971
+#: src/app/main_frame.cpp:934 src/app/main_frame.cpp:986
 msgid "No saved MUDs"
 msgstr "No hay MUD guardados"
 
-#: src/app/main_frame.cpp:963 src/app/main_frame.cpp:1009
+#: src/app/main_frame.cpp:978 src/app/main_frame.cpp:1025
 msgid "Disconnect"
 msgstr "Desconectar"
 
-#: src/app/main_frame.cpp:965 src/app/main_frame.cpp:1011
+#: src/app/main_frame.cpp:980 src/app/main_frame.cpp:1027
 msgid "Reconnect"
 msgstr "Reconectar"
 
-#: src/app/main_frame.cpp:973
+#: src/app/main_frame.cpp:988
 msgid "New Connection…"
 msgstr "Nueva conexión…"
 
-#: src/app/main_frame.cpp:993
+#: src/app/main_frame.cpp:1008
 msgid "Could not save the command history."
 msgstr "No se ha podido guardar el historial de comandos."
 
-#: src/app/main_frame.cpp:1005
+#: src/app/main_frame.cpp:1021
 #, c-format
 msgid "Connect to %s"
 msgstr "Conectar a %s"
 
-#: src/app/main_frame.cpp:1007
+#: src/app/main_frame.cpp:1023
 msgid "New Connection"
 msgstr "Nueva conexión"
 
-#: src/app/main_frame.cpp:1023
+#: src/app/main_frame.cpp:1040
 #, c-format
 msgid "Theme: %s"
 msgstr "Tema: %s"
 
-#: src/app/main_frame.cpp:1025
+#: src/app/main_frame.cpp:1042
 msgid "Normal contrast"
 msgstr "Contraste normal"
 
-#: src/app/main_frame.cpp:1026 src/app/settings_window.cpp:333
-#: src/app/settings_window.cpp:334
+#: src/app/main_frame.cpp:1043 src/app/settings_window.cpp:329
+#: src/app/settings_window.cpp:330
 msgid "Increase contrast"
 msgstr "Aumentar contraste"
 
-#: src/app/main_frame.cpp:1028 src/app/settings_window.cpp:528
+#: src/app/main_frame.cpp:1045 src/app/settings_window.cpp:525
 msgid "Settings"
 msgstr "Ajustes"
 
@@ -602,143 +603,144 @@ msgid_plural "%u new lines"
 msgstr[0] "%u línea nueva"
 msgstr[1] "%u líneas nuevas"
 
-#: src/app/settings_window.cpp:180
+#: src/app/settings_window.cpp:166
 msgid "Language:"
 msgstr "Idioma:"
 
-#: src/app/settings_window.cpp:182
+#: src/app/settings_window.cpp:168
 msgid "System default"
 msgstr "Predeterminado del sistema"
 
-#: src/app/settings_window.cpp:185
+#: src/app/settings_window.cpp:171
 msgid "Language"
 msgstr "Idioma"
 
-#: src/app/settings_window.cpp:186
+#: src/app/settings_window.cpp:172
 msgid "Applies after restarting Telnetica"
 msgstr "Se aplica al reiniciar Telnetica"
 
-#: src/app/settings_window.cpp:188
+#: src/app/settings_window.cpp:174
 msgid "Default encoding:"
 msgstr "Codificación predeterminada:"
 
-#: src/app/settings_window.cpp:192
+#: src/app/settings_window.cpp:178
 msgid "Default encoding"
 msgstr "Codificación predeterminada"
 
-#: src/app/settings_window.cpp:194
+#: src/app/settings_window.cpp:180
 msgid "Scrollback:"
 msgstr "Líneas guardadas:"
 
-#: src/app/settings_window.cpp:201
+#: src/app/settings_window.cpp:187
 msgid "Scrollback lines"
 msgstr "Líneas de texto guardadas"
 
-#: src/app/settings_window.cpp:204
+#: src/app/settings_window.cpp:190
 msgid "lines"
 msgstr "líneas"
 
-#: src/app/settings_window.cpp:206 src/app/settings_window.cpp:207
+#: src/app/settings_window.cpp:192 src/app/settings_window.cpp:193
 msgid "Show sent commands in the output"
 msgstr "Mostrar los comandos enviados en el texto del juego"
 
-#: src/app/settings_window.cpp:208
+#: src/app/settings_window.cpp:194
 msgid "Applies to the next connection"
 msgstr "Se aplica a la próxima conexión"
 
-#: src/app/settings_window.cpp:210
+#: src/app/settings_window.cpp:196
 msgid "Logging:"
 msgstr "Registro:"
 
-#: src/app/settings_window.cpp:211 src/app/settings_window.cpp:212
+#: src/app/settings_window.cpp:197 src/app/settings_window.cpp:198
 msgid "Log every session"
 msgstr "Registrar todas las sesiones"
 
-#. TRANSLATORS: %s is a folder, such as ~/Library/Application
-#. Support/Telnetica/logs.
-#: src/app/settings_window.cpp:215
-#, c-format
-msgid "Plain text files in %s"
-msgstr "Archivos de texto sin formato en %s"
+#: src/app/settings_window.cpp:199
+msgid "Plain text files in the logs folder"
+msgstr "Archivos de texto sin formato en la carpeta de registros"
 
-#: src/app/settings_window.cpp:302
+#: src/app/settings_window.cpp:200
+msgid "Show Folder"
+msgstr "Mostrar carpeta"
+
+#: src/app/settings_window.cpp:298
 msgid "Theme:"
 msgstr "Tema:"
 
-#: src/app/settings_window.cpp:308
+#: src/app/settings_window.cpp:304
 msgid "Font:"
 msgstr "Tipo de letra:"
 
-#: src/app/settings_window.cpp:310
+#: src/app/settings_window.cpp:306
 #, c-format
 msgid "Default (%s)"
 msgstr "Predeterminado (%s)"
 
-#: src/app/settings_window.cpp:318
+#: src/app/settings_window.cpp:314
 msgid "Font"
 msgstr "Tipo de letra"
 
-#: src/app/settings_window.cpp:320
+#: src/app/settings_window.cpp:316
 msgid "Size:"
 msgstr "Tamaño:"
 
-#: src/app/settings_window.cpp:325
+#: src/app/settings_window.cpp:321
 msgid "Font size"
 msgstr "Tamaño de letra"
 
-#: src/app/settings_window.cpp:328
+#: src/app/settings_window.cpp:324
 msgid "points"
 msgstr "puntos"
 
-#: src/app/settings_window.cpp:332
+#: src/app/settings_window.cpp:328
 msgid "Contrast:"
 msgstr "Contraste:"
 
-#: src/app/settings_window.cpp:336
+#: src/app/settings_window.cpp:332
 msgid "Use System Setting"
 msgstr "Usar ajuste del sistema"
 
-#: src/app/settings_window.cpp:342
+#: src/app/settings_window.cpp:338
 msgid "Preview"
 msgstr "Vista previa"
 
-#: src/app/settings_window.cpp:413
+#: src/app/settings_window.cpp:409
 msgid "Follows the macOS setting"
 msgstr "Sigue el ajuste de macOS"
 
-#: src/app/settings_window.cpp:414 src/app/settings_window.cpp:417
+#: src/app/settings_window.cpp:410 src/app/settings_window.cpp:413
 msgid "Set for Telnetica"
 msgstr "Ajustado solo para Telnetica"
 
-#: src/app/settings_window.cpp:416
+#: src/app/settings_window.cpp:412
 msgid "Follows the system setting"
 msgstr "Sigue el ajuste del sistema"
 
-#: src/app/settings_window.cpp:441
+#: src/app/settings_window.cpp:437
 msgid "VoiceOver:"
 msgstr "VoiceOver:"
 
-#: src/app/settings_window.cpp:442 src/app/settings_window.cpp:443
+#: src/app/settings_window.cpp:438 src/app/settings_window.cpp:439
 msgid "Announce new lines with VoiceOver"
 msgstr "Leer las líneas nuevas con VoiceOver"
 
-#: src/app/settings_window.cpp:445
+#: src/app/settings_window.cpp:441
 msgid "Screen reader:"
 msgstr "Lector de pantalla:"
 
-#: src/app/settings_window.cpp:446 src/app/settings_window.cpp:447
+#: src/app/settings_window.cpp:442 src/app/settings_window.cpp:443
 msgid "Announce new lines with the screen reader"
 msgstr "Leer las líneas nuevas con el lector de pantalla"
 
-#: src/app/settings_window.cpp:449
+#: src/app/settings_window.cpp:445
 msgid "New game text is read aloud as it arrives"
 msgstr "El texto nuevo del juego se lee en voz alta a medida que llega"
 
-#: src/app/settings_window.cpp:494
+#: src/app/settings_window.cpp:491
 msgid "Appearance"
 msgstr "Aspecto"
 
-#: src/app/settings_window.cpp:511
+#: src/app/settings_window.cpp:508
 msgid "Accessibility"
 msgstr "Accesibilidad"
 

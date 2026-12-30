@@ -15,13 +15,11 @@
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
-#include <wx/utils.h>
 
 #include "app/output_view.hpp"
 #include "app/platform.hpp"
 #include "app/text.hpp"
 #include "app/theme.hpp"
-#include "core/config/paths.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/model/number_field.hpp"
 #include "core/text/ansi.hpp"
@@ -160,22 +158,10 @@ namespace telnetica::app {
       std::vector<std::shared_ptr<NumberField>> numbers_;
     };
 
-    // A folder as the user would write it: the home folder as "~", except
-    // on Windows, where that means nothing.
-    wxString folderText(const std::filesystem::path &dir) {
-      wxString text = wxString::FromUTF8(config::pathToUtf8(dir));
-#ifndef __WXMSW__
-      const wxString home = wxGetHomeDir();
-      if (!home.empty() && text.StartsWith(home + "/"))
-        text = "~" + text.Mid(home.length());
-#endif
-      return text;
-    }
-
     class GeneralPanel final : public Page {
     public:
       GeneralPanel(wxWindow *parent, config::SettingsStore &settings,
-                   const std::filesystem::path &logsDir)
+                   std::function<void()> showLogsFolder)
           : Page(parent, settings) {
         auto *languageLabel = new wxStaticText(this, wxID_ANY, tr("Language:"));
         language_ = new wxChoice(this, wxID_ANY);
@@ -210,11 +196,12 @@ namespace telnetica::app {
         auto *loggingLabel = new wxStaticText(this, wxID_ANY, tr("Logging:"));
         log_ = new wxCheckBox(this, wxID_ANY, tr("Log every session"));
         setAccessibleLabel(log_, tr("Log every session"));
-        // TRANSLATORS: %s is a folder, such as ~/Library/Application
-        // Support/Telnetica/logs.
-        auto *logsNote =
-            note(this, wxString::Format(tr("Plain text files in %s"),
-                                        folderText(logsDir)));
+        auto *logsNote = note(this, tr("Plain text files in the logs folder"));
+        auto *showFolder =
+            new wxButton(this, wxID_ANY, tr("Show Folder"), wxDefaultPosition,
+                         wxDefaultSize, wxBU_EXACTFIT);
+        showFolder->SetWindowVariant(wxWINDOW_VARIANT_SMALL);
+        setAccessibleLabel(showFolder, tr("Show Logs Folder"));
 
         auto *grid = new wxFlexGridSizer(2, wxSize(10, 10));
         row(grid, languageLabel, language_);
@@ -231,8 +218,12 @@ namespace telnetica::app {
         grid->AddSpacer(0);
         grid->Add(nextConnection);
         row(grid, loggingLabel, log_);
+        auto *logsNoteRow = new wxBoxSizer(wxHORIZONTAL);
+        logsNoteRow->Add(logsNote, wxSizerFlags().CenterVertical());
+        logsNoteRow->Add(showFolder,
+                         wxSizerFlags().CenterVertical().Border(wxLEFT, 8));
         grid->AddSpacer(0);
-        grid->Add(logsNote);
+        grid->Add(logsNoteRow);
         auto *outer = new wxBoxSizer(wxVERTICAL);
         outer->Add(grid, wxSizerFlags().Border(wxALL, 20));
         addError(outer, 20);
@@ -257,6 +248,11 @@ namespace telnetica::app {
           const bool on = log_->GetValue();
           change([on](config::Settings &s) { s.logSessions = on; });
         });
+        showFolder->Bind(wxEVT_BUTTON,
+                         [show = std::move(showLogsFolder)](wxCommandEvent &) {
+                           if (show)
+                             show();
+                         });
         show(settings_.get());
       }
 
@@ -478,16 +474,17 @@ namespace telnetica::app {
 
     class GeneralPage final : public wxStockPreferencesPage {
     public:
-      GeneralPage(config::SettingsStore &s, std::filesystem::path logsDir)
+      GeneralPage(config::SettingsStore &s,
+                  std::function<void()>  showLogsFolder)
           : wxStockPreferencesPage(Kind_General), settings_(s),
-            logsDir_(std::move(logsDir)) {}
+            showLogsFolder_(std::move(showLogsFolder)) {}
       wxWindow *CreateWindow(wxWindow *parent) override {
-        return new GeneralPanel(parent, settings_, logsDir_);
+        return new GeneralPanel(parent, settings_, showLogsFolder_);
       }
 
     private:
       config::SettingsStore &settings_;
-      std::filesystem::path  logsDir_;
+      std::function<void()>  showLogsFolder_;
     };
 
     class AppearancePage final : public wxPreferencesPage {
@@ -526,11 +523,11 @@ namespace telnetica::app {
 
   }  // namespace
 
-  SettingsWindow::SettingsWindow(config::SettingsStore       &settings,
-                                 const std::filesystem::path &logsDir)
+  SettingsWindow::SettingsWindow(config::SettingsStore &settings,
+                                 std::function<void()>  showLogsFolder)
       : editor_(std::make_unique<wxPreferencesEditor>(tr("Settings"))) {
     // The editor owns its pages.
-    editor_->AddPage(new GeneralPage(settings, logsDir));
+    editor_->AddPage(new GeneralPage(settings, std::move(showLogsFolder)));
     editor_->AddPage(new AppearancePage(settings));
     editor_->AddPage(new AccessibilityPage(settings));
   }
