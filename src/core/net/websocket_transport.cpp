@@ -81,7 +81,7 @@ namespace telnetica::net {
                     if constexpr (kSecure)
                       self->tlsHandshake(handler);
                     else
-                      self->upgrade(handler);
+                      handler({}, ConnectStep::Done);
                   });
             });
       }
@@ -122,6 +122,12 @@ namespace telnetica::net {
         return certificate_ ? &*certificate_ : nullptr;
       }
 
+      // The upgrade request goes only now, after the certificate is
+      // trusted: it carries the path, which may hold a secret.
+      void asyncOpen(ConnectHandler handler) override {
+        upgrade(handler);
+      }
+
     private:
 #ifdef TELNETICA_TLS
       void tlsHandshake(const ConnectHandler &handler) {
@@ -143,7 +149,7 @@ namespace telnetica::net {
                       ConnectStep::Handshake);
                   return;
                 }
-                self->upgrade(handler);
+                handler({}, ConnectStep::Done);
               });
         }
       }

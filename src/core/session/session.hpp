@@ -170,6 +170,7 @@ namespace telnetica {
 
   private:
     void doConnect(ConnectOptions options);
+    void        open();
     void        connected();
     void        checkCertificate();
     void        doTrust(const net::CertificateInfo &certificate, bool trust);

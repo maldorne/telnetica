@@ -62,10 +62,18 @@ namespace telnetica::net {
 
     virtual ~Transport() = default;
 
-    // Resolves the host, connects, and sets up what runs over the
-    // connection. The handler gets the step that failed, or Done.
+    // Resolves the host, connects, and sets up TLS over the connection
+    // when it has it. The handler gets the step that failed, or Done.
+    // Nothing of the user's is sent yet: the certificate is checked next.
     virtual void asyncConnect(std::string host, std::uint16_t port,
                               ConnectHandler handler) = 0;
+    // After asyncConnect, once the certificate (if any) is trusted: opens
+    // what runs over the connection, the WebSocket handshake for a
+    // WebSocket. The handler gets the step that failed, or Done. Nothing
+    // to open by default: Done at once.
+    virtual void asyncOpen(ConnectHandler handler) {
+      handler({}, ConnectStep::Done);
+    }
     // Reads some bytes into `buffer`, which must outlive the operation.
     virtual void asyncRead(boost::asio::mutable_buffer buffer,
                            IoHandler                   handler) = 0;

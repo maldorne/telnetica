@@ -177,12 +177,10 @@ namespace telnetica {
     });
   }
 
-  void Session::trustCertificate(net::CertificateInfo certificate,
-                                 bool                 trust) {
-    asio::post(io_, [self = shared_from_this(),
-                     certificate = std::move(certificate), trust] {
-      self->doTrust(certificate, trust);
-    });
+  void Session::trustCertificate(net::CertificateInfo certificate, bool trust) {
+    asio::post(io_,
+               [self = shared_from_this(), certificate = std::move(certificate),
+                trust] { self->doTrust(certificate, trust); });
   }
 
   void Session::setWindowSize(unsigned columns, unsigned rows) {
@@ -293,8 +291,23 @@ namespace telnetica {
           if (self->transport_->certificate())
             self->checkCertificate();
           else
-            self->connected();
+            self->open();
         });
+  }
+
+  // The connection is up and trusted: what runs over it is opened (the
+  // WebSocket handshake), and only then is the session connected.
+  void Session::open() {
+    const auto gen = generation_;
+    transport_->asyncOpen([self = shared_from_this(),
+                           gen](const error_code &ec, net::ConnectStep step) {
+      if (gen != self->generation_)
+        return;
+      if (step == net::ConnectStep::Done)
+        self->connected();
+      else
+        self->fail(upgradeFailureFor(ec), ec);
+    });
   }
 
   void Session::connected() {
@@ -321,7 +334,7 @@ namespace telnetica {
       log::write("tls", certificate.verified()
                             ? "certificate verified by the system"
                             : "certificate matches the pinned key");
-      connected();
+      open();
       return;
     case net::TrustDecision::Changed:
       log::write("tls", "certificate key differs from the pinned one: " +
@@ -352,7 +365,8 @@ namespace telnetica {
                            .fingerprint = pendingTrust_->fingerprint}))
       log::write("tls", "the pinned key could not be saved");
     log::write("tls", "certificate trusted by the user");
-    connected();
+    pendingTrust_.reset();  // answered: a second answer changes nothing
+    open();
   }
 
   void Session::startRead() {

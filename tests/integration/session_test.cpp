@@ -675,7 +675,8 @@ TEST_CASE("a certificate not trusted ends the attempt and pins nothing") {
   f.connect();
   REQUIRE(f.recorder->waitFor(
       [](const auto &s) { return !s.certificates.empty(); }));
-  f.session->trustCertificate(f.recorder->snapshot().certificates.back(), false);
+  f.session->trustCertificate(f.recorder->snapshot().certificates.back(),
+                              false);
   CHECK(f.recorder->waitFor(
       lastState(SessionState::Disconnected, Failure::CertificateRejected)));
   CHECK_FALSE(f.hosts->find("127.0.0.1", f.mud.tlsPort()));
@@ -851,7 +852,8 @@ TEST_CASE("wss refused by the user, or to a telnet port, does not connect") {
     f.connect(telnetica::TransportKind::Wss);
     REQUIRE(f.recorder->waitFor(
         [](const auto &s) { return !s.certificates.empty(); }));
-    f.session->trustCertificate(f.recorder->snapshot().certificates.back(), false);
+    f.session->trustCertificate(f.recorder->snapshot().certificates.back(),
+                                false);
     CHECK(f.recorder->waitFor(
         lastState(SessionState::Disconnected, Failure::CertificateRejected)));
     CHECK_FALSE(f.hosts->find("127.0.0.1", f.mud.wsPort()));
@@ -861,6 +863,35 @@ TEST_CASE("wss refused by the user, or to a telnet port, does not connect") {
     f.connect(telnetica::TransportKind::Wss, "/", f.mud.port());
     CHECK(f.recorder->waitFor(
         lastState(SessionState::Disconnected, Failure::TlsHandshake)));
+  }
+}
+
+TEST_CASE("over wss nothing is sent before the certificate is trusted") {
+  // The server answers the upgrade request to /forbidden with 403: a
+  // request sent before the trust decision would end the attempt that way.
+  SUBCASE("a new certificate is asked about before the upgrade") {
+    WsFixture f;
+    f.connect(telnetica::TransportKind::Wss, "/forbidden?secret=1");
+    REQUIRE(f.recorder->waitFor(
+        [](const auto &s) { return !s.certificates.empty(); }, 2s));
+    CHECK_FALSE(f.recorder->waitFor(
+        lastState(SessionState::Disconnected, Failure::WebSocketForbidden),
+        300ms));
+    f.session->trustCertificate(f.recorder->snapshot().certificates.back(),
+                                true);
+    CHECK(f.recorder->waitFor(
+        lastState(SessionState::Disconnected, Failure::WebSocketForbidden)));
+  }
+  SUBCASE("a changed key is refused before the upgrade") {
+    WsFixture   f;
+    std::string other;
+    for (int i = 0; i < 32; ++i)
+      other += i ? ":00" : "00";
+    f.hosts->add(
+        {.host = "127.0.0.1", .port = f.mud.wsPort(), .fingerprint = other});
+    f.connect(telnetica::TransportKind::Wss, "/forbidden?secret=1");
+    CHECK(f.recorder->waitFor(
+        lastState(SessionState::Disconnected, Failure::CertificateChanged)));
   }
 }
 
