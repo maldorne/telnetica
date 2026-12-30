@@ -44,4 +44,21 @@ namespace telnet {
     inline constexpr std::uint8_t Gmcp            = 201;
   }  // namespace opt
 
+  // TTYPE subnegotiation commands (RFC 1091).
+  namespace ttype {
+    inline constexpr std::uint8_t Is   = 0;
+    inline constexpr std::uint8_t Send = 1;
+  }  // namespace ttype
+
+  // CHARSET subnegotiation commands (RFC 2066).
+  namespace charset {
+    inline constexpr std::uint8_t Request        = 1;
+    inline constexpr std::uint8_t Accepted       = 2;
+    inline constexpr std::uint8_t Rejected       = 3;
+    inline constexpr std::uint8_t TtableIs       = 4;
+    inline constexpr std::uint8_t TtableRejected = 5;
+    inline constexpr std::uint8_t TtableAck      = 6;
+    inline constexpr std::uint8_t TtableNak      = 7;
+  }  // namespace charset
+
 }  // namespace telnet
