@@ -3,16 +3,9 @@ title: Telnet
 section: Reference
 nav_order: 1
 ---
-Telnetica speaks plain telnet over TCP. Option negotiation follows RFC 1143, so a server that asks for the same option twice does not cause a loop. In Phase 1 the client accepts only three requests and refuses every other option:
+Telnetica speaks plain telnet over TCP. Option negotiation follows RFC 1143, so a server that asks for the same option twice does not cause a loop. Telnetica never asks for an option itself: it answers what the server asks, accepts the options listed in [Telnet options](/reference/telnet-options.html) and refuses every other one. Subnegotiations for options it does not support are read and ignored.
 
-- **Echo from the server.** When the server says it will echo (WILL ECHO), it is usually asking for a password. Telnetica stops showing what you type, and sends the line whole, without splitting it at `;`. Local echo comes back when the server turns echo off.
-- **Suppress go-ahead**, in both directions.
-
-Telnetica never asks for an option itself. Subnegotiations are read and ignored. A GA (go ahead) or EOR (end of record) from the server marks the text before it as a prompt.
-
-The table lists the options Telnetica knows by name and what it does when the server asks for each.
-
-<!-- generated:telnet-options -->
+A GA (go ahead) or EOR (end of record) from the server marks the text before it as a prompt.
 
 ## Specifications
 

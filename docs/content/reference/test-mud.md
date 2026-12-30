@@ -1,7 +1,7 @@
 ---
 title: Test MUD
 section: Reference
-nav_order: 2
+nav_order: 3
 ---
 The test MUD is a small local server with one scenario per feature the client must handle. It is useful for trying Telnetica without a real MUD, and for checking a change by hand. It listens on `127.0.0.1` only, so other machines cannot reach it.
 
@@ -28,9 +28,11 @@ After connecting you get the list of scenarios and a `> ` prompt. Type a scenari
 | `prompt` | Two prompts without a line break: `HP 100> ` ended by GA, then `Mana 50> ` ended by EOR. |
 | `flood [lines]` | Numbered lines with some colour, 20000 by default and at most 1000000. Useful for scrolling and scrollback limits. |
 | `disconnect` | Five lines, then half a sentence with no line end, then the server closes the connection. |
-| `telnet` | Unusual negotiation: asks for terminal type, GMCP and window size, sends a NOP and a GMCP message, a subnegotiation that never ends, and an unknown command, with text in between. Then it reports whether the client accepted or refused each option. Telnetica refuses all three. |
+| `telnet` | Unusual negotiation: asks for terminal type, GMCP and window size, sends a NOP and a GMCP message, a subnegotiation that never ends, and an unknown command, with text in between. Then it reports whether the client accepted or refused each option. Telnetica accepts terminal type and window size, and refuses GMCP. |
+| `telnet-options [charsets]` | Asks for window size, terminal type, character set and end of record, then reports what it got: the window size and how many times the client has sent it, the first four terminal type names, the client's answer to a character set request offering *charsets* (names separated by spaces, `UTF-8` when none) and whether end of record was accepted. When the client accepts a character set, sample lines in it follow, as `encodings` sends them. Run it again after resizing the window to see the new size. |
 | `encodings` | The list of encodings by name. |
 | `encodings <id>` | Sample lines in English, Spanish, French, German, Polish, Russian, Greek and Turkish, plus box drawing characters, sent in that encoding. Set the client to the same encoding first. Characters the encoding cannot hold arrive as `?`. |
+| `say <text>` | `You say: ` and the text, sent back exactly as it arrived. Useful to check the client encodes what you type in the expected encoding. |
 | `help` | The list of scenarios again. |
 | `quit` | `Bye.`, then the server closes the connection. |
 

@@ -18,6 +18,8 @@ New lines are also spoken as they arrive, so you can follow the game without mov
 
 To stop new lines from being spoken, turn off "Announce new lines with VoiceOver" in the Accessibility tab of [Settings](/guide/settings.html). The output can still be read with the VoiceOver cursor.
 
+When VoiceOver is running as you connect, Telnetica tells MUDs that ask for the terminal type that a screen reader is in use (the screen reader flag of [MTTS](/reference/telnet-options.html)). A MUD that reads it can adapt what it sends, for example by leaving out maps drawn with characters.
+
 Other things VoiceOver reads:
 
 - The input line is named "Command". In [password mode](/guide/playing.html) it is named "Password".
