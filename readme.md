@@ -46,6 +46,8 @@ What works today:
 - Themes, a theme editor and a theme per MUD.
 - Plain-text session logs.
 - A browser for the shared MUD directory.
+- A notice when a new release is out (checked once a day; it can be
+  turned off).
 - An MCP server so AI agents can drive the client and the MUD it is
   connected to, off by default.
 

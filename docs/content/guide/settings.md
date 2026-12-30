@@ -7,7 +7,7 @@ Open the Settings window with Cmd+, (Ctrl+, on Windows and Linux), from the appl
 
 Each change takes effect at once and is saved straight away. If the settings file cannot be written, the tab shows "Could not save settings."
 
-![The General tab of the Settings window, with Language, Default encoding, Scrollback, Show sent commands in the output and Log every session](/static/screenshots/settings.png)
+![The General tab of the Settings window, with Language, Default encoding, Scrollback, Show sent commands in the output, Log every session and Check for updates at startup](/static/screenshots/settings.png)
 
 ## General
 
@@ -20,6 +20,8 @@ Each change takes effect at once and is saved straight away. If the settings fil
 **Show sent commands in the output:** shows each command you send in the game output, in a dimmed colour. It is on by default. Commands typed in password mode are never shown. The note under it says "Applies to the next connection". When it is on, [session logs](/guide/logging.html) include the commands too.
 
 **Logging:** the "Log every session" checkbox. When it is on, each connection from the next one on is saved to a plain text file. The note under it says "Plain text files in the logs folder", and its "Show Folder" button opens that folder. It is off by default. See [Logging](/guide/logging.html).
+
+**Updates:** the "Check for updates at startup" checkbox. It is on by default. The note under it says "Asks GitHub once a day whether a newer version is out". See [Updates](#updates).
 
 ## Appearance
 
@@ -58,6 +60,18 @@ Lets AI agents, such as Claude Code, use Telnetica through the Model Context Pro
 **VoiceOver:** the "Announce new lines with VoiceOver" checkbox. When it is on and VoiceOver is running, new game text is read aloud as it arrives. The note under it says "New game text is read aloud as it arrives". It is on by default.
 
 On Windows and Linux the label is "Screen reader:" and the checkbox reads "Announce new lines with the screen reader". It has no effect there yet. See [Accessibility](/guide/accessibility.html).
+
+## Updates
+
+Telnetica tells you when a newer release is published. It only tells you: downloading and installing it is up to you.
+
+**At start:** while "Check for updates at startup" is on, Telnetica checks in the background when it starts, at most once a day. If a newer release is out, a "Software Update" window says "Telnetica *new version* is available — you have *your version*.", with the release notes and three buttons: **Download** opens the release's page on GitHub in your browser, **Remind Me Later** (or Escape) closes the window until the next check, and **Skip This Version** stops announcing that release at start (a later one is announced again). The window waits until no dialog is open. When there is nothing new, or the check fails (for example offline), nothing is shown; a failed check is tried again at the next start.
+
+**When you ask:** choose Check for Updates… in the application menu on macOS (in the Help menu on Windows and Linux), or "Check for Updates" in the [command palette](/guide/keyboard.html#command-palette). It always answers: the same window when there is a newer release, even one you skipped; "You're up to date" otherwise; or "Could not check for updates" with the reason.
+
+**What is sent:** a single HTTPS request to `api.github.com`, for the list of Telnetica's releases (`/repos/maldorne/telnetica/releases`), with the certificate verified against the system's trusted authorities. GitHub sees your IP address, as with any visit to a web page. Nothing else is sent: no identifier, no settings, nothing about your MUDs. Pre-releases count as releases while Telnetica is in early development.
+
+**Turning it off:** uncheck "Check for updates at startup". Setting the environment variable `TELNETICA_NO_UPDATE_CHECK` (to any value) turns off every check, the menu item's included. When the last check happened, and the release you skipped, are kept in `update-check.toml` in Telnetica's [data folder](/getting-started.html#where-settings-live).
 
 ## Where settings are kept
 
