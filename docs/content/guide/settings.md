@@ -65,6 +65,8 @@ On Windows and Linux the label is "Screen reader:" and the checkbox reads "Annou
 
 Telnetica tells you when a newer release is published. It only tells you: downloading and installing it is up to you.
 
+![The Software Update window: "Telnetica 0.2.0 is available — you have 0.1.1.", the release notes, and the buttons Skip This Version, Remind Me Later and Download](/static/screenshots/software-update.png)
+
 **At start:** while "Check for updates at startup" is on, Telnetica checks in the background when it starts, at most once a day. If a newer release is out, a "Software Update" window says "Telnetica *new version* is available — you have *your version*.", with the release notes and three buttons: **Download** opens the release's page on GitHub in your browser, **Remind Me Later** (or Escape) closes the window until the next check, and **Skip This Version** stops announcing that release at start (a later one is announced again). The window waits until no dialog is open. When there is nothing new, or the check fails (for example offline), nothing is shown; a failed check is tried again at the next start.
 
 **When you ask:** choose Check for Updates… in the application menu on macOS (in the Help menu on Windows and Linux), or "Check for Updates" in the [command palette](/guide/keyboard.html#command-palette). It always answers: the same window when there is a newer release, even one you skipped; "You're up to date" otherwise; or "Could not check for updates" with the reason.
