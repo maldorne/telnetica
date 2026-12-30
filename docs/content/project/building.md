@@ -15,6 +15,8 @@ Telnetica can be built from its source code on a Mac. This is the way to try ver
 
 TLS connections need OpenSSL 3. To build without them (no "Telnet over TLS" or "WebSocket (wss)" in the connection form; plain WebSocket stays), configure with `xmake f --tls=n` before building. On Linux the build uses the system's OpenSSL (`libssl-dev` on Debian and Ubuntu); on macOS and Windows it compiles its own and links it in.
 
+On Linux, characters' passwords go to the Secret Service through the system's libsecret (`libsecret-1-dev` on Debian and Ubuntu), found with pkg-config. Without it the app still builds, with no password store: characters log in with their name only.
+
 ## Build
 
 ```

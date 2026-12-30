@@ -19,7 +19,7 @@ On Windows and Linux, Ctrl instead of Cmd.
 
 </aside>
 
-![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection, Path and Encoding fields and the Save as New, Save and Connect buttons; a WebSocket MUD is selected](/static/screenshots/connect-form.png)
+![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection, Path, Encoding and Character fields and the Save as New, Save and Connect buttons; a WebSocket MUD is selected, with its character Mira](/static/screenshots/connect-form.png)
 
 ## The connection form
 
@@ -31,10 +31,11 @@ The form has these fields:
 - **Connection**, next to the port: "Telnet", "Telnet over TLS", "WebSocket (wss)" or "WebSocket (ws)". See [Connection types](#connection-types).
 - **Path**, only for WebSocket: the path of the address, such as `/ws`. Empty means `/`. See [WebSocket](#websocket).
 - **Encoding**: how the MUD's text is turned into characters, in both directions. See [Encodings](/reference/encodings.html) for the list.
+- **Character**, only for a saved MUD: "None" or one of the MUD's characters, with **Characters…** next to it to add and edit them. Connecting with a character logs in with it. See [Characters and auto-login](/guide/characters.html).
 
 Press Enter in any field, or click "Connect", to connect. The form hides and the game output takes its place, with the input line under it. If you did not type a name, the host is used as the name.
 
-On the next launch the form is filled in again: the MUD you last connected to is selected, or, if it was not a saved MUD, its host, port, connection type, path and encoding are filled in.
+On the next launch the form is filled in again: the MUD you last connected to is selected, with the character you connected with, or, if it was not a saved MUD, its host, port, connection type, path and encoding are filled in.
 
 ## Connection types
 
@@ -91,7 +92,7 @@ When you have saved MUDs, they appear in a list under "Saved MUDs" at the top of
 - **Delete**: right-click a row and choose "Delete", or select it and press Delete (Backspace on a Mac keyboard). There is no confirmation.
 - **Undo a deletion**: press Cmd+Z (Ctrl+Z on Windows and Linux) while the list has the focus. The form shows "Deleted *name*. ⌘Z to undo" after a deletion, and "Restored *name*." after the undo. Only the last deleted MUD can be restored, and only until you delete another one.
 
-After saving, the form shows "Saved". Saved MUDs also appear in Connection > Connect To and in the [command palette](/guide/keyboard.html).
+After saving, the form shows "Saved". Saved MUDs also appear in Connection > Connect To and in the [command palette](/guide/keyboard.html). Each saved MUD can keep the [characters](/guide/characters.html) you play on it, with their passwords in your system's password store; saving the MUD's fields keeps them.
 
 If the host, port, connection type, path and encoding in the fields match the selected MUD, connecting uses that saved MUD and its own command history. If you changed any of them, the connection is treated as a new, unsaved one.
 

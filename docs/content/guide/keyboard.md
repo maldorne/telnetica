@@ -24,6 +24,7 @@ Clicking outside the palette also closes it. After a command runs, or after Esca
 The palette offers:
 
 - "Connect to *name*" for each saved MUD.
+- "Characters on *name*", for the MUD selected in the form, or the one you last connected to.
 - "New Connection" (Cmd+N).
 - "Disconnect" (Cmd+Shift+D), while connected or connecting.
 - "Reconnect" (Cmd+R), after the first connection.
@@ -53,7 +54,7 @@ The palette offers:
 | Cmd+- | View > Smaller |
 | Cmd+0 | View > Actual Size |
 
-These menu items have no shortcut: Connection > Connect To, Connection > Start Log (Stop Log while logging), Connection > Show Logs Folder, View > Theme, View > Increase Contrast, View > Scroll to End, Help > Show Debug Log and About Telnetica.
+These menu items have no shortcut: Connection > Connect To, Connection > Characters…, Connection > Start Log (Stop Log while logging), Connection > Show Logs Folder, View > Theme, View > Increase Contrast, View > Scroll to End, Help > Show Debug Log and About Telnetica.
 
 Cmd+R asks for a second press when you are still connected. Cmd+W closes the window in front, which may be the Settings window.
 

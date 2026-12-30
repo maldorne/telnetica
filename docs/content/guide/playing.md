@@ -78,4 +78,8 @@ In password mode:
 - Nothing is stored in the history, and nothing is shown in the output.
 - The field cannot be copied or cut.
 
-The input line returns to normal when the MUD shows typing again, or when the connection ends. Telnetica never stores passwords.
+The input line returns to normal when the MUD shows typing again, or when the connection ends. Telnetica never stores what you type in password mode.
+
+Some MUDs ask for the password without hiding what you type. When a prompt has the word "password", "contraseña" or "clave" in it and the MUD left its echo on, the input line switches to password mode for the next line all the same, and the output shows dots in its place. See [Passwords asked for with the echo on](/guide/characters.html#passwords-asked-for-with-the-echo-on).
+
+To have Telnetica type the name and password for you, save them as a [character](/guide/characters.html) of the MUD; the password then goes to your system's password store.

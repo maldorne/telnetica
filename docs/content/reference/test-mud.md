@@ -14,7 +14,7 @@ xmake run telnetica-testmud          # port 4000
 xmake run telnetica-testmud 4111     # another port, if 4000 is taken
 ```
 
-The command is `telnetica-testmud [port [tls-port [ws-port]]]`, with port 4000 when none is given. It prints the address it listens on and runs until you stop it with Ctrl-C. Then connect Telnetica to host `127.0.0.1` and that port. Several connections can be open at once.
+The command is `telnetica-testmud [port [tls-port [ws-port [login-port]]]]`, with port 4000 when none is given. It prints the address it listens on and runs until you stop it with Ctrl-C. Then connect Telnetica to host `127.0.0.1` and that port. Several connections can be open at once.
 
 ## TLS
 
@@ -48,6 +48,20 @@ The game travels in binary WebSocket messages, as MUD web clients send it. The p
 
 A request that is not a WebSocket handshake (a web browser opening the address) gets 426 Upgrade Required.
 
+## Login
+
+Two more ports ask for a name and a password before the scenarios, the way MUDs do, to try [auto-login](/guide/characters.html#how-auto-login-works): *login-port*, or the first port plus 23 when it is not given (4023 for 4000), and the port after it (4024).
+
+```
+Login on 127.0.0.1:4023 (password with the echo off) and 127.0.0.1:4024 (with the echo on)
+```
+
+1. "By what name are you known? ", with no GA after it: a prompt only because it stays unchanged. An empty line asks again; so does the name `nobody`, after "There is no one by that name.", which is how a second name prompt looks.
+2. "Password: ". On *login-port* the server turns its echo off and ends the prompt with GA; on the port after it, the echo stays on and there is no GA.
+3. Any password is accepted: "Welcome, *name*. Your password has *n* characters.", then the list of scenarios.
+
+Save a MUD with host `127.0.0.1` and one of these ports, add a character with any password, and connect with it.
+
 ## Scenarios
 
 After connecting you get the list of scenarios and a `> ` prompt. Type a scenario's name and press Return.
@@ -57,6 +71,7 @@ After connecting you get the list of scenarios and a `> ` prompt. Type a scenari
 | `ansi` | The 16 colours as text and background, a 256-colour grid, a truecolour gradient, a colour in the colon form (`38:2::r:g:b`), the attributes bold, dim, italic, underline, blink, reverse, conceal and strike, then sequences that should not show: clear screen, hide cursor and a window title. |
 | `room` | A short moment of play in the eight basic colours, bright and bold: a room with its exits, a tell, a guild channel, a fight and a prompt. The theme pictures in [Themes](/guide/themes.html) show it. |
 | `echo` | A `Password:` prompt with the server echo turned on, so typing is hidden. After you answer, echo goes off and the server says how many characters it got. |
+| `password-plain` | A `Password:` prompt ended by GA, with the echo left on, as some MUDs ask: Telnetica hides the next line all the same. The server says how many characters it got. |
 | `prompt` | Two prompts without a line break: `HP 100> ` ended by GA, then `Mana 50> ` ended by EOR. |
 | `flood [lines]` | Numbered lines with some colour, 20000 by default and at most 1000000. Useful for scrolling and scrollback limits. |
 | `disconnect` | Five lines, then half a sentence with no line end, then the server closes the connection. |

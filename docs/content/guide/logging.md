@@ -20,7 +20,7 @@ When a log starts, the game output shows "Logging to *file*." with the full path
 - The game text as it appears in the output, without colours or other formatting.
 - Telnetica's own messages, such as "Connected." or "The server closed the connection."
 - The commands you send, each on its own line after "> ", when "Show sent commands in the output" is on in Settings. A prompt the command was typed after goes on the line above it.
-- Never the commands typed in password mode.
+- Never the commands typed in password mode, nor a password sent by [auto-login](/guide/characters.html). A password the MUD asked for without hiding it appears as dots, as in the output.
 
 A prompt or any other unfinished line is written once it is complete: when more text follows it, when you send a command after it, or when the connection closes.
 
