@@ -606,25 +606,29 @@ namespace telnetica::mcp {
             200, rpcError(id, kInvalidParams, "arguments must be an object"));
       const json::object &arguments =
           args && args->is_object() ? args->as_object() : empty;
-      // The reply may come now or after a wait.
-      std::optional<json::object> immediate;
-      bool                        sync = true;
-      auto later = std::make_shared<std::function<void(HttpResponse)>>(done);
+      // The reply may come now or after a wait. The state is shared, not
+      // on this frame: a later reply runs after answer() has returned.
+      struct Pending {
+        std::optional<json::object> immediate;
+        bool                        sync = true;
+      };
+      auto pending = std::make_shared<Pending>();
+      auto later   = std::make_shared<std::function<void(HttpResponse)>>(done);
       const bool known = callTool(
           name->as_string(), arguments,
-          [&immediate, &sync, later, id](json::object result) {
-            if (sync)
-              immediate = std::move(result);
+          [pending, later, id](json::object result) {
+            if (pending->sync)
+              pending->immediate = std::move(result);
             else
               (*later)(jsonResponse(200, rpcResult(id, std::move(result))));
           });
-      sync = false;
+      pending->sync = false;
       if (!known)
         return jsonResponse(
             200, rpcError(id, kInvalidParams,
                           "Unknown tool: " + std::string(name->as_string())));
-      if (immediate)
-        return jsonResponse(200, rpcResult(id, std::move(*immediate)));
+      if (pending->immediate)
+        return jsonResponse(200, rpcResult(id, std::move(*pending->immediate)));
       *waiting = true;
       return {};
     }
