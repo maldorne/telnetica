@@ -3,7 +3,7 @@ title: Connecting
 section: Guide
 nav_order: 0
 ---
-Telnetica opens on the connection form. You can connect to any host and port straight away, or save the MUDs you play so they are one click away next time. Connections use plain telnet, telnet inside an encrypted TLS connection when the MUD offers it, or WebSocket, the way MUD web clients connect.
+Telnetica opens on the connection form. You can connect to any host and port straight away, pick a MUD from the shared [MUD directory](#the-mud-directory), or save the MUDs you play so they are one click away next time. Connections use plain telnet, telnet inside an encrypted TLS connection when the MUD offers it, or WebSocket, the way MUD web clients connect.
 
 <aside class="quick">
 
@@ -13,13 +13,14 @@ Telnetica opens on the connection form. You can connect to any host and port str
 - **Cmd+R**: reconnect
 - **Cmd+Shift+D**: disconnect
 - **Cmd+Z**: undo a deletion
+- **Browse Directory…**: find a MUD to play
 - **Port**: empty means 4000 (4443 for TLS, 443 for wss, 80 for ws)
 
 On Windows and Linux, Ctrl instead of Cmd.
 
 </aside>
 
-![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection, Path, Encoding, Character and Theme fields and the Save as New, Save and Connect buttons; a WebSocket MUD is selected, with its character Mira](/static/screenshots/connect-form.png)
+![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection, Path, Encoding, Character and Theme fields and the Browse Directory…, Save as New, Save and Connect buttons; a WebSocket MUD is selected, with its character Mira](/static/screenshots/connect-form.png)
 
 ## The connection form
 
@@ -37,6 +38,28 @@ The form has these fields:
 Press Enter in any field, or click "Connect", to connect. The form hides and the game output takes its place, with the input line under it. If you did not type a name, the host is used as the name.
 
 On the next launch the form is filled in again: the MUD you last connected to is selected, with the character you connected with, or, if it was not a saved MUD, its host, port, connection type, path and encoding are filled in.
+
+## The MUD directory
+
+Don't know where to play yet? "Browse Directory…", at the left of the form's buttons (also in the Connection menu and the [command palette](/guide/keyboard.html#command-palette)), opens a list of MUDs shared by the Telnetica project, with what each one is about.
+
+![The MUD Directory sheet: a search field, a list of MUDs with their language and tags, the selected MUD's description, address, encoding and website beside it, and the Add to Saved MUDs, Close and Connect buttons](/static/screenshots/directory.png)
+
+- **Search**: type in the search field to narrow the list. Every word you type must appear in the MUD's name, tags, language or description; case and accents are ignored. Down or Enter moves to the list.
+- **Details**: selecting a MUD shows its description, the address Telnetica would connect to, its encoding and its website (click it to open it in your browser).
+- **Connect** (or Enter, or a double-click on the row): connects to the selected MUD without saving it.
+- **Add to Saved MUDs**: saves it in your [saved MUDs](#saved-muds), with its description and website in the MUD's notes, and leaves the sheet open so you can add more. If you already have a saved MUD with the same name, nothing is added and the sheet says so: rename yours first.
+- **Close** or Escape closes the sheet.
+
+A MUD offering several ways in is saved with the best one your copy of Telnetica supports: [WebSocket](#websocket) (wss) when the MUD lists a web client address, else telnet over TLS when it lists a TLS port, else plain telnet. The encoding is the MUD's, or your default encoding when it names none.
+
+The directory is downloaded only when you open the sheet, never when Telnetica starts, and at most once a day: a copy is kept in the data folder and used until the next day. While it downloads, a spinning indicator shows "Loading the directory…". Above the list the sheet may say:
+
+- "The directory has not been published yet.": the list is still being put together. Try again another day.
+- "Could not update the directory (*reason*). Showing the copy from *date*.": you are offline, or the server could not be reached; the last copy downloaded is shown.
+- "Could not load the directory: *reason*.": it could not be downloaded and there is no copy yet.
+
+The download is always checked against the authorities your computer trusts (never trust on first use). Builds of Telnetica made without TLS cannot download it, and the sheet says so. The format of the directory, for anyone who wants to add a MUD to it, is described in [MUD directory format](/reference/mud-directory.html).
 
 ## Connection types
 

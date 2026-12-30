@@ -26,6 +26,7 @@ The palette offers:
 - "Connect to *name*" for each saved MUD.
 - "Characters on *name*", for the MUD selected in the form, or the one you last connected to.
 - "New Connection" (Cmd+N).
+- "Browse Directory", to open the [MUD directory](/guide/connecting.html#the-mud-directory).
 - "Disconnect" (Cmd+Shift+D), while connected or connecting.
 - "Reconnect" (Cmd+R), after the first connection.
 - "Start Log" while connected or connecting, or "Stop Log" while a log is being written. See [Logging](/guide/logging.html).
@@ -54,7 +55,7 @@ The palette offers:
 | Cmd+- | View > Smaller |
 | Cmd+0 | View > Actual Size |
 
-These menu items have no shortcut: Connection > Connect To, Connection > Characters…, Connection > Start Log (Stop Log while logging), Connection > Show Logs Folder, View > Theme, View > Increase Contrast, View > Scroll to End, Help > Show Debug Log and About Telnetica.
+These menu items have no shortcut: Connection > Browse Directory…, Connection > Connect To, Connection > Characters…, Connection > Start Log (Stop Log while logging), Connection > Show Logs Folder, View > Theme, View > Increase Contrast, View > Scroll to End, Help > Show Debug Log and About Telnetica.
 
 Cmd+R asks for a second press when you are still connected. Cmd+W closes the window in front, which may be the Settings window.
 
@@ -90,3 +91,13 @@ Up and Down do nothing in password mode. See [Playing](/guide/playing.html) for 
 | Cmd+Z | Restore the last deleted MUD, when the list has the focus |
 
 See [Connecting](/guide/connecting.html) for more about saved MUDs.
+
+## MUD directory
+
+| Key | Action |
+| --- | --- |
+| Tab, Shift+Tab | Move between the search field, the list and the buttons |
+| Down or Enter, in the search field | Move to the list |
+| Up, Down | Move through the MUDs, when the list has the focus |
+| Enter | Connect to the selected MUD |
+| Escape | Close the directory |
