@@ -12,7 +12,10 @@ class wxWindow;
 
 namespace telnetica::app {
 
-  // Settings (Cmd+,): General, Appearance, Connections and Accessibility.
+  class AgentService;
+
+  // Settings (Cmd+,): General, Appearance, Connections, Agents and
+  // Accessibility.
   // Every change is applied at once through the settings store (and the
   // known hosts, for Connections); there is no OK or Cancel.
   // The window is kept between openings, so it reopens on the last tab.
@@ -22,7 +25,7 @@ namespace telnetica::app {
     SettingsWindow(config::SettingsStore              &settings,
                    config::ThemeLibrary               &themes,
                    std::shared_ptr<config::KnownHosts> knownHosts,
-                   std::function<void()>               showLogsFolder);
+                   AgentService &agents, std::function<void()> showLogsFolder);
     ~SettingsWindow();
 
     void show(wxWindow *parent);

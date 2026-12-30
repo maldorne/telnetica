@@ -310,6 +310,7 @@ namespace telnetica::app {
   MainFrame::~MainFrame() {
     gridTimer_.Stop();
     logTimer_.Stop();
+    agentTimer_.Stop();
     unwatchDisplayOptions(displayToken_);
   }
 
@@ -401,11 +402,25 @@ namespace telnetica::app {
     output_->onSystemLine = [this](const StyledLine &line) {
       sessionLog_.commitPartial();
       sessionLog_.append(line);
+      if (agents_) {
+        agents_->transcript().commitPartial();
+        agents_->transcript().append(line.text);
+      }
     };
     input_->onFocusChanged = [this](bool focused) {
       inputFocused_ = focused;
       paintSeparator();
     };
+
+    // AI agents: started now if Settings has them on.
+    agents_ = std::make_unique<AgentService>(ctx_.settings, ctx_.secrets,
+                                             ctx_.paths.agentTokenFile(),
+                                             agentActions());
+    agentTimer_.SetOwner(this);
+    Bind(
+        wxEVT_TIMER, [this](wxTimerEvent &) { updateAgentMark(); },
+        agentTimer_.GetId());
+    agentTimer_.Start(1000);
 
     buildMenus();
     applySettings(ctx_.settings.get());
@@ -872,13 +887,16 @@ namespace telnetica::app {
   }
 
   void MainFrame::onLines(std::vector<StyledLine> lines) {
-    for (const auto &line : lines)
+    for (const auto &line : lines) {
       sessionLog_.append(line);
+      agents_->transcript().append(line.text);
+    }
     output_->appendLines(std::move(lines));
   }
 
   void MainFrame::onPartial(StyledLine line) {
     sessionLog_.setPartial(line);
+    agents_->transcript().setPartial(line.text);
     output_->setPartial(std::move(line));
   }
 
@@ -957,6 +975,7 @@ namespace telnetica::app {
   }
 
   void MainFrame::onEcho(bool hidden) {
+    inputHidden_ = hidden;
     input_->setPasswordMode(hidden);
   }
 
@@ -1044,9 +1063,11 @@ namespace telnetica::app {
   void MainFrame::onState(SessionState state, Failure failure, NetworkError error) {
     const bool wasConnected = state_ == SessionState::Connected;
     state_ = state;
+    agents_->transcript().setConnected(state == SessionState::Connected);
     switch (state) {
     case SessionState::Connecting:
       running_.started();
+      lastFailure_ = Failure::None;
       // The MUD's own theme, or the global one, from now on.
       setSessionPreset(running_.current() ? running_.current()->preset
                                           : std::string());
@@ -1085,6 +1106,8 @@ namespace telnetica::app {
                               reconnectHint());
       }
       stopLog();
+      lastFailure_ = failure;
+      inputHidden_ = false;
       input_->setPasswordMode(false);
       // The MUD's theme ends with its session; a connection that follows
       // brings its own.
@@ -1168,8 +1191,11 @@ namespace telnetica::app {
 
   void MainFrame::updateTitle() {
     const ConnectRequest *r = running_.current();
+    // TRANSLATORS: after the title while an AI agent uses Telnetica
+    // ("Maldorne, connected, AI agent").
+    const wxString agent = agentShown_ ? ", " + tr("AI agent") : wxString();
     if (!r) {
-      SetTitle("Telnetica");
+      SetTitle("Telnetica" + agent);
       band_->setStatus(std::nullopt);
       return;
     }
@@ -1196,9 +1222,12 @@ namespace telnetica::app {
     const auto    *info = encoding::findEncoding(
         encoding_.empty() ? r->options.encoding : encoding_);
 #ifdef __WXOSX__
-    SetTitle(name + ", " + status);  // hidden; read by VoiceOver and the Window menu
+    SetTitle(name + ", " + status +
+             agent);  // hidden; read by VoiceOver and the Window menu
 #else
-    SetTitle(name + wxString::FromUTF8(" · ") + status);
+    SetTitle(name + wxString::FromUTF8(" · ") + status +
+             (agentShown_ ? wxString::FromUTF8(" · ") + tr("AI agent")
+                          : wxString()));
 #endif
     band_->setStatus(TitleStatus{state_, name,
                                  info ? fromUtf8(info->id).Upper() : wxString(),
@@ -1222,17 +1251,7 @@ namespace telnetica::app {
     const auto *mud = ctx_.muds.find(mudId);
     if (!mud)
       return;
-    ConnectRequest request;
-    request.options.host          = mud->host;
-    request.options.port          = mud->port;
-    request.options.encoding      = mud->encoding;
-    request.options.transport     = mud->transport;
-    request.options.path          = mud->path;
-    request.options.subprotocol   = mud->subprotocol;
-    request.mudId                 = mud->id;
-    request.name                  = mud->name;
-    request.character          = characterFor(*mud, ctx_.settings.get().last);
-    request.preset                = mud->preset;
+    const ConnectRequest  request = requestFor(*mud);
     const bool live = state_ != SessionState::Disconnected;
     const ConnectRequest *running = running_.current();
     if (live && running && running->mudId == mud->id) {
@@ -1245,6 +1264,21 @@ namespace telnetica::app {
       reconnectAsked_.reset();
     }
     connect(request);
+  }
+
+  ConnectRequest MainFrame::requestFor(const config::Mud &mud) const {
+    ConnectRequest request;
+    request.options.host        = mud.host;
+    request.options.port        = mud.port;
+    request.options.encoding    = mud.encoding;
+    request.options.transport   = mud.transport;
+    request.options.path        = mud.path;
+    request.options.subprotocol = mud.subprotocol;
+    request.mudId               = mud.id;
+    request.name                = mud.name;
+    request.character           = characterFor(mud, ctx_.settings.get().last);
+    request.preset              = mud.preset;
+    return request;
   }
 
   // The band matches the system title bar; the usable area below it keeps
@@ -1295,7 +1329,7 @@ namespace telnetica::app {
   void MainFrame::openSettings() {
     if (!settingsWindow_)
       settingsWindow_ = std::make_unique<SettingsWindow>(
-          ctx_.settings, ctx_.themes, ctx_.knownHosts,
+          ctx_.settings, ctx_.themes, ctx_.knownHosts, *agents_,
           [this] { showLogsFolder(); });
     settingsWindow_->show(this);
   }
@@ -1382,6 +1416,8 @@ namespace telnetica::app {
     storeHistory();
     logTimer_.Stop();
     sessionLog_.close();  // a write error there is past telling
+    agentTimer_.Stop();
+    agents_->shutdown();  // before the session goes: no agent drives it now
     if (session_) {
       session_->disconnect();
       session_.reset();

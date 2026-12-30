@@ -31,7 +31,16 @@ namespace telnetica::app {
     Bind(wxEVT_PAINT, &TitleBand::onPaint, this);
     Bind(wxEVT_LEFT_DOWN, &TitleBand::onLeftDown, this);
     Bind(wxEVT_LEFT_DCLICK, &TitleBand::onDoubleClick, this);
+    Bind(wxEVT_MOTION, &TitleBand::onMotion, this);
   }
+
+  namespace {
+    wxString agentTip() {
+      return tr("An AI agent is using Telnetica: it can connect, send "
+                "commands and read the output. Turn it off in Settings, "
+                "Agents.");
+    }
+  }  // namespace
 
   void TitleBand::setTheme(const Theme &theme) {
     theme_ = theme;
@@ -40,9 +49,32 @@ namespace telnetica::app {
 
   void TitleBand::setStatus(std::optional<TitleStatus> status) {
     status_ = std::move(status);
-    // Before the first connection the band is empty, and screen readers skip
-    // it.
-    if (status_) {
+    updateAccessibleText();
+    Refresh();
+  }
+
+  void TitleBand::setAgent(bool present) {
+    if (present == agent_)
+      return;
+    agent_ = present;
+    if (!agent_ && tipShown_) {
+      UnsetToolTip();
+      tipShown_ = false;
+    }
+    updateAccessibleText();
+    announce(this, present ? tr("An AI agent is using Telnetica")
+                           : tr("The AI agent has stopped"));
+    Refresh();
+  }
+
+  // Before the first connection the band is empty, and screen readers skip
+  // it, unless an agent is there.
+  void TitleBand::updateAccessibleText() {
+    const wxString agent = tr("an AI agent is using Telnetica");
+    if (!status_ && agent_) {
+      makeAccessibleText(this, tr("Connection status"));
+      setAccessibleText(this, wxString::FromUTF8("Telnetica, ") + agent);
+    } else if (status_) {
       makeAccessibleText(this, tr("Connection status"));
       setAccessibleText(
           this, status_->name + ", " +
@@ -60,12 +92,12 @@ namespace telnetica::app {
                     (status_->encoding.empty() ? wxString()
                                                : ", " + status_->encoding) +
                     (status_->transport.empty() ? wxString()
-                                                : ", " + status_->transport));
+                                                : ", " + status_->transport) +
+                    (agent_ ? ", " + agent : wxString()));
     } else {
       setAccessibleText(this, wxString());
       hideFromAccessibility(this);
     }
-    Refresh();
   }
 
   bool TitleBand::fitTitleBar() {
@@ -82,7 +114,20 @@ namespace telnetica::app {
     wxAutoBufferedPaintDC dc(this);
     dc.SetBackground(wxBrush(theme_.background));
     dc.Clear();
-    hit_ = wxRect();
+    hit_       = wxRect();
+    agentRect_ = wxRect();
+    if (agent_) {
+      // TRANSLATORS: a small mark in the title bar while an AI agent uses
+      // Telnetica. One short word.
+      const wxString mark = tr("Agent");
+      dc.SetFont(GetFont().Smaller());
+      const wxSize size   = dc.GetTextExtent(mark);
+      const wxSize client = GetClientSize();
+      const int    x      = client.x - size.x - FromDIP(12);
+      dc.SetTextForeground(theme_.accent);
+      dc.DrawText(mark, x, (client.y - size.y) / 2);
+      agentRect_ = wxRect(x - 4, 0, size.x + 8, client.y);
+    }
     if (!status_)
       return;
     const wxString symbol = statusSymbol(status_->state);
@@ -111,6 +156,20 @@ namespace telnetica::app {
       return;
     }
     dragWindow(this);
+  }
+
+  // The mark's tooltip, only over the mark: elsewhere the band drags the
+  // window.
+  void TitleBand::onMotion(wxMouseEvent &event) {
+    const bool over = agent_ && agentRect_.Contains(event.GetPosition());
+    if (over != tipShown_) {
+      if (over)
+        SetToolTip(agentTip());
+      else
+        UnsetToolTip();
+      tipShown_ = over;
+    }
+    event.Skip();
   }
 
   void TitleBand::onDoubleClick(wxMouseEvent &event) {

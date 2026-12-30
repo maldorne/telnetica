@@ -9,6 +9,7 @@
 #include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/choice.h>
+#include <wx/clipbrd.h>
 #include <wx/dataview.h>
 #include <wx/fontenum.h>
 #include <wx/msgdlg.h>
@@ -20,12 +21,14 @@
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 
+#include "app/agent_service.hpp"
 #include "app/output_view.hpp"
 #include "app/platform.hpp"
 #include "app/text.hpp"
 #include "app/theme.hpp"
 #include "app/theme_editor.hpp"
 #include "core/encoding/encoding.hpp"
+#include "core/mcp/server.hpp"
 #include "core/model/number_field.hpp"
 
 namespace telnetica::app {
@@ -584,6 +587,228 @@ namespace telnetica::app {
       wxCheckBox *announce_;
     };
 
+    // AI agents (MCP): off by default. Turning it on the first time warns
+    // that many MUDs forbid automated play. The token and what a client
+    // needs to connect are shown to copy.
+    class AgentsPanel final : public Page {
+    public:
+      AgentsPanel(wxWindow *parent, config::SettingsStore &settings,
+                  AgentService &agents)
+          : Page(parent, settings), agents_(agents) {
+        auto *enableLabel = new wxStaticText(this, wxID_ANY, tr("AI agents:"));
+        enable_ =
+            new wxCheckBox(this, wxID_ANY, tr("Let AI agents use Telnetica"));
+        setAccessibleLabel(enable_, tr("Let AI agents use Telnetica"));
+        auto *what = note(this, tr("Agents on this computer that have the "
+                                   "token can connect, send commands and "
+                                   "read the output, in this window. They "
+                                   "never see passwords"));
+        what->Wrap(FromDIP(420));
+
+        auto *portLabel = new wxStaticText(this, wxID_ANY, tr("Port:"));
+        port_           = new wxSpinCtrl(
+            this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize,
+            wxSP_ARROW_KEYS | wxTE_PROCESS_ENTER, config::kMinAgentPort,
+            config::kMaxAgentPort, config::kDefaultAgentPort);
+        portField_ = numberField(port_, tr("Port"), [this](int n) {
+          change([n](config::Settings &s) { s.agentPort = n; });
+        });
+        state_     = note(this, wxString());
+
+        auto *addressLabel = new wxStaticText(this, wxID_ANY, tr("Address:"));
+        address_           = readOnly(wxDefaultSize);
+        setAccessibleLabel(address_, tr("Address"));
+
+        auto *tokenLabel = new wxStaticText(this, wxID_ANY, tr("Token:"));
+        token_           = readOnly(FromDIP(wxSize(300, -1)));
+        setAccessibleLabel(token_, tr("Token"));
+        auto *copyToken = smallButton(tr("Copy"), tr("Copy Token"));
+        auto *regenerate =
+            smallButton(tr("Regenerate…"), tr("Regenerate Token…"));
+
+        // TRANSLATORS: the label of a command to copy into Claude Code, a
+        // product name.
+        auto *claudeLabel =
+            new wxStaticText(this, wxID_ANY, tr("Claude Code:"));
+        claude_ =
+            new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition,
+                           FromDIP(wxSize(420, 64)),
+                           wxTE_MULTILINE | wxTE_READONLY | wxTE_WORDWRAP);
+        setAccessibleLabel(claude_, tr("Command for Claude Code"));
+        auto *copyClaude = smallButton(tr("Copy"), tr("Copy Command"));
+        auto *others     = note(this, tr("Other clients: the address, with the "
+                                         "header Authorization: Bearer and the "
+                                         "token"));
+        others->Wrap(FromDIP(420));
+
+        auto *grid = new wxFlexGridSizer(2, wxSize(10, 10));
+        row(grid, enableLabel, enable_);
+        grid->AddSpacer(0);
+        grid->Add(what);
+        auto *portRow = new wxBoxSizer(wxHORIZONTAL);
+        portRow->Add(port_, wxSizerFlags().CenterVertical());
+        portRow->Add(state_, wxSizerFlags().CenterVertical().Border(wxLEFT, 8));
+        grid->Add(portLabel, wxSizerFlags().CenterVertical().Right());
+        grid->Add(portRow);
+        row(grid, addressLabel, address_);
+        auto *tokenRow = new wxBoxSizer(wxHORIZONTAL);
+        tokenRow->Add(token_, wxSizerFlags().CenterVertical());
+        tokenRow->Add(copyToken,
+                      wxSizerFlags().CenterVertical().Border(wxLEFT, 6));
+        tokenRow->Add(regenerate,
+                      wxSizerFlags().CenterVertical().Border(wxLEFT, 6));
+        grid->Add(tokenLabel, wxSizerFlags().CenterVertical().Right());
+        grid->Add(tokenRow);
+        grid->Add(claudeLabel, wxSizerFlags().Top().Right().Border(wxTOP, 3));
+        auto *claudeRow = new wxBoxSizer(wxVERTICAL);
+        claudeRow->Add(claude_);
+        claudeRow->Add(copyClaude, wxSizerFlags().Border(wxTOP, 6));
+        grid->Add(claudeRow);
+        grid->AddSpacer(0);
+        grid->Add(others);
+        auto *outer = new wxBoxSizer(wxVERTICAL);
+        outer->Add(grid, wxSizerFlags().Border(wxALL, 20));
+        addError(outer, 20);
+        SetSizerAndFit(outer);
+
+        enable_->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent &) { toggle(); });
+        copyToken->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) {
+          copy(token_->GetValue(), tr("Copied the token"));
+        });
+        copyClaude->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) {
+          copy(claude_->GetValue(), tr("Copied the command"));
+        });
+        regenerate->Bind(wxEVT_BUTTON,
+                         [this](wxCommandEvent &) { regenerateToken(); });
+        agentsToken_ = agents_.subscribe([this] { show(settings_.get()); });
+        show(settings_.get());
+      }
+      ~AgentsPanel() override {
+        agents_.unsubscribe(agentsToken_);
+      }
+
+    private:
+      wxTextCtrl *readOnly(wxSize size) {
+        auto *text = new wxTextCtrl(this, wxID_ANY, wxEmptyString,
+                                    wxDefaultPosition, size, wxTE_READONLY);
+        return text;
+      }
+
+      wxButton *smallButton(const wxString &label, const wxString &spoken) {
+        auto *b = new wxButton(this, wxID_ANY, label, wxDefaultPosition,
+                               wxDefaultSize, wxBU_EXACTFIT);
+        b->SetWindowVariant(wxWINDOW_VARIANT_SMALL);
+        setAccessibleLabel(b, spoken);
+        return b;
+      }
+
+      void copy(const wxString &text, const wxString &done) {
+        if (text.empty() || !wxTheClipboard->Open())
+          return;
+        wxTheClipboard->SetData(new wxTextDataObject(text));
+        wxTheClipboard->Close();
+        announce(this, done);
+      }
+
+      // The first time, a warning to accept before agents are let in.
+      void toggle() {
+        const bool on = enable_->GetValue();
+        if (on && !settings_.get().agentsNoticeShown) {
+          wxMessageDialog ask(this, tr("Let AI agents use Telnetica?"),
+                              tr("AI Agents"),
+                              wxYES_NO | wxNO_DEFAULT | wxICON_WARNING);
+          ask.SetExtendedMessage(
+              tr("Many MUDs forbid automated play: bots, scripts or programs "
+                 "that play for you. Read the rules of each MUD before you "
+                 "let an agent play there; breaking them can get your "
+                 "characters banned.\n\nEverything an agent does shows in "
+                 "the window, and agents never see passwords."));
+          ask.SetYesNoLabels(tr("Turn On"), tr("Cancel"));
+          if (ask.ShowModal() != wxID_YES) {
+            enable_->SetValue(false);
+            return;
+          }
+        }
+        change([on](config::Settings &s) {
+          s.agentsEnabled = on;
+          if (on)
+            s.agentsNoticeShown = true;
+        });
+      }
+
+      void regenerateToken() {
+        wxMessageDialog ask(this, tr("Make a new token?"), tr("AI Agents"),
+                            wxYES_NO | wxNO_DEFAULT | wxICON_WARNING);
+        ask.SetExtendedMessage(tr("Agents set up with the current token will "
+                                  "be refused until they are given the new "
+                                  "one."));
+        ask.SetYesNoLabels(tr("Make New Token"), tr("Cancel"));
+        if (ask.ShowModal() != wxID_YES)
+          return;
+        if (agents_.regenerateToken())
+          announce(this, tr("Made a new token"));
+        else
+          announce(this, tr("Could not save a new token."));
+        show(settings_.get());
+      }
+
+      void show(const config::Settings &s) override {
+        enable_->SetValue(s.agentsEnabled);
+        showNumber(portField_, s.agentPort);
+        const wxString url = wxString::Format(
+            "http://127.0.0.1:%d%s", s.agentPort, fromUtf8(mcp::kEndpoint));
+        address_->ChangeValue(url);
+        const wxString token = fromUtf8(agents_.token());
+        token_->ChangeValue(token);
+        claude_->ChangeValue("claude mcp add --transport http telnetica " +
+                             url + " --header \"Authorization: Bearer " +
+                             token + "\"");
+        wxString state;
+        if (token.empty())
+          state = tr("Could not read or save the token, so agents cannot "
+                     "connect.");
+        else if (!s.agentsEnabled)
+          state = tr("Off");
+        else
+          switch (agents_.problem()) {
+          case AgentService::Problem::None:
+            state = agents_.running() ? tr("Listening on this computer only")
+                                      : wxString();
+            break;
+          case AgentService::Problem::PortInUse:
+            state = wxString::Format(tr("Port %d is in use by another "
+                                        "program. Choose another one."),
+                                     agents_.port());
+            break;
+          case AgentService::Problem::Network:
+            state = wxString::Format(tr("Could not listen on port %d: "
+                                        "network error %d."),
+                                     agents_.port(), agents_.networkError());
+            break;
+          case AgentService::Problem::Token:
+            state = tr("Could not read or save the token, so agents cannot "
+                       "connect.");
+            break;
+          }
+        if (state != state_->GetLabel()) {
+          state_->SetLabel(state);
+          Layout();
+          if (agents_.problem() != AgentService::Problem::None)
+            announce(this, state);
+        }
+      }
+
+      AgentService &agents_;
+      int           agentsToken_ = 0;
+      wxCheckBox   *enable_;
+      wxSpinCtrl   *port_;
+      NumberField  *portField_ = nullptr;
+      wxStaticText *state_;
+      wxTextCtrl   *address_;
+      wxTextCtrl   *token_;
+      wxTextCtrl   *claude_;
+    };
+
     // The servers whose certificate was trusted on first use, with Remove:
     // the way to accept a server's new key.
     class ConnectionsPanel final : public wxPanel {
@@ -761,6 +986,25 @@ namespace telnetica::app {
       config::ThemeLibrary  &themes_;
     };
 
+    class AgentsPage final : public wxPreferencesPage {
+    public:
+      AgentsPage(config::SettingsStore &s, AgentService &agents)
+          : settings_(s), agents_(agents) {}
+      wxString GetName() const override {
+        return tr("Agents");
+      }
+      wxBitmapBundle GetIcon() const override {
+        return systemSymbol("sparkles");
+      }
+      wxWindow *CreateWindow(wxWindow *parent) override {
+        return new AgentsPanel(parent, settings_, agents_);
+      }
+
+    private:
+      config::SettingsStore &settings_;
+      AgentService          &agents_;
+    };
+
     class AccessibilityPage final : public wxPreferencesPage {
     public:
       explicit AccessibilityPage(config::SettingsStore &s) : settings_(s) {}
@@ -783,12 +1027,14 @@ namespace telnetica::app {
   SettingsWindow::SettingsWindow(config::SettingsStore              &settings,
                                  config::ThemeLibrary               &themes,
                                  std::shared_ptr<config::KnownHosts> knownHosts,
+                                 AgentService                       &agents,
                                  std::function<void()> showLogsFolder)
       : editor_(std::make_unique<wxPreferencesEditor>(tr("Settings"))) {
     // The editor owns its pages.
     editor_->AddPage(new GeneralPage(settings, std::move(showLogsFolder)));
     editor_->AddPage(new AppearancePage(settings, themes));
     editor_->AddPage(new ConnectionsPage(std::move(knownHosts)));
+    editor_->AddPage(new AgentsPage(settings, agents));
     editor_->AddPage(new AccessibilityPage(settings));
   }
 

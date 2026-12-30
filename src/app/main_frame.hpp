@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <expected>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -13,6 +14,7 @@
 #include <wx/frame.h>
 #include <wx/timer.h>
 
+#include "app/agent_service.hpp"
 #include "app/app_context.hpp"
 #include "app/command_palette.hpp"
 #include "app/connect_panel.hpp"
@@ -88,6 +90,19 @@ namespace telnetica::app {
     void     storeHistory();
     void     openSettings();
     void     connectToSaved(const std::string &mudId);
+    // A saved MUD as the form would connect to it, with the character last
+    // used with it.
+    ConnectRequest requestFor(const config::Mud &mud) const;
+    // AI agents (src/app/agents.cpp): what they may do, on this thread.
+    AgentService::Actions agentActions();
+    mcp::AgentStatus      agentStatus() const;
+    std::expected<void, mcp::HostError>
+    connectForAgent(const mcp::ConnectTarget &target, bool replace);
+    std::expected<void, mcp::HostError>
+    sendForAgent(const std::string &command);
+    // The "Agent" mark in the title band and the title, while one is
+    // present.
+    void updateAgentMark();
     // The saved MUD the Characters sheet is about: the one selected in the
     // form while it shows, else the one last connected to; empty for none.
     std::string charactersMudId() const;
@@ -145,6 +160,13 @@ namespace telnetica::app {
     wxWindow      *separator_ = nullptr;
     bool           inputFocused_ = false;
     InputLine     *input_     = nullptr;
+    // Before the settings window, which uses it: destroyed after it.
+    std::unique_ptr<AgentService> agents_;
+    wxTimer                       agentTimer_;  // looks for agents each second
+    bool                          agentShown_  = false;
+    bool                          inputHidden_ = false;  // password mode
+    // Why the last connection ended, for agents; empty when it was the user.
+    Failure                         lastFailure_ = Failure::None;
     std::unique_ptr<SettingsWindow> settingsWindow_;
     CommandPalette *palette_  = nullptr;
   };

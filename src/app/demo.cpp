@@ -1,10 +1,20 @@
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
+#include <thread>
 
 #include <wx/app.h>
+#include <wx/frame.h>
 #include <wx/timer.h>
+#include <wx/toolbar.h>
 #include <wx/toplevel.h>
+
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/ip/tcp.hpp>
+#include <boost/beast/core.hpp>
+#include <boost/beast/http.hpp>
+#include <boost/json.hpp>
 
 #include "app/characters_dialog.hpp"
 #include "app/command_palette.hpp"
@@ -12,6 +22,7 @@
 #include "app/platform.hpp"
 #include "app/text.hpp"
 #include "app/theme_editor.hpp"
+#include "app/title_band.hpp"
 #include "core/config/paths.hpp"
 #include "core/log/debug_log.hpp"
 
@@ -39,6 +50,86 @@ namespace telnetica::app {
           if (auto *top = wxDynamicCast(w, wxTopLevelWindow))
             return top;
       return nullptr;
+    }
+
+    // Shows the settings page at `index` (in the order the pages were
+    // added), as a click on its toolbar button would. macOS only: elsewhere
+    // the pages are tabs, and the first one stays.
+    void showSettingsPage(wxTopLevelWindow *window, int index) {
+      auto                    *frame = wxDynamicCast(window, wxFrame);
+      auto                    *bar   = frame ? frame->GetToolBar() : nullptr;
+      const wxToolBarToolBase *tool  = bar ? bar->GetToolByPos(index) : nullptr;
+      if (!tool)
+        return;
+      bar->ToggleTool(tool->GetId(), true);
+      wxCommandEvent click(wxEVT_TOOL, tool->GetId());
+      click.SetEventObject(bar);
+      frame->GetEventHandler()->ProcessEvent(click);
+    }
+
+    // What an agent does in the "agents" scene, through the server as a
+    // client would: connect to the test MUD, look at the room, say hello.
+    // On its own thread (the server's calls wait for the UI thread). True
+    // when every step worked.
+    bool playAgent(std::uint16_t port, const std::string &token) {
+      namespace asio  = boost::asio;
+      namespace beast = boost::beast;
+      namespace http  = beast::http;
+      namespace json  = boost::json;
+      try {
+        asio::io_context      io;
+        asio::ip::tcp::socket socket(io);
+        socket.connect({asio::ip::make_address("127.0.0.1"), port});
+        beast::flat_buffer buffer;
+        std::string        session;
+        const auto         post = [&](const json::value &message) {
+          http::request<http::string_body> request(http::verb::post, "/mcp",
+                                                   11);
+          request.set(http::field::host, "127.0.0.1:" + std::to_string(port));
+          request.set(http::field::authorization, "Bearer " + token);
+          request.set(http::field::content_type, "application/json");
+          if (!session.empty())
+            request.set("Mcp-Session-Id", session);
+          request.body() = json::serialize(message);
+          request.prepare_payload();
+          http::write(socket, request);
+          http::response<http::string_body> response;
+          http::read(socket, buffer, response);
+          if (session.empty())
+            session = std::string(response["Mcp-Session-Id"]);
+          return response;
+        };
+        const auto tool = [&](int id, std::string_view name,
+                              json::object args) {
+          const auto response = post(
+              {{"jsonrpc", "2.0"},
+               {"id", id},
+               {"method", "tools/call"},
+               {"params", {{"name", name}, {"arguments", std::move(args)}}}});
+          const auto reply = json::parse(response.body());
+          const bool ok    = response.result_int() == 200 &&
+                             reply.at("result").at("isError") == false;
+          log::write("demo",
+                     "agent " + std::string(name) +
+                         (ok ? " worked" : " failed: " + response.body()));
+          return ok;
+        };
+        if (post({{"jsonrpc", "2.0"},
+                  {"id", 1},
+                  {"method", "initialize"},
+                  {"params", {{"protocolVersion", "2025-06-18"}}}})
+                .result_int() != 200)
+          return false;
+        post({{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}});
+        return tool(2, "connect", {{"mud", "Test MUD"}}) &&
+               tool(3, "send", {{"command", "room"}, {"wait_for", "Exits:"}}) &&
+               tool(4, "send",
+                    {{"command", "say Hello from an AI agent."},
+                     {"wait_for", "^You say"}});
+      } catch (const std::exception &e) {
+        log::write("demo", std::string("agent failed: ") + e.what());
+        return false;
+      }
     }
   }  // namespace
 
@@ -112,6 +203,39 @@ namespace telnetica::app {
         editTheme(this, ctx_.themes, theme, font_, false, nullptr);
       });
       after(1200, [this, finish] { finish(otherWindow(this)); });
+      return;
+    }
+    if (scene == "agents" || scene == "agent-settings") {
+      // Agents on, on a port beside the test MUD's (whose listeners take the
+      // four after it), never the default one; the warning taken as read.
+      const auto agentPort = static_cast<std::uint16_t>(port + 5);
+      ctx_.settings.update([agentPort](config::Settings &s) {
+        s.agentsEnabled     = true;
+        s.agentsNoticeShown = true;
+        s.agentPort         = agentPort;
+      });
+      if (scene == "agent-settings") {
+        openSettings();
+        after(400, [this] { showSettingsPage(otherWindow(this), 3); });
+        after(1200, [this, finish] { finish(otherWindow(this)); });
+        return;
+      }
+      if (!ctx_.muds.findByName("Test MUD"))
+        ctx_.muds.add({.name = "Test MUD", .host = "127.0.0.1", .port = port});
+      // Joined on this thread once it has handed back its result.
+      auto worker = std::make_shared<std::thread>();
+      *worker     = std::thread([this, worker, agentPort, finish,
+                                 token = agents_->token(),
+                                 alive = std::weak_ptr<int>(alive_)] {
+        const bool ok = playAgent(agentPort, token);
+        wxTheApp->CallAfter([this, worker, ok, finish, alive] {
+          worker->join();
+          if (alive.expired())
+            return;
+          updateAgentMark();
+          after(600, [this, ok, finish] { finish(ok ? this : nullptr); });
+        });
+      });
       return;
     }
     if (scene == "settings") {
