@@ -49,7 +49,7 @@ If you have no MUD at hand, the [test MUD](/reference/test-mud.html) that comes 
 
 ## Where settings live
 
-Telnetica keeps `settings.toml` and a `muds` folder (one file per saved MUD) in its configuration folder. Command history (`history`) and the debug log (`telnetica.log`) go in its data folder. Both are the same folder except on Linux.
+Telnetica keeps `settings.toml` and a `muds` folder (one file per saved MUD) in its configuration folder. Command history (`history`), [session logs](/guide/logging.html) (`logs`) and the debug log (`telnetica.log`) go in its data folder. Both are the same folder except on Linux.
 
 | Platform | Configuration | Data |
 |---|---|---|

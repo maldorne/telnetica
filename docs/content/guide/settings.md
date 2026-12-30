@@ -7,7 +7,7 @@ Open the Settings window with Cmd+, (Ctrl+, on Windows and Linux), from the appl
 
 Each change takes effect at once and is saved straight away. If the settings file cannot be written, the tab shows "Could not save settings."
 
-![The General tab of the Settings window, with Language, Default encoding, Scrollback and Show sent commands in the output](/static/screenshots/settings.png)
+![The General tab of the Settings window, with Language, Default encoding, Scrollback, Show sent commands in the output and Log every session](/static/screenshots/settings.png)
 
 ## General
 
@@ -17,7 +17,9 @@ Each change takes effect at once and is saved straight away. If the settings fil
 
 **Scrollback:** how many lines of game output Telnetica keeps, from 1,000 to 200,000. The default is 20,000. The arrows change it by 1,000. A typed number takes effect when you press Enter or leave the field; a value outside the range is brought within it. Lowering it drops the oldest lines at once.
 
-**Show sent commands in the output:** shows each command you send in the game output, in a dimmed colour. It is on by default. Commands typed in password mode are never shown. The note under it says "Applies to the next connection".
+**Show sent commands in the output:** shows each command you send in the game output, in a dimmed colour. It is on by default. Commands typed in password mode are never shown. The note under it says "Applies to the next connection". When it is on, [session logs](/guide/logging.html) include the commands too.
+
+**Logging:** the "Log every session" checkbox. When it is on, each connection from the next one on is saved to a plain text file. The note under it says "Plain text files in the logs folder", and its "Show Folder" button opens that folder. It is off by default. See [Logging](/guide/logging.html).
 
 ## Appearance
 

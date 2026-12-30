@@ -27,6 +27,8 @@ The palette offers:
 - "New Connection" (Cmd+N).
 - "Disconnect" (Cmd+Shift+D), while connected or connecting.
 - "Reconnect" (Cmd+R), after the first connection.
+- "Start Log" while connected or connecting, or "Stop Log" while a log is being written. See [Logging](/guide/logging.html).
+- "Show Logs Folder".
 - "Theme: *name*" for each theme other than the one in use.
 - "Increase contrast", or "Normal contrast" when contrast is already increased.
 - "Settings" (Cmd+,).
@@ -51,7 +53,7 @@ The palette offers:
 | Cmd+- | View > Smaller |
 | Cmd+0 | View > Actual Size |
 
-These menu items have no shortcut: Connection > Connect To, View > Theme, View > Increase Contrast, View > Scroll to End, Help > Show Debug Log and About Telnetica.
+These menu items have no shortcut: Connection > Connect To, Connection > Start Log (Stop Log while logging), Connection > Show Logs Folder, View > Theme, View > Increase Contrast, View > Scroll to End, Help > Show Debug Log and About Telnetica.
 
 Cmd+R asks for a second press when you are still connected. Cmd+W closes the window in front, which may be the Settings window.
 
