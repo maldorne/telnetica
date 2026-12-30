@@ -177,6 +177,7 @@ function mac_bundle(app, exe, bundleId)
             end
         end
         os.cp(path.join(os.projectdir(), "third-party-notices.md"), resources)
+        os.cp(path.join(os.projectdir(), "resources", "icon", "Telnetica.icns"), resources)
         os.cp(target:targetfile(), path.join(bundle, "Contents", "MacOS", exe))
         io.writefile(path.join(bundle, "Contents", "Info.plist"), format([[
 <?xml version="1.0" encoding="UTF-8"?>
@@ -192,6 +193,7 @@ function mac_bundle(app, exe, bundleId)
   <key>CFBundleVersion</key><string>%s</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array>%s</array>
+  <key>CFBundleIconFile</key><string>Telnetica</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -313,6 +315,11 @@ target("telnetica")
         mac_bundle("Telnetica", "telnetica", "org.maldorne.telnetica")
     else
         stage_locale()
+    end
+    if is_plat("linux") then
+        -- The window icons, built into the binary (src/app/app_icon.cpp).
+        add_rules("utils.bin2c", {extensions = {".png"}})
+        add_files("resources/icon/window-*.png")
     end
     if is_plat("windows") then
         add_files("src/app/windows/telnetica.rc")

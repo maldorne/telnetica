@@ -34,6 +34,13 @@ Extract the `.zip` file to a folder of your choice and run `telnetica.exe` from 
 
 Extract the `.tar.gz` file and run `telnetica` from the folder it creates. Telnetica needs GTK 3, which most desktop distributions already have.
 
+To have Telnetica in the applications menu, with its icon, copy the `share` folder from the package into `~/.local/share` and put a link to `telnetica` somewhere on your `PATH`:
+
+```sh
+cp -R share/. ~/.local/share/
+ln -s "$PWD/telnetica" ~/.local/bin/telnetica
+```
+
 ## First launch
 
 On first launch Telnetica picks a light or dark theme to match the system appearance, and the window shows the connection form. Type the address and port of your MUD, or pick one you saved before, and connect. [Connecting](/guide/connecting.html) explains the form, and [Playing](/guide/playing.html) what you can do once you are in.

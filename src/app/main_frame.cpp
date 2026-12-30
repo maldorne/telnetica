@@ -16,6 +16,7 @@
 #include <wx/toplevel.h>
 #include <wx/weakref.h>
 
+#include "app/app_icon.hpp"
 #include "app/connect_panel.hpp"
 #include "app/input_line.hpp"
 #include "app/output_view.hpp"
@@ -246,6 +247,7 @@ namespace telnetica::app {
         font_(makeGameFont(context.settings.get().fontFamily,
                            context.settings.get().fontSize)) {
     SetMinClientSize(kMinClientSize);
+    setAppIcon(this);
     bridge_ = std::make_shared<SessionBridge<MainFrame>>(this, alive_);
 
     useUnifiedTitleBar(this);

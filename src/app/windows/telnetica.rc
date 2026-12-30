@@ -1,5 +1,11 @@
+// The app icon comes first: Explorer shows the first icon in the file.
+// Named "aaaa" as in wxWidgets' samples, so it sorts before wx's own
+// icons; src/app/app_icon.cpp loads it for the windows too. The path is
+// from the project folder, where the build runs the resource compiler.
+aaaa ICON "resources/icon/telnetica.ico"
+
 // Common controls 6 and per-monitor DPI awareness through wxWidgets'
-// standard manifest. The app icon joins with the icon task.
+// standard manifest.
 #define wxUSE_RC_MANIFEST 1
 #define wxUSE_DPI_AWARE_MANIFEST 2
 #include "wx/msw/wx.rc"

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Telnetica
+GenericName=MUD Client
+GenericName[es]=Cliente de MUD
+Comment=Play MUDs, the text games played over telnet
+Comment[es]=Juega a MUD, los juegos de texto por telnet
+Exec=telnetica
+Icon=telnetica
+Terminal=false
+Categories=Game;Network;
+Keywords=MUD;telnet;text;game;

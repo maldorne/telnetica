@@ -84,7 +84,8 @@ jobs:
           name: catalogs
           path: catalogs
       # The executable, its translations, the licence and the third-party
-      # notices, in a folder named after the package.
+      # notices (and on Linux the menu entry and icons), in a folder named
+      # after the package.
       - name: package
         env:
           NAME: telnetica-${{ github.ref_name }}-${{ matrix.suffix }}
@@ -94,6 +95,12 @@ jobs:
           bin=$(dirname "$exe")
           mkdir -p "dist/$NAME"
           cp -R "$exe" catalogs/locale "$bin/third-party-notices.md" license.md "dist/$NAME/"
+          # Linux: the menu entry and the icons, laid out as in ~/.local/share.
+          if [ "${{ runner.os }}" = Linux ]; then
+            mkdir -p "dist/$NAME/share/applications" "dist/$NAME/share/icons"
+            cp resources/linux/telnetica.desktop "dist/$NAME/share/applications/"
+            cp -R resources/icon/hicolor "dist/$NAME/share/icons/"
+          fi
           cd dist
           if [ "${{ matrix.archive }}" = zip ]; then
             7z a "$NAME.zip" "$NAME" >/dev/null

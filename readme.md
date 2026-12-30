@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/static/favicon.svg" width="112" height="112" alt="Telnetica icon: a prompt chevron and an amber block cursor">
+  <img src="resources/icon/telnetica-macos-dark.svg" width="128" height="128" alt="Telnetica icon: a prompt chevron and an amber block cursor">
 </p>
 
 <h1 align="center">Telnetica</h1>
