@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "muds": [
+    "not an object",
+    {
+      "host": "nameless.example.org",
+      "port": 4000
+    },
+    {
+      "name": "No Host",
+      "port": 4000
+    },
+    {
+      "name": "Bad Port",
+      "host": "port.example.org",
+      "port": 70000
+    },
+    {
+      "name": "Port As Text",
+      "host": "text.example.org",
+      "port": "4000"
+    },
+    {
+      "name": "Bad Host",
+      "host": "user@host.example.org",
+      "port": 4000
+    },
+    {
+      "name": "Odd Fields",
+      "host": "odd.example.org",
+      "port": 4000,
+      "tls_port": 0,
+      "wss_url": "https://odd.example.org/ws",
+      "encoding": "klingon-8",
+      "language": "not a tag",
+      "website": "javascript:alert(1)",
+      "description": 42,
+      "tags": [
+        "ok",
+        7,
+        "",
+        "ok"
+      ]
+    },
+    {
+      "name": "odd fields",
+      "host": "dup.example.org",
+      "port": 4000
+    }
+  ]
+}

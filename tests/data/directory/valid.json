@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "muds": [
+    {
+      "name": "Valle de Niebla",
+      "host": "niebla.example.org",
+      "port": 5000,
+      "tls_port": 5001,
+      "encoding": "iso-8859-1",
+      "language": "es",
+      "website": "https://niebla.example.org/",
+      "description": "Un MUD de fantasía en español.",
+      "tags": [
+        "fantasy",
+        "roleplay"
+      ]
+    },
+    {
+      "name": "Ashen Keep",
+      "host": "ashen.example.net",
+      "port": 4000,
+      "wss_url": "wss://ashen.example.net/ws",
+      "tls_port": 4443,
+      "language": "en-GB",
+      "description": "Gothic horror, permadeath.",
+      "tags": [
+        "horror",
+        "pk"
+      ],
+      "future_field": {
+        "anything": true
+      }
+    },
+    {
+      "name": "Minimal",
+      "host": "203.0.113.7",
+      "port": 23
+    }
+  ]
+}

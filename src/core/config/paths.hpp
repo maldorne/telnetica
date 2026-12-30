@@ -17,8 +17,8 @@ namespace telnetica::config {
 
   // Where Telnetica keeps its files. Configuration: settings, saved MUDs, user
   // themes and trusted certificates.
-  // Data: command history, session logs and the debug log. The same directory
-  // except on Linux.
+  // Data: command history, session logs, the debug log and the MUD
+  // directory's copy. The same directory except on Linux.
   struct Paths {
     std::filesystem::path config;
     std::filesystem::path data;
@@ -49,6 +49,10 @@ namespace telnetica::config {
     }
     std::filesystem::path logFile() const {
       return data / "telnetica.log";
+    }
+    // The last copy of the MUD directory fetched, with the time.
+    std::filesystem::path directoryCacheFile() const {
+      return data / "muds-directory.json";
     }
   };
 
