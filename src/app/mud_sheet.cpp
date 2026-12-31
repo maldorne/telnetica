@@ -13,6 +13,7 @@
 
 #include "app/characters_dialog.hpp"
 #include "app/platform.hpp"
+#include "app/sheets.hpp"
 #include "app/text.hpp"
 #include "app/theme.hpp"
 #include "core/encoding/encoding.hpp"
@@ -577,7 +578,7 @@ namespace telnetica::app {
                                                    secrets, std::move(mudId),
                                                    std::move(encoding), dark));
     sheet->ShowWindowModalThenDo([sheet, done = std::move(done)](int) {
-      if (done)
+      if (done && !beingDestroyed(sheet.get()))
         done(*sheet);
     });
   }

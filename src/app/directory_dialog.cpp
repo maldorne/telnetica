@@ -15,6 +15,7 @@
 #include <wx/windowptr.h>
 
 #include "app/platform.hpp"
+#include "app/sheets.hpp"
 #include "app/text.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/log/debug_log.hpp"
@@ -421,7 +422,8 @@ namespace telnetica::app {
     dialog->onAdded = std::move(added);
     dialog->ShowWindowModalThenDo(
         [dialog, connect = std::move(connect)](int code) {
-          if (code == wxID_OK && dialog->chosen() && connect)
+          if (code == wxID_OK && dialog->chosen() && connect &&
+              !beingDestroyed(dialog.get()))
             connect(*dialog->chosen());
         });
   }

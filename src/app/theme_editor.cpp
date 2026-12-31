@@ -15,6 +15,7 @@
 
 #include "app/output_view.hpp"
 #include "app/platform.hpp"
+#include "app/sheets.hpp"
 #include "app/text.hpp"
 #include "app/theme.hpp"
 #include "core/text/ansi.hpp"
@@ -415,7 +416,7 @@ namespace telnetica::app {
     const wxWindowPtr<ThemeEditor> dialog(new ThemeEditor(
         parent, themes, std::move(theme), font, increasedContrast));
     dialog->ShowWindowModalThenDo([dialog, saved = std::move(saved)](int code) {
-      if (code == wxID_OK && saved)
+      if (code == wxID_OK && saved && !beingDestroyed(dialog.get()))
         saved(dialog->savedId());
     });
   }

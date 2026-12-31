@@ -14,6 +14,7 @@
 #include <wx/windowptr.h>
 
 #include "app/platform.hpp"
+#include "app/sheets.hpp"
 #include "app/text.hpp"
 #include "core/text/fold.hpp"
 
@@ -346,7 +347,7 @@ namespace telnetica::app {
     const wxWindowPtr<CharactersDialog> dialog(
         new CharactersDialog(parent, muds, store, mudId, select, dark));
     dialog->ShowWindowModalThenDo([dialog, saved = std::move(saved)](int code) {
-      if (code == wxID_OK && saved)
+      if (code == wxID_OK && saved && !beingDestroyed(dialog.get()))
         saved(dialog->chosen());
     });
   }
