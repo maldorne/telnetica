@@ -349,6 +349,11 @@ namespace telnetica::app {
                                                       : NSAppearanceNameAqua];
   }
 
+  void followSystemAppearance(wxTopLevelWindow *window) {
+    NSWindow *w  = window->GetWXWindow();
+    w.appearance = nil;
+  }
+
   void makeFloatingPanel(wxTopLevelWindow *window) {
     NSWindow *w = window->GetWXWindow();
     w.styleMask |= NSWindowStyleMaskFullSizeContentView;

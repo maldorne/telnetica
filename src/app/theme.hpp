@@ -56,6 +56,12 @@ namespace telnetica::app {
 
   Theme themeFrom(const config::ThemePreset &preset);
 
+  // The system's own colours as a Theme, for what is drawn outside a session
+  // (the start screen's title band): window background and text, the
+  // highlight as accent, secondaryText() as muted, and `dark` from the
+  // system appearance. ANSI colours are those of the built-in Night or Paper.
+  Theme systemTheme();
+
   // Whether the themes are drawn with increased contrast now: as the
   // setting says, or as the system does when the setting follows it.
   bool increasedContrastNow(const config::Settings &settings);

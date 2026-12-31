@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include <wx/settings.h>
+
 #include "app/platform.hpp"
 #include "app/text.hpp"
 
@@ -73,6 +75,18 @@ namespace telnetica::app {
     t.minContrast = config::requiredContrast(p);
     t.bold = p.bold;
     t.dark = p.dark;
+    return t;
+  }
+
+  Theme systemTheme() {
+    const bool dark = wxSystemSettings::GetAppearance().IsDark();
+    Theme      t    = themeFrom(*config::findPreset(dark ? "night" : "paper"));
+    t.background    = wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW);
+    t.foreground    = wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT);
+    t.accent        = wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT);
+    t.muted         = secondaryText();
+    t.separator     = wxSystemSettings::GetColour(wxSYS_COLOUR_3DSHADOW);
+    t.dark          = dark;
     return t;
   }
 

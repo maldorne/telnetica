@@ -81,6 +81,10 @@ namespace telnetica::app {
   // Light or dark window chrome (traffic lights, menus, sheets, panels).
   void setDarkAppearance(wxTopLevelWindow *window, bool dark);
 
+  // Drops the appearance set by setDarkAppearance: the window follows the
+  // system's light or dark mode again.
+  void followSystemAppearance(wxTopLevelWindow *window);
+
   // macOS: a titled window drawn without its title bar or buttons, with
   // rounded corners and the system shadow, that can take keyboard focus.
   // No-op elsewhere.

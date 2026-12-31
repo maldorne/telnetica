@@ -42,6 +42,7 @@ namespace telnetica::app {
     return 0;
   }
   void setDarkAppearance(wxTopLevelWindow *, bool) {}
+  void followSystemAppearance(wxTopLevelWindow *) {}
   void makeFloatingPanel(wxTopLevelWindow *) {}
   void showFadingIn(wxTopLevelWindow *window, int) {
     window->Show();
