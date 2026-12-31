@@ -313,7 +313,7 @@ target("telnetica-tests")
     add_deps("telnetica-core", "telnetica-testmud-lib")
     add_files("tests/**.cpp", "tools/docs-data/tables.cpp")
     add_includedirs("src", "tests", "tools")
-    add_packages("doctest")
+    add_packages("doctest", "toml++")
     -- doctest's own forward declarations of std types break with MSVC's
     -- string_view; the real headers instead.
     add_defines("DOCTEST_CONFIG_USE_STD_HEADERS")
