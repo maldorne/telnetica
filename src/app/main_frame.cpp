@@ -54,12 +54,6 @@ namespace telnetica::app {
              net::webSocketHostHeader(o.host, o.port, secure) + o.path;
     }
 
-    // The system's light or dark mode: what the start screen and the sheets
-    // opened from it follow.
-    bool systemIsDark() {
-      return wxSystemSettings::GetAppearance().IsDark();
-    }
-
     // What the title band shows after the encoding: the way the connection
     // goes, when it is not plain telnet.
     wxString transportTag(TransportKind kind) {
@@ -745,7 +739,7 @@ namespace telnetica::app {
       }
       paintSeparator();
       if (palette_)
-        palette_->applyTheme(theme_);
+        palette_->applyTheme(paletteTheme());
       Layout();
     }
   }
@@ -782,6 +776,7 @@ namespace telnetica::app {
   void MainFrame::showForm() {
     followSystemAppearance(this);
     band_->setTheme(systemTheme());
+    welcome_->reload();  // the list may have changed while it was hidden
     welcome_->Show();
     output_->Hide();
     separator_->Hide();
@@ -861,12 +856,14 @@ namespace telnetica::app {
   }
 
   void MainFrame::openCharacters() {
+    if (modalShown())
+      return;
     if (welcome_->IsShown()) {
       const std::string id = welcome_->selectedMudId();
       if (id.empty())
         return;
       editCharacters(this, ctx_.muds, ctx_.secrets, id,
-                     welcome_->selectedCharacter(), systemIsDark(),
+                     welcome_->selectedCharacter(), std::nullopt,
                      [this, id](const std::string &chosen) {
                        welcome_->reload(id);
                        if (welcome_->selectedMudId() == id)
@@ -888,17 +885,31 @@ namespace telnetica::app {
                    });
   }
 
+  std::optional<bool> MainFrame::sheetAppearance() const {
+    if (welcome_->IsShown())
+      return std::nullopt;
+    return theme_.dark;
+  }
+
+  Theme MainFrame::paletteTheme() const {
+    return welcome_->IsShown() ? systemTheme() : theme_;
+  }
+
   // The menu's New Connection…: the start screen, then the sheet on it.
   void MainFrame::newConnection() {
+    if (modalShown())
+      return;
     if (!welcome_->IsShown())
       showForm();
     openNewConnection();
   }
 
   void MainFrame::openNewConnection() {
+    if (modalShown())
+      return;
     openMudSheet(this, MudSheet::Mode::New, ctx_.muds, ctx_.themes,
                  ctx_.secrets, {}, ctx_.settings.get().defaultEncoding,
-                 systemIsDark(), [this](const MudSheet &sheet) {
+                 std::nullopt, [this](const MudSheet &sheet) {
                    if (sheet.outcome() != MudSheet::Outcome::Connect) {
                      welcome_->focus();
                      return;
@@ -920,8 +931,10 @@ namespace telnetica::app {
   // Back to the list with the MUD selected; also after Cancel, since its
   // characters may have been edited from the sheet.
   void MainFrame::openEditMud(const std::string &id) {
+    if (modalShown())
+      return;
     openMudSheet(this, MudSheet::Mode::Edit, ctx_.muds, ctx_.themes,
-                 ctx_.secrets, id, {}, systemIsDark(),
+                 ctx_.secrets, id, {}, std::nullopt,
                  [this, id](const MudSheet &sheet) {
                    if (sheet.outcome() == MudSheet::Outcome::Saved)
                      rebuildConnectTo();
@@ -931,10 +944,11 @@ namespace telnetica::app {
   }
 
   void MainFrame::openDirectory() {
+    if (modalShown())
+      return;
     browseDirectory(
         this, ctx_.directoryFetcher, ctx_.paths.directoryCacheFile(), ctx_.muds,
-        ctx_.settings.get().defaultEncoding,
-        welcome_->IsShown() ? systemIsDark() : theme_.dark,
+        ctx_.settings.get().defaultEncoding, sheetAppearance(),
         [this](const std::string &id) {
           welcome_->reload(id);
           rebuildConnectTo();
@@ -1380,10 +1394,11 @@ namespace telnetica::app {
         if (!ctx_.muds.markConnected(r->mudId, r->character,
                                      std::chrono::system_clock::now()))
           log::write("muds", "could not record the connection to " + r->mudId);
-        // Not over a start screen opened while connecting: the player may be
-        // choosing.
-        else if (!welcome_->IsShown())
-          welcome_->reload(r->mudId);
+        // Over a start screen opened while connecting, the selection stays
+        // where the player put it.
+        else
+          welcome_->reload(welcome_->IsShown() ? std::string_view()
+                                               : std::string_view(r->mudId));
       }
       break;
     case SessionState::Disconnected:
@@ -1696,7 +1711,7 @@ namespace telnetica::app {
       else
         welcome_->focus();
     };
-    palette_->applyTheme(theme_);
+    palette_->applyTheme(paletteTheme());
     palette_->popup();
   }
 

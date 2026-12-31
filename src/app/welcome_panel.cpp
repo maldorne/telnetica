@@ -175,6 +175,8 @@ namespace telnetica::app {
       event.Skip();
     });
     list_->Bind(wxEVT_DATAVIEW_SELECTION_CHANGED, [this](wxDataViewEvent &) {
+      if (reloading_)
+        return;
       const config::Mud *mud = selected();
       character_             = mud ? defaultCharacter(*mud) : std::string();
       restyleRows();
@@ -275,8 +277,11 @@ namespace telnetica::app {
     const std::string  keep =
         !selectId.empty() ? std::string(selectId) : currentId;
     const std::string chosen = character_;
-    list_->DeleteAllItems();
+    // The native list may report selection changes while it is emptied and
+    // filled: they are ignored until the rows are in place.
+    reloading_ = true;
     rowIds_.clear();
+    list_->DeleteAllItems();
     const auto order  = byRecentUse(muds_.muds());
     const auto keepAt = std::ranges::find_if(
         order, [&keep](const config::Mud *m) { return m->id == keep; });
@@ -307,6 +312,7 @@ namespace telnetica::app {
     } else {
       character_.clear();
     }
+    reloading_ = false;
     restyleRows();
     updateConnect();
   }
@@ -320,8 +326,10 @@ namespace telnetica::app {
   }
 
   void WelcomePanel::restyleRows() {
-    const int chosen = list_->GetSelectedRow();
-    for (std::size_t row = 0; row < rowIds_.size(); ++row)
+    const int         chosen = list_->GetSelectedRow();
+    const std::size_t rows   = std::min<std::size_t>(
+        rowIds_.size(), static_cast<std::size_t>(list_->GetItemCount()));
+    for (std::size_t row = 0; row < rows; ++row)
       if (const config::Mud *mud = muds_.find(rowIds_[row]))
         list_->SetValue(
             wxVariant(rowText(*mud, static_cast<int>(row) == chosen)),
@@ -331,8 +339,11 @@ namespace telnetica::app {
   wxString WelcomePanel::subtitle(const config::Mud &mud) const {
     const wxString dash = wxString::FromUTF8(" — ");
     wxString       text = fromUtf8(addressText(mud));
-    if (const std::string character = defaultCharacter(mud); !character.empty())
-      text += dash + fromUtf8(character);
+    // The character last played, while it still exists, as it is saved.
+    if (const auto *c = mud.lastCharacter.empty()
+                            ? nullptr
+                            : config::findCharacter(mud, mud.lastCharacter))
+      text += dash + fromUtf8(c->name);
     text += dash +
             agoText(ago(mud.lastConnected, std::chrono::system_clock::now()));
     return text;

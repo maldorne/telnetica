@@ -35,7 +35,7 @@ namespace telnetica::app {
   MudSheet::MudSheet(wxWindow *parent, Mode mode, config::MudLibrary &muds,
                      const config::ThemeLibrary &themes,
                      secrets::SecretStore &secrets, std::string mudId,
-                     std::string encoding, bool dark)
+                     std::string encoding, std::optional<bool> dark)
       : wxDialog(parent, wxID_ANY,
                  mode == Mode::New ? tr("New Connection") : tr("Edit MUD")),
         mode_(mode), muds_(muds), themes_(themes), secrets_(secrets),
@@ -116,34 +116,46 @@ namespace telnetica::app {
       characters_ = new wxButton(this, wxID_ANY, tr("Characters…"));
       setAccessibleLabel(characters_, tr("Characters…"));
     }
-    error_ = new wxStaticText(this, wxID_ANY, "");
-    error_->Hide();
+    // Each field's error shows under it; error_ is for saving failures.
+    hostError_ = new wxStaticText(this, wxID_ANY, "");
+    portError_ = new wxStaticText(this, wxID_ANY, "");
+    pathError_ = new wxStaticText(this, wxID_ANY, "");
+    error_     = new wxStaticText(this, wxID_ANY, "");
+    for (wxStaticText *text : {hostError_, portError_, pathError_, error_})
+      text->Hide();
 
     auto *grid = new wxFlexGridSizer(2, wxSize(12, 8));
     grid->AddGrowableCol(1);
-    // The name's error shares the field's cell: a row of its own would keep
-    // the grid's gap while hidden and space Name and Host twice as far apart.
-    auto *nameCell = new wxBoxSizer(wxVERTICAL);
-    nameCell->Add(nameField_, wxSizerFlags().Expand());
-    nameCell->Add(nameError_, wxSizerFlags().Border(wxTOP, 4));
-    // Centred on the field alone, so a shown error does not move it down.
-    const int nameDrop = std::max(
-        0, (nameField_->GetBestSize().y - nameLabel->GetBestSize().y) / 2);
-    grid->Add(nameLabel, wxSizerFlags().Top().Right().Border(wxTOP, nameDrop));
-    grid->Add(nameCell, wxSizerFlags().Expand());
-    grid->Add(hostLabel, wxSizerFlags().CenterVertical().Right());
-    grid->Add(host_, wxSizerFlags().Expand());
-    grid->Add(portLabel, wxSizerFlags().CenterVertical().Right());
+    // Each error shares its field's cell: a row of its own would keep the
+    // grid's gap while hidden and space the rows twice as far apart. The
+    // label is centred on the field alone, so a shown error does not move
+    // it down.
+    const auto addRow = [grid](wxStaticText *label, wxSizer *content,
+                               wxStaticText *error, bool expand) {
+      auto *cell = new wxBoxSizer(wxVERTICAL);
+      cell->Add(content, expand ? wxSizerFlags().Expand() : wxSizerFlags());
+      cell->Add(error, wxSizerFlags().Border(wxTOP, 4));
+      const int drop =
+          std::max(0, (content->CalcMin().y - label->GetBestSize().y) / 2);
+      grid->Add(label, wxSizerFlags().Top().Right().Border(wxTOP, drop));
+      grid->Add(cell, wxSizerFlags().Expand());
+    };
+    const auto alone = [](wxWindow *field) {
+      auto *box = new wxBoxSizer(wxHORIZONTAL);
+      box->Add(field, wxSizerFlags(1));
+      return box;
+    };
+    addRow(nameLabel, alone(nameField_), nameError_, true);
+    addRow(hostLabel, alone(host_), hostError_, true);
     auto *portRow = new wxBoxSizer(wxHORIZONTAL);
     portRow->Add(port_, wxSizerFlags().CenterVertical());
     portRow->Add(transportLabel,
                  wxSizerFlags().CenterVertical().Border(wxLEFT, FromDIP(18)));
     portRow->Add(transport_,
                  wxSizerFlags().CenterVertical().Border(wxLEFT, 12));
-    grid->Add(portRow);
+    addRow(portLabel, portRow, portError_, false);
     // WebSocket only: a row with both cells hidden takes no room or gap.
-    grid->Add(pathLabel_, wxSizerFlags().CenterVertical().Right());
-    grid->Add(path_, wxSizerFlags().Expand());
+    addRow(pathLabel_, alone(path_), pathError_, true);
     pathLabel_->Hide();
     path_->Hide();
     grid->Add(encodingLabel, wxSizerFlags().CenterVertical().Right());
@@ -165,21 +177,39 @@ namespace telnetica::app {
       grid->Add(charactersCell, wxSizerFlags().Expand());
     }
 
-    auto *buttons = new wxStdDialogButtonSizer;
+    wxSizer *buttons = nullptr;
     if (mode_ == Mode::New) {
       ok_ = new wxButton(this, wxID_OK, tr("Save and Connect"));
       setAccessibleLabel(ok_, tr("Save and Connect"));
       connect_ = new wxButton(this, wxID_APPLY, tr("Connect"));
       setAccessibleLabel(connect_, tr("Connect"));
-      buttons->AddButton(connect_);
     } else {
       ok_ = new wxButton(this, wxID_OK, tr("Save"));
       setAccessibleLabel(ok_, tr("Save"));
     }
     ok_->SetDefault();
-    buttons->SetAffirmativeButton(ok_);
-    buttons->SetCancelButton(new wxButton(this, wxID_CANCEL, tr("Cancel")));
-    buttons->Realize();
+    auto *cancel = new wxButton(this, wxID_CANCEL, tr("Cancel"));
+#ifndef __WXOSX__
+    // The standard sizer puts Apply in an odd place outside macOS: Cancel,
+    // Connect, Save and Connect, on the right, by hand.
+    if (connect_) {
+      auto *row = new wxBoxSizer(wxHORIZONTAL);
+      row->AddStretchSpacer();
+      row->Add(cancel);
+      row->Add(connect_, wxSizerFlags().Border(wxLEFT, 8));
+      row->Add(ok_, wxSizerFlags().Border(wxLEFT, 8));
+      buttons = row;
+    }
+#endif
+    if (!buttons) {
+      auto *standard = new wxStdDialogButtonSizer;
+      if (connect_)
+        standard->AddButton(connect_);
+      standard->SetAffirmativeButton(ok_);
+      standard->SetCancelButton(cancel);
+      standard->Realize();
+      buttons = standard;
+    }
 
     auto *outer = new wxBoxSizer(wxVERTICAL);
     outer->Add(grid, wxSizerFlags(1).Expand().Border(wxALL, 20));
@@ -195,7 +225,7 @@ namespace telnetica::app {
       updateButtons();
     }
     Fit();
-    setDarkAppearance(this, dark_);
+    applyAppearance(this, dark_);
 
     for (wxTextCtrl *text : {nameField_, host_, port_, path_})
       text->Bind(wxEVT_TEXT, [this](wxCommandEvent &) { updateButtons(); });
@@ -310,6 +340,8 @@ namespace telnetica::app {
       return;
     pathLabel_->Show(shown);
     path_->Show(shown);
+    if (!shown)
+      pathError_->Hide();
     relayout();
   }
 
@@ -429,8 +461,13 @@ namespace telnetica::app {
 
   void MudSheet::saveEdits() {
     const config::Mud *current = editedMud();
-    if (!current)
+    if (!current) {
+      // Deleted while the sheet was open (by an agent, say).
+      showError(
+          wxString::Format(tr("Could not save %s."), nameField_->GetValue()),
+          nameField_, error_);
       return;
+    }
     spreadTypedUrl();
     auto mud = mudFrom(fields());
     if (!mud) {
@@ -469,18 +506,19 @@ namespace telnetica::app {
     switch (error) {
     case FormError::MissingHost:
       showError(tr("Enter the host name or address of the MUD."), host_,
-                error_);
+                hostError_);
       return;
     case FormError::BadHost:
       showError(
           tr("Enter a host name or address, without a user name or path."),
-          host_, error_);
+          host_, hostError_);
       return;
     case FormError::BadPort:
-      showError(tr("Enter a port between 1 and 65535."), port_, error_);
+      showError(tr("Enter a port between 1 and 65535."), port_, portError_);
       return;
     case FormError::BadPath:
-      showError(tr("Enter a path such as /ws, without spaces."), path_, error_);
+      showError(tr("Enter a path such as /ws, without spaces."), path_,
+                pathError_);
       return;
     case FormError::MissingName:
       showError(tr("Enter a name to save this MUD."), nameField_, nameError_);
@@ -521,8 +559,9 @@ namespace telnetica::app {
   }
 
   void MudSheet::clearErrors() {
-    nameError_->Hide();
-    error_->Hide();
+    for (wxStaticText *text :
+         {nameError_, hostError_, portError_, pathError_, error_})
+      text->Hide();
     relayout();
   }
 
@@ -530,7 +569,7 @@ namespace telnetica::app {
                     config::MudLibrary         &muds,
                     const config::ThemeLibrary &themes,
                     secrets::SecretStore &secrets, std::string mudId,
-                    std::string encoding, bool dark,
+                    std::string encoding, std::optional<bool> dark,
                     std::function<void(const MudSheet &)> done) {
     if (mode == MudSheet::Mode::Edit && !muds.find(mudId))
       return;

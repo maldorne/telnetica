@@ -37,7 +37,7 @@ namespace telnetica::app {
 
   // Shown in place of the output while disconnected, in system colours. A
   // centred column: the app icon, "Telnetica" and the version; "Saved MUDs"
-  // and the list (two lines a row: the name; address, character and how
+  // and the list (two lines a row: the name; address, last character and how
   // long ago), most recently played first, filling the height and
   // scrolling; + − Edit… under it; Browse Directory… on the left and New
   // Connection… and Connect on the right. Connect says "Connect as <name>"
@@ -103,6 +103,7 @@ namespace telnetica::app {
     secrets::SecretStore    &secrets_;
     std::vector<std::string> rowIds_;
     std::string              character_;  // chosen for the selected MUD
+    bool                     reloading_ = false;
     wxBoxSizer              *column_;
     wxSizer                 *listButtons_, *emptyBox_;
     wxStaticBitmap          *icon_;

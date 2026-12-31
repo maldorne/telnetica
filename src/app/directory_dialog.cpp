@@ -87,7 +87,8 @@ namespace telnetica::app {
                                    std::shared_ptr<directory::Fetcher> fetcher,
                                    std::filesystem::path cacheFile,
                                    config::MudLibrary   &muds,
-                                   std::string defaultEncoding, bool dark)
+                                   std::string           defaultEncoding,
+                                   std::optional<bool>   dark)
       : wxDialog(parent, wxID_ANY, tr("MUD Directory"), wxDefaultPosition,
                  wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
         muds_(muds), defaultEncoding_(std::move(defaultEncoding)),
@@ -177,7 +178,7 @@ namespace telnetica::app {
     outer->Add(notice_, wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP, 10));
     outer->Add(buttons, wxSizerFlags().Expand().Border(wxALL, 20));
     SetSizerAndFit(outer);
-    setDarkAppearance(this, dark);
+    applyAppearance(this, dark);
 
     search_->Bind(wxEVT_TEXT, [this](wxCommandEvent &) { filter(); });
     search_->Bind(wxEVT_SEARCH, [this](wxCommandEvent &) {
@@ -411,7 +412,7 @@ namespace telnetica::app {
                        std::shared_ptr<directory::Fetcher> fetcher,
                        std::filesystem::path               cacheFile,
                        config::MudLibrary &muds, std::string defaultEncoding,
-                       bool                                        dark,
+                       std::optional<bool>                         dark,
                        std::function<void(const std::string &id)>  added,
                        std::function<void(const config::Mud &mud)> connect) {
     const wxWindowPtr<DirectoryDialog> dialog(

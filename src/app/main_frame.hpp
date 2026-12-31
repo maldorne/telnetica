@@ -124,6 +124,11 @@ namespace telnetica::app {
     // The menu's New Connection…: shows the start screen if needed, then the
     // sheet.
     void newConnection();
+    // The appearance of a sheet opened now: the system's over the start
+    // screen (empty: following it), the session theme's otherwise.
+    std::optional<bool> sheetAppearance() const;
+    // The command palette's colours: the system's over the start screen.
+    Theme paletteTheme() const;
     // The Edit MUD sheet for the saved MUD `id`.
     void openEditMud(const std::string &id);
     // The login for a request with a character that logs in automatically,

@@ -39,7 +39,7 @@ namespace telnetica::app {
   CharactersDialog::CharactersDialog(wxWindow *parent, config::MudLibrary &muds,
                                      secrets::SecretStore &store,
                                      std::string mudId, std::string_view select,
-                                     bool dark)
+                                     std::optional<bool> dark)
       : wxDialog(parent, wxID_ANY, tr("Characters")), muds_(muds),
         store_(store), mudId_(std::move(mudId)) {
     const config::Mud *mud       = muds_.find(mudId_);
@@ -128,7 +128,7 @@ namespace telnetica::app {
     outer->Add(buttons,
                wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxBOTTOM, 20));
     SetSizerAndFit(outer);
-    setDarkAppearance(this, dark);
+    applyAppearance(this, dark);
 
     list_->Bind(wxEVT_LISTBOX, [this](wxCommandEvent &) { show(current()); });
     list_->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &event) {
@@ -339,7 +339,7 @@ namespace telnetica::app {
 
   void editCharacters(wxWindow *parent, config::MudLibrary &muds,
                       secrets::SecretStore &store, const std::string &mudId,
-                      std::string_view select, bool dark,
+                      std::string_view select, std::optional<bool> dark,
                       std::function<void(const std::string &chosen)> saved) {
     if (!muds.find(mudId))
       return;

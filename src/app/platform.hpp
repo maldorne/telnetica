@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
 
 class wxBitmapBundle;
@@ -84,6 +85,17 @@ namespace telnetica::app {
   // Drops the appearance set by setDarkAppearance: the window follows the
   // system's light or dark mode again.
   void followSystemAppearance(wxTopLevelWindow *window);
+
+  // A sheet's appearance: light or dark as `dark` says, or the system's,
+  // following its changes, when `dark` is empty (what is opened from the
+  // start screen).
+  inline void applyAppearance(wxTopLevelWindow   *window,
+                              std::optional<bool> dark) {
+    if (dark)
+      setDarkAppearance(window, *dark);
+    else
+      followSystemAppearance(window);
+  }
 
   // macOS: a titled window drawn without its title bar or buttons, with
   // rounded corners and the system shadow, that can take keyboard focus.

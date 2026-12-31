@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,10 +26,11 @@ namespace telnetica::app {
   // Cancel and Escape leave everything as it was.
   class CharactersDialog : public wxDialog {
   public:
-    // `select`: the character selected at first (by name), if any.
+    // `select`: the character selected at first (by name), if any. `dark`:
+    // the appearance; empty for the system's (see applyAppearance).
     CharactersDialog(wxWindow *parent, config::MudLibrary &muds,
                      secrets::SecretStore &store, std::string mudId,
-                     std::string_view select, bool dark);
+                     std::string_view select, std::optional<bool> dark);
 
     // After Save: the character selected when the sheet closed (empty when
     // there are none).
@@ -77,7 +79,7 @@ namespace telnetica::app {
   // character chosen when the user saves; nothing when they cancel.
   void editCharacters(wxWindow *parent, config::MudLibrary &muds,
                       secrets::SecretStore &store, const std::string &mudId,
-                      std::string_view select, bool dark,
+                      std::string_view select, std::optional<bool> dark,
                       std::function<void(const std::string &chosen)> saved);
 
 }  // namespace telnetica::app

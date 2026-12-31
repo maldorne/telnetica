@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,10 +36,11 @@ namespace telnetica::app {
     };
 
     // `mudId`: the MUD to edit (Edit only). `encoding`: the one New starts
-    // with. `dark`: the appearance the sheet takes.
+    // with. `dark`: the appearance the sheet takes; empty for the system's
+    // (see applyAppearance).
     MudSheet(wxWindow *parent, Mode mode, config::MudLibrary &muds,
              const config::ThemeLibrary &themes, secrets::SecretStore &secrets,
-             std::string mudId, std::string encoding, bool dark);
+             std::string mudId, std::string encoding, std::optional<bool> dark);
 
     // How the sheet closed. Connect: connectOptions() and name() describe
     // the connection (savedId() set after Save and Connect). Saved: Edit's
@@ -94,7 +96,7 @@ namespace telnetica::app {
     config::MudLibrary         &muds_;
     const config::ThemeLibrary &themes_;
     secrets::SecretStore       &secrets_;
-    bool                        dark_;
+    std::optional<bool>         dark_;
     std::string                 mudId_;
     Outcome                     outcome_ = Outcome::Cancelled;
     ConnectOptions              options_;
@@ -114,7 +116,10 @@ namespace telnetica::app {
     wxButton                   *characters_    = nullptr;  // Edit only
     std::vector<std::string>    characterNames_;
     wxStaticText               *nameError_;
-    wxStaticText               *error_;
+    wxStaticText               *hostError_;
+    wxStaticText               *portError_;
+    wxStaticText               *pathError_;
+    wxStaticText               *error_;  // saving failures
     wxButton                   *ok_;
     wxButton                   *connect_ = nullptr;  // New only
   };
@@ -126,7 +131,7 @@ namespace telnetica::app {
                     config::MudLibrary         &muds,
                     const config::ThemeLibrary &themes,
                     secrets::SecretStore &secrets, std::string mudId,
-                    std::string encoding, bool dark,
+                    std::string encoding, std::optional<bool> dark,
                     std::function<void(const MudSheet &)> done);
 
 }  // namespace telnetica::app

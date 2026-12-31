@@ -33,7 +33,7 @@ namespace telnetica::app {
     DirectoryDialog(wxWindow                           *parent,
                     std::shared_ptr<directory::Fetcher> fetcher,
                     std::filesystem::path cacheFile, config::MudLibrary &muds,
-                    std::string defaultEncoding, bool dark);
+                    std::string defaultEncoding, std::optional<bool> dark);
     ~DirectoryDialog() override;
 
     // After Connect: the MUD to connect to, as Add would save it.
@@ -81,12 +81,13 @@ namespace telnetica::app {
   };
 
   // Opens the sheet on `parent`; `connect` is called with the MUD chosen
-  // when the user presses Connect.
+  // when the user presses Connect. `dark`: the appearance; empty for the
+  // system's (see applyAppearance).
   void browseDirectory(wxWindow                           *parent,
                        std::shared_ptr<directory::Fetcher> fetcher,
                        std::filesystem::path               cacheFile,
                        config::MudLibrary &muds, std::string defaultEncoding,
-                       bool                                        dark,
+                       std::optional<bool>                         dark,
                        std::function<void(const std::string &id)>  added,
                        std::function<void(const config::Mud &mud)> connect);
 
