@@ -24,7 +24,7 @@ Other things VoiceOver reads:
 
 - The input line is named "Command". In [password mode](/guide/playing.html) it is named "Password".
 - The connection status at the top of the window is named "Connection status" and reads the MUD's name, its state ("connected", "connecting" or "disconnected") and the encoding. The window's title has the name and state too, for example "Maldorne, connected", which VoiceOver and the Window menu use.
-- The form fields, the list of saved MUDs and the buttons on the connection form have names. Errors on the form, such as "Enter a port between 1 and 65535.", and notices such as "Saved" or "Deleted *name*. ⌘Z to undo", are spoken when they appear.
+- The list of saved MUDs and the buttons on the start screen have names: the Connect button reads "Connect as *name*" when it logs in with a character, and the arrow beside it is "Choose Character". The fields of the New Connection and Edit MUD sheets have names too. Errors in the sheets, such as "Enter a port between 1 and 65535.", and notices such as "Deleted *name*. ⌘Z to undo", are spoken when they appear.
 - In the [command palette](/guide/keyboard.html), the number of matching commands is spoken as you type, followed by the selected command. Moving through the list speaks each command and its shortcut, for example "Disconnect, Command Shift D".
 - In Settings, each control has a name, and "Could not save settings." is spoken if it appears.
 
@@ -32,7 +32,7 @@ Other things VoiceOver reads:
 
 The input line keeps the focus while you play. The game output never takes the focus, so scrolling or selecting does not pull you away from typing. Page Up and Page Down scroll the output from the input line, and View > Scroll to End jumps back to the newest text.
 
-Every connection command has a shortcut or can be reached from the [command palette](/guide/keyboard.html) (Cmd+Shift+P). On the connection form, Tab moves between the list of saved MUDs, the fields and the buttons, in the order they are read. In the list, Enter connects and Delete removes a MUD. Selecting text in the game output still needs the mouse.
+Every connection command has a shortcut or can be reached from the [command palette](/guide/keyboard.html) (Cmd+Shift+P). On the start screen, Tab moves between the list of saved MUDs and the buttons, in the order they are read. In the list, Enter connects and Delete removes a MUD. Selecting text in the game output still needs the mouse.
 
 While the input line has the focus, the thin line above it takes the theme's accent colour, in place of the system focus ring.
 

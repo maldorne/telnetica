@@ -13,7 +13,7 @@ Each change takes effect at once and is saved straight away. If the settings fil
 
 **Language:** the language of Telnetica's menus and messages. Choose "System default", "English" or "Español". The note under it says "Applies after restarting Telnetica".
 
-**Default encoding:** the encoding the connection form starts with when there is no previous connection to fill it in from. Each saved MUD keeps its own encoding, set on the [connection form](/guide/connecting.html). See [Encodings](/reference/encodings.html) for the list. The default is "Unicode (UTF-8)".
+**Default encoding:** the encoding the New Connection sheet starts with. Each saved MUD keeps its own encoding, set in its [Edit MUD sheet](/guide/connecting.html#new-connection-and-edit-mud). See [Encodings](/reference/encodings.html) for the list. The default is "Unicode (UTF-8)".
 
 **Scrollback:** how many lines of game output Telnetica keeps, from 1,000 to 200,000. The default is 20,000. The arrows change it by 1,000. A typed number takes effect when you press Enter or leave the field; a value outside the range is brought within it. Lowering it drops the oldest lines at once.
 
@@ -77,4 +77,4 @@ Telnetica tells you when a newer release is published. It only tells you: downlo
 
 ## Where settings are kept
 
-Settings are stored in a file named `settings.toml` in Telnetica's configuration folder, next to the `muds` folder that holds the saved MUDs, the `themes` folder that holds your own themes, and `known_hosts.toml`, which holds the trusted certificates. If the file cannot be read when Telnetica starts, the connection form shows why, for example "Could not read *file*, line 4: the file is not valid TOML", and the defaults are used. A setting with a value of the wrong type is ignored and reported, for example "*name* must be true or false, so it was ignored".
+Settings are stored in a file named `settings.toml` in Telnetica's configuration folder, next to the `muds` folder that holds the saved MUDs, the `themes` folder that holds your own themes, and `known_hosts.toml`, which holds the trusted certificates. If the file cannot be read when Telnetica starts, the start screen shows why, for example "Could not read *file*, line 4: the file is not valid TOML", and the defaults are used. A setting with a value of the wrong type is ignored and reported, for example "*name* must be true or false, so it was ignored".

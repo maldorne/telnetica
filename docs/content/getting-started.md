@@ -43,7 +43,7 @@ ln -s "$PWD/telnetica" ~/.local/bin/telnetica
 
 ## First launch
 
-On first launch Telnetica picks a light or dark theme to match the system appearance, and the window shows the connection form. Type the address and port of your MUD, or pick one you saved before, and connect. [Connecting](/guide/connecting.html) explains the form, and [Playing](/guide/playing.html) what you can do once you are in.
+On first launch Telnetica picks a light or dark theme to match the system appearance, and the window shows the start screen. Click New Connection… and type the address and port of your MUD, or pick one you saved before, and connect. [Connecting](/guide/connecting.html) explains the start screen, and [Playing](/guide/playing.html) what you can do once you are in.
 
 If you have no MUD at hand, the [test MUD](/reference/test-mud.html) that comes with the source code serves a few sample scenes on your own computer.
 

@@ -3,7 +3,7 @@ title: Connecting
 section: Guide
 nav_order: 0
 ---
-Telnetica opens on the connection form. You can connect to any host and port straight away, pick a MUD from the shared [MUD directory](#the-mud-directory), or save the MUDs you play so they are one click away next time. Connections use plain telnet, telnet inside an encrypted TLS connection when the MUD offers it, or WebSocket, the way MUD web clients connect.
+Telnetica opens on the start screen: the MUDs you saved, the one you played last at the top, ready to connect with one click or Enter. From there you can also connect to any host and port straight away, or pick a MUD from the shared [MUD directory](#the-mud-directory). Connections use plain telnet, telnet inside an encrypted TLS connection when the MUD offers it, or WebSocket, the way MUD web clients connect.
 
 <aside class="quick">
 
@@ -20,28 +20,56 @@ On Windows and Linux, Ctrl instead of Cmd.
 
 </aside>
 
-![The connection form, with a list of saved MUDs above the Name, Host, Port, Connection, Path, Encoding, Character and Theme fields and the Browse Directory…, Save as New, Save and Connect buttons; a WebSocket MUD is selected, with its character Mira](/static/screenshots/connect-form.png)
+![The start screen: the Telnetica icon and version, then the Saved MUDs list with Test MUD over WebSocket (played today as Mira) selected, Test MUD over TLS (3 days ago) and Test MUD (never played); under the list the +, − and Edit… buttons, and at the bottom Browse Directory…, New Connection… and Connect as Mira with its arrow](/static/screenshots/connect-form.png)
 
-## The connection form
+## The start screen
 
-The form has these fields:
+The start screen shows the Telnetica icon and version, and under them the list of saved MUDs. Each row has two lines: the MUD's name, and under it its host and port (with "TLS", "wss" or "ws" when it does not use plain telnet), the character you last played it with, if any, and how long ago that was: "today", "yesterday", "3 days ago", and so on, or "never played". The MUDs you have played come first, the most recent at the top; the ones you never played follow, by name.
 
-- **Name**: only needed to save the MUD. Its hint reads "Needed only to save".
+When you open Telnetica, the MUD you played last is selected. To connect to the selected MUD, click the Connect button at the bottom right, press Enter, or double-click its row.
+
+- **Connect as**: when the MUD has [characters](/guide/characters.html), the button reads "Connect as *name*" and connecting logs in with that character. The arrow attached to its right opens a menu with every character (a check marks the current one) and "No character". Picking one only changes the button: click it to connect. A MUD offers the character you last played it with, or else its first character.
+- **+** opens the [New Connection](#new-connection-and-edit-mud) sheet; **New Connection…**, at the bottom, does the same.
+- **−** deletes the selected MUD, with no confirmation; Delete (Backspace on a Mac keyboard) in the list does the same. See [Saved MUDs](#saved-muds) to undo it.
+- **Edit…** opens the [Edit MUD](#new-connection-and-edit-mud) sheet for the selected MUD. You can also right-click a row and choose "Edit" or "Delete".
+- **Browse Directory…**, at the bottom left, opens the [MUD directory](#the-mud-directory).
+
+With no saved MUDs yet, the screen says "No saved MUDs yet", and New Connection… and Browse Directory… are there to start.
+
+The start screen always uses the system's colours, and follows its light or dark mode as it changes. [Themes](/guide/themes.html) colour the session: the game output and the input line.
+
+New Connection… (Cmd+N) in the Connection menu brings the start screen back while you play, with the New Connection sheet open. When the start screen is over a session, Escape goes back to it.
+
+## New Connection and Edit MUD
+
+![The New Connection sheet: the Name field with its hint "Needed only to save", Host, Port, Connection, Encoding and Theme, and the Cancel, Connect and Save and Connect buttons, the last two unavailable until a host is typed](/static/screenshots/new-connection.png)
+
+**New Connection** asks for an address to connect to. It has three buttons:
+
+- **Save and Connect**, the default (Enter): adds the MUD to your saved MUDs and connects. It needs a name.
+- **Connect**: connects without saving anything. If you did not type a name, the host is used as the name.
+- **Cancel**, or Escape: back to the start screen.
+
+**Edit MUD** changes a saved MUD. **Save**, the default, is available once a field differs from the saved MUD; it saves and goes back to the list with the MUD selected, without connecting. Cancel or Escape leaves the MUD as it was.
+
+![The Edit MUD sheet of a WebSocket MUD: Name, Host, Port, Connection, Path, Encoding, Theme, and a Characters list with Mira and Oren and the Characters… button, above Cancel and Save](/static/screenshots/edit-mud.png)
+
+Both sheets have these fields:
+
+- **Name**: needed to save the MUD. In New Connection its hint reads "Needed only to save". Names must be unique, ignoring case and accents.
 - **Host**: a host name or an IP address, such as `mud.example.org`. Do not add a user name, a path or `telnet://`. A WebSocket address such as `wss://mud.example.org:8443/ws` can be typed or pasted whole: when you leave the field, or connect or save, it is spread over the Host, Port, Connection and Path fields.
 - **Port**: a number from 1 to 65535. Leave it empty to use port 4000, 4443 for TLS, 443 for wss or 80 for ws.
 - **Connection**, next to the port: "Telnet", "Telnet over TLS", "WebSocket (wss)" or "WebSocket (ws)". See [Connection types](#connection-types).
 - **Path**, only for WebSocket: the path of the address, such as `/ws`. Empty means `/`. See [WebSocket](#websocket).
-- **Encoding**: how the MUD's text is turned into characters, in both directions. See [Encodings](/reference/encodings.html) for the list.
-- **Character**, only for a saved MUD: "None" or one of the MUD's characters, with **Characters…** next to it to add and edit them. Connecting with a character logs in with it. See [Characters and auto-login](/guide/characters.html).
-- **Theme**, only for a saved MUD: "Default" for the theme chosen in Settings, or a theme the window takes while you are connected to this MUD. See [A theme for each MUD](/guide/themes.html#a-theme-for-each-mud).
+- **Encoding**: how the MUD's text is turned into characters, in both directions. New Connection starts with the default encoding from [Settings](/guide/settings.html). See [Encodings](/reference/encodings.html) for the list.
+- **Theme**: "Default" for the theme chosen in Settings, or a theme the window takes while you are connected to this MUD. See [A theme for each MUD](/guide/themes.html#a-theme-for-each-mud).
+- **Characters**, only in Edit MUD: the MUD's characters, with **Characters…** to add and edit them. See [Characters and auto-login](/guide/characters.html).
 
-Press Enter in any field, or click "Connect", to connect. The form hides and the game output takes its place, with the input line under it. If you did not type a name, the host is used as the name.
-
-On the next launch the form is filled in again: the MUD you last connected to is selected, with the character you connected with, or, if it was not a saved MUD, its host, port, connection type, path and encoding are filled in.
+Connect, Save and Connect, and Save stay unavailable while the host, port or path is not valid. When something is wrong as you connect or save, such as a missing name, the message appears next to the field to fix; see [Messages](#messages).
 
 ## The MUD directory
 
-Don't know where to play yet? "Browse Directory…", at the left of the form's buttons (also in the Connection menu and the [command palette](/guide/keyboard.html#command-palette)), opens a list of MUDs shared by the Telnetica project, with what each one is about.
+Don't know where to play yet? "Browse Directory…", at the bottom left of the start screen (also in the Connection menu and the [command palette](/guide/keyboard.html#command-palette)), opens a list of MUDs shared by the Telnetica project, with what each one is about.
 
 ![The MUD Directory sheet: a search field, a list of MUDs with their language and tags, the selected MUD's description, address, encoding and website beside it, and the Add to Saved MUDs, Close and Connect buttons](/static/screenshots/directory.png)
 
@@ -79,7 +107,7 @@ Many MUDs run a web client in the browser, which reaches the game over WebSocket
 
 Telnetica sends and reads the game exactly as over telnet, colours, prompts and telnet options included, in WebSocket messages (binary ones; text messages from the server are read the same way). This is the convention of the MUD web clients that pass the telnet stream through; a MUD whose web client speaks its own format over WebSocket (JSON messages, for example) does not work this way.
 
-A saved MUD can also offer a WebSocket subprotocol, for the few servers that need one. There is no field for it in the form: add a `subprotocol` line to the MUD's file in the `muds` folder of the configuration folder, for example `subprotocol = "telnet"` (several can be given, separated by commas). Saving the MUD from the form keeps it.
+A saved MUD can also offer a WebSocket subprotocol, for the few servers that need one. There is no field for it in Edit MUD: add a `subprotocol` line to the MUD's file in the `muds` folder of the configuration folder, for example `subprotocol = "telnet"` (several can be given, separated by commas). Saving the MUD from Edit MUD keeps it.
 
 Disconnecting says goodbye with a WebSocket close message before the connection ends.
 
@@ -108,17 +136,14 @@ On macOS, Telnetica trusts the authorities that come with the system; on Windows
 
 ## Saved MUDs
 
-When you have saved MUDs, they appear in a list under "Saved MUDs" at the top of the form, sorted by name. Each row shows the name and the host and port. Selecting a row fills in the fields.
+Saved MUDs are the ones on the [start screen](#the-start-screen). They also appear in Connection > Connect To and in the [command palette](/guide/keyboard.html), which connect with the character the start screen would offer. Each saved MUD can keep the [characters](/guide/characters.html) you play on it, with their passwords in your system's password store; editing the MUD keeps them.
 
-- **Connect**: double-click a row, or select it and press Enter.
-- **Add**: type a name, host, port and encoding, then click "Save as New". The button is available once the name is not empty. Names must be unique, ignoring case and accents.
-- **Edit**: select a MUD, change its fields, then click "Save". The button is available only when the fields differ from the saved MUD. You can also right-click a row and choose "Edit", which puts the cursor in the Name field.
-- **Delete**: right-click a row and choose "Delete", or select it and press Delete (Backspace on a Mac keyboard). There is no confirmation.
-- **Undo a deletion**: press Cmd+Z (Ctrl+Z on Windows and Linux) while the list has the focus. The form shows "Deleted *name*. ⌘Z to undo" after a deletion, and "Restored *name*." after the undo. Only the last deleted MUD can be restored, and only until you delete another one.
+- **Add**: New Connection…, then Save and Connect; or Add to Saved MUDs in the [MUD directory](#the-mud-directory).
+- **Edit**: select a MUD and click Edit…, or right-click its row and choose "Edit".
+- **Delete**: select a MUD and click −, press Delete (Backspace on a Mac keyboard), or right-click its row and choose "Delete". There is no confirmation.
+- **Undo a deletion**: press Cmd+Z (Ctrl+Z on Windows and Linux). The start screen shows "Deleted *name*. ⌘Z to undo" after a deletion, and "Restored *name*." after the undo. Only the last deleted MUD can be restored, and only until you delete another one.
 
-After saving, the form shows "Saved". Saved MUDs also appear in Connection > Connect To and in the [command palette](/guide/keyboard.html). Each saved MUD can keep the [characters](/guide/characters.html) you play on it, with their passwords in your system's password store; saving the MUD's fields keeps them.
-
-If the host, port, connection type, path and encoding in the fields match the selected MUD, connecting uses that saved MUD and its own command history. If you changed any of them, the connection is treated as a new, unsaved one.
+Connecting to a saved MUD uses its own command history. A connection from New Connection's Connect button is a new, unsaved one.
 
 ## Encoding per MUD
 
@@ -130,7 +155,7 @@ The encoding selected on a fresh start, before any connection, comes from "Defau
 
 - **Reconnect** (Cmd+R) connects again to the last MUD. If you are still connected, the first press only shows "Still connected to *host*:*port*. Press ⌘R again to reconnect." Press it again within three seconds to drop the session and connect again.
 - **Disconnect** (Cmd+Shift+D) closes the connection. The output stays on screen.
-- **New Connection…** (Cmd+N) shows the form again.
+- **New Connection…** (Cmd+N) shows the start screen again, with the New Connection sheet open.
 - **Connect To** lists the saved MUDs. Choosing another MUD while connected closes the current session without asking. Choosing the MUD you are connected to counts as a reconnect and asks twice.
 
 On macOS, clicking the MUD's name at the top of the window opens a menu with the same commands.
@@ -170,7 +195,7 @@ When a connection fails or ends, one of these messages appears, followed by "Pre
 
 When the system gives no error number, "a network error" takes the place of "network error *n*". On Windows and Linux, the messages say "Ctrl+R" instead of "⌘R". The system's full description of the error goes to the debug log (Help > Show Debug Log).
 
-The form checks the fields before connecting or saving:
+New Connection and Edit MUD check the fields before connecting or saving:
 
 - "Enter the host name or address of the MUD."
 - "Enter a host name or address, without a user name or path."
@@ -182,4 +207,4 @@ The form checks the fields before connecting or saving:
 
 ## Problems with saved files
 
-Saved MUDs are stored as one file each in Telnetica's configuration folder. If a file cannot be used when Telnetica starts, the form lists the problem, for example "Could not read *file*, line 3: the port must be a number from 1 to 65535". The other MUDs load as usual. A MUD saved with a connection type this version does not know (by a newer Telnetica) is left out rather than connected some other way.
+Saved MUDs are stored as one file each in Telnetica's configuration folder. If a file cannot be used when Telnetica starts, the start screen lists the problem, for example "Could not read *file*, line 3: the port must be a number from 1 to 65535". The other MUDs load as usual. A MUD saved with a connection type this version does not know (by a newer Telnetica) is left out rather than connected some other way.

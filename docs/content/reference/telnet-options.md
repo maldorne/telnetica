@@ -41,7 +41,7 @@ So a UTF-8 connection without a screen reader sends `MTTS 269`.
 
 ## Character set (CHARSET)
 
-[RFC 2066](https://www.rfc-editor.org/rfc/rfc2066). When the server offers a list of character sets, Telnetica takes the first one it knows, by any of the names in [Encodings](/reference/encodings.html), and from then on decodes the text and encodes your commands in it. The output says so with a line such as "The server changed the encoding to Unicode (UTF-8)." and the title bar shows the new encoding. When it knows none of them it says so to the server and keeps its encoding. The encoding chosen in the connection form is where each connection starts; the server's choice lasts until you disconnect. Translation tables, the optional part of the RFC, are not supported.
+[RFC 2066](https://www.rfc-editor.org/rfc/rfc2066). When the server offers a list of character sets, Telnetica takes the first one it knows, by any of the names in [Encodings](/reference/encodings.html), and from then on decodes the text and encodes your commands in it. The output says so with a line such as "The server changed the encoding to Unicode (UTF-8)." and the title bar shows the new encoding. When it knows none of them it says so to the server and keeps its encoding. The encoding chosen for the connection is where each connection starts; the server's choice lasts until you disconnect. Translation tables, the optional part of the RFC, are not supported.
 
 ## Compression (MCCP2 and MCCP3)
 

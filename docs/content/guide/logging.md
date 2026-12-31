@@ -38,7 +38,7 @@ Logs go in the `logs` folder in Telnetica's data folder (see [Where settings liv
 
 Choose Connection > Show Logs Folder, or "Show Logs Folder" in the palette, to open the folder in Finder, Explorer or your file manager.
 
-Each file is named after the MUD and the time the log started, for example `Maldorne 2026-12-30 214507.txt`. A connection that is not a saved MUD uses the name typed in the connection form, or the host when that is empty. Characters that are not allowed in file names on some system (`\ / : * ? " < > |`) become `_`.
+Each file is named after the MUD and the time the log started, for example `Maldorne 2026-12-30 214507.txt`. A connection that is not a saved MUD uses the name typed in the New Connection sheet, or the host when that is empty. Characters that are not allowed in file names on some system (`\ / : * ? " < > |`) become `_`.
 
 On macOS and Linux, only your user account can read the log files.
 

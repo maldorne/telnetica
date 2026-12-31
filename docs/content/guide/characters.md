@@ -3,13 +3,13 @@ title: Characters and auto-login
 section: Guide
 nav_order: 7
 ---
-A saved MUD can keep the characters you play on it. Pick one in the connection form, connect, and Telnetica types the name and the password for you when the MUD asks for them. Passwords are kept in your system's password store, never in Telnetica's files.
+A saved MUD can keep the characters you play on it. Pick one on the start screen, connect, and Telnetica types the name and the password for you when the MUD asks for them. Passwords are kept in your system's password store, never in Telnetica's files.
 
 <aside class="quick">
 
 **Quick reference**
 
-- **Character**: in the connection form, under Encoding
+- **Connect as**: the start screen's Connect button, with an arrow to choose the character
 - **Characters…**: add, rename and remove characters, set their passwords
 - **Connection > Characters…**: the same, for the MUD you are playing
 - **Auto-login**: the name at the first prompt, the password at the next
@@ -20,13 +20,13 @@ A saved MUD can keep the characters you play on it. Pick one in the connection f
 
 ## Choosing a character
 
-When a saved MUD is selected in the [connection form](/guide/connecting.html), a **Character** choice appears under Encoding, with "None" and the MUD's characters. Pick one and press Connect: if the character logs in automatically, Telnetica logs in with it. "None" connects as before, and you type the name and password yourself.
+When a saved MUD with characters is selected on the [start screen](/guide/connecting.html#the-start-screen), its Connect button reads "Connect as *name*". The arrow attached to the button opens a menu with the MUD's characters and "No character"; picking one changes the button, and clicking the button connects. If the character logs in automatically, Telnetica logs in with it. "No character" connects as before, and you type the name and password yourself.
 
-The form remembers the character you last connected with on each MUD. A MUD with a single character offers it from the start. Connection > Connect To, and "Connect to *name*" in the [command palette](/guide/keyboard.html#command-palette), use the same character the form would offer. Reconnect logs in again with the same character.
+Each MUD offers the character you last connected with on it, or else its first character. Connection > Connect To, and "Connect to *name*" in the [command palette](/guide/keyboard.html#command-palette), use the same character the start screen would offer. Reconnect logs in again with the same character.
 
 ## The Characters sheet
 
-Click **Characters…** next to the Character choice, choose Connection > Characters…, or "Characters on *name*" in the command palette. While the form shows, the sheet is for the MUD selected in it; while you play, for the MUD you last connected to.
+Click **Characters…** in the MUD's [Edit MUD sheet](/guide/connecting.html#new-connection-and-edit-mud), choose Connection > Characters…, or "Characters on *name*" in the command palette. While the start screen shows, the sheet is for the MUD selected in it, and the character selected when you click Save becomes the one the Connect button offers; while you play, for the MUD you last connected to.
 
 - **Add** puts a new character in the list and the cursor in its Name field.
 - **Remove**, or Delete (Backspace on a Mac keyboard) in the list, takes the selected character out.

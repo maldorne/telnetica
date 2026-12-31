@@ -3,9 +3,9 @@ title: Themes
 section: Guide
 nav_order: 2
 ---
-A theme sets the colours of the whole window: the game output, the input line, the connection form and the command palette. It also sets the 16 ANSI colours that MUDs use for coloured text. Choose a theme from View > Theme, from the command palette, or from the Appearance tab in [Settings](/guide/settings.html).
+A theme sets the colours of the whole window: the game output, the input line and the command palette while you play. The start screen keeps the system's colours, light or dark as the system is. It also sets the 16 ANSI colours that MUDs use for coloured text. Choose a theme from View > Theme, from the command palette, or from the Appearance tab in [Settings](/guide/settings.html).
 
-On the first launch, Telnetica picks Night if the system is in dark mode and Paper if it is in light mode. After that the theme stays the same whatever the system's appearance, until you choose another one. The window's title bar and the native controls follow the theme: light themes get light controls, dark themes get dark ones.
+On the first launch, Telnetica picks Night if the system is in dark mode and Paper if it is in light mode. After that the theme stays the same whatever the system's appearance, until you choose another one. While you play, the window's title bar and the native controls follow the theme: light themes get light controls, dark themes get dark ones.
 
 ## The six themes
 
@@ -53,7 +53,7 @@ Each theme is a TOML file in the `themes` folder of the configuration folder (se
 
 ## A theme for each MUD
 
-A saved MUD can have a theme of its own. Select it in the connection form and choose one under **Theme**, then Save. "Default" means the theme chosen in Settings.
+A saved MUD can have a theme of its own. Select it on the start screen, click Edit…, choose one under **Theme**, then Save. New Connection has the same Theme field. "Default" means the theme chosen in Settings.
 
 While you are connected to that MUD, the window uses its theme. When the session ends, or you connect to another MUD, the window goes back to the theme chosen in Settings, or takes the other MUD's own. Choosing a theme while connected (in View > Theme, the command palette or Settings) changes the theme chosen in Settings, as always, and the window shows it for the rest of the session; the MUD keeps its own theme for the next time.
 

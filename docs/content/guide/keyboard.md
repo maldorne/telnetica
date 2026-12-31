@@ -19,12 +19,12 @@ Type to filter the list. Matching ignores case and accents. Commands whose name 
 | Enter | Run the selected command |
 | Escape | Close the palette |
 
-Clicking outside the palette also closes it. After a command runs, or after Escape, the focus goes back to the input line, or to the connection form when it is showing.
+Clicking outside the palette also closes it. After a command runs, or after Escape, the focus goes back to the input line, or to the start screen when it is showing.
 
 The palette offers:
 
 - "Connect to *name*" for each saved MUD.
-- "Characters on *name*", for the MUD selected in the form, or the one you last connected to.
+- "Characters on *name*", for the MUD selected on the start screen, or the one you last connected to.
 - "New Connection" (Cmd+N).
 - "Browse Directory", to open the [MUD directory](/guide/connecting.html#the-mud-directory).
 - "Disconnect" (Cmd+Shift+D), while connected or connecting.
@@ -67,7 +67,7 @@ The Edit commands work on the game output as well as on text fields:
 - **Copy** copies the selected text in the input line or another field. When the field has no selection, it copies the selection in the game output.
 - **Select All** selects the text in the focused field when it has some. When the input line is empty, it selects the whole game output.
 - **Cut** and **Copy** do nothing in the password field.
-- **Undo** undoes typing in the focused field. On the connection form, when no text field has the focus, it restores the last deleted MUD.
+- **Undo** undoes typing in the focused field. On the start screen, it restores the last deleted MUD.
 
 ## Input line
 
@@ -81,15 +81,18 @@ The Edit commands work on the game output as well as on text fields:
 
 Up and Down do nothing in password mode. See [Playing](/guide/playing.html) for the history and the `;` separator.
 
-## Connection form
+## Start screen
 
 | Key | Action |
 | --- | --- |
-| Tab, Shift+Tab | Move between the list, the fields and the buttons |
+| Tab, Shift+Tab | Move between the list and the buttons |
 | Up, Down | Move through the saved MUDs, when the list has the focus |
-| Enter | Connect to the selected MUD, or to what the fields say |
+| Enter | Connect to the selected MUD, as the Connect button shows |
 | Delete or Backspace | Delete the selected MUD, when the list has the focus |
-| Cmd+Z | Restore the last deleted MUD, when the list has the focus |
+| Cmd+Z | Restore the last deleted MUD |
+| Escape | Back to the session, when the start screen was opened over one |
+
+In the New Connection and Edit MUD sheets, Enter presses the default button (Save and Connect, or Save) and Escape cancels.
 
 See [Connecting](/guide/connecting.html) for more about saved MUDs.
 
