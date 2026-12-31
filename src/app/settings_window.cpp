@@ -703,7 +703,8 @@ namespace telnetica::app {
         show(settings_.get());
       }
       ~AgentsPanel() override {
-        agents_.unsubscribe(agentsToken_);
+        if (!agentsAlive_.expired())
+          agents_.unsubscribe(agentsToken_);
       }
 
     private:
@@ -817,8 +818,9 @@ namespace telnetica::app {
         }
       }
 
-      AgentService &agents_;
-      int           agentsToken_ = 0;
+      AgentService            &agents_;
+      std::weak_ptr<const int> agentsAlive_ = agents_.lifetime();
+      int                      agentsToken_ = 0;
       wxCheckBox   *enable_;
       wxSpinCtrl   *port_;
       NumberField  *portField_ = nullptr;

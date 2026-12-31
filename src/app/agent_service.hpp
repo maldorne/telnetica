@@ -88,6 +88,12 @@ namespace telnetica::app {
     // token change.
     int  subscribe(std::function<void()> changed);
     void unsubscribe(int token);
+    // Expires with the service: a window that may outlive it (the Settings
+    // window, destroyed after the main one at quit) checks it before
+    // unsubscribing.
+    std::weak_ptr<const int> lifetime() const {
+      return alive_;
+    }
 
     // Stops the server for good; calls waiting for the window give up.
     void shutdown();
@@ -113,6 +119,7 @@ namespace telnetica::app {
     int                                                nextToken_     = 1;
     std::vector<std::pair<int, std::function<void()>>> listeners_;
     bool                                               closed_ = false;
+    std::shared_ptr<const int> alive_ = std::make_shared<const int>(0);
   };
 
 }  // namespace telnetica::app
