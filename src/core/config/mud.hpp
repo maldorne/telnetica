@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -41,6 +42,10 @@ namespace telnetica::config {
     // In the order the player keeps them; names unique ignoring case and
     // accents.
     std::vector<Character> characters{};
+    // The last time a connection to it got through, and with which of its
+    // characters (empty: none). Never set: it was never connected.
+    std::optional<std::chrono::system_clock::time_point> lastConnected{};
+    std::string                                          lastCharacter{};
     bool operator==(const Mud &) const = default;
   };
 
@@ -128,6 +133,12 @@ namespace telnetica::config {
 
     // Saves changes to the MUD with the same id, checked as `add` does.
     std::expected<void, MudError> update(const Mud &mud);
+
+    // Records a connection that got through: only `lastConnected` and
+    // `lastCharacter` change.
+    std::expected<void, MudError>
+    markConnected(std::string_view id, std::string_view character,
+                  std::chrono::system_clock::time_point when);
 
     std::expected<void, MudError> remove(std::string_view id);
 

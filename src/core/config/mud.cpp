@@ -85,6 +85,9 @@ namespace telnetica::config {
             m.characters = std::move(one);
         }
       }
+      if (const auto dt = t["last_connected"].value<toml::date_time>())
+        m.lastConnected = fromTomlTime(*dt);
+      m.lastCharacter = t["last_character"].value_or(std::string{});
       return m;
     }
 
@@ -125,6 +128,11 @@ namespace telnetica::config {
           list.push_back(
               toml::table{{"name", c.name}, {"auto_login", c.autoLogin}});
         t.insert("characters", std::move(list));
+      }
+      if (m.lastConnected) {
+        t.insert("last_connected", toTomlTime(*m.lastConnected));
+        if (!m.lastCharacter.empty())
+          t.insert("last_character", m.lastCharacter);
       }
       return formatToml(t);
     }
@@ -358,6 +366,21 @@ namespace telnetica::config {
       return std::unexpected(MudError::WriteFailed);
     *it = std::move(next);
     sort();
+    return {};
+  }
+
+  std::expected<void, MudError>
+  MudLibrary::markConnected(std::string_view id, std::string_view character,
+                            std::chrono::system_clock::time_point when) {
+    const auto it = std::ranges::find(muds_, id, &Mud::id);
+    if (it == muds_.end())
+      return std::unexpected(MudError::NotFound);
+    Mud next           = *it;
+    next.lastConnected = std::chrono::floor<std::chrono::seconds>(when);
+    next.lastCharacter = std::string(character);
+    if (!write(next))
+      return std::unexpected(MudError::WriteFailed);
+    *it = std::move(next);
     return {};
   }
 

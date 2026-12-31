@@ -1,6 +1,8 @@
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -640,4 +642,61 @@ TEST_CASE("characters that cannot be used are left out when loading") {
   REQUIRE(m->characters.size() == 2);
   CHECK(m->characters[0] == Character{.name = "Zoe", .autoLogin = true});
   CHECK(m->characters[1] == Character{.name = "Ana", .autoLogin = false});
+}
+
+TEST_CASE("a MUD file without a last connection loads as never connected") {
+  test_support::TempDir dir;
+  {
+    std::ofstream f(dir / "old.toml");
+    f << "name = \"Old\"\nhost = \"old.example.org\"\nport = 4000\n";
+  }
+  MudLibrary lib(dir.path());
+  CHECK(lib.load().empty());
+  REQUIRE(lib.muds().size() == 1);
+  CHECK_FALSE(lib.muds()[0].lastConnected);
+  CHECK(lib.muds()[0].lastCharacter.empty());
+}
+
+TEST_CASE("marking a connection saves the time and the character") {
+  using namespace std::chrono;
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  Mud m         = maldorne();
+  m.characters  = {{.name = "Ana"}};
+  const auto id = lib.add(m);
+  REQUIRE(id);
+  const auto when = sys_days{2026y / December / 30} + 21h;
+  REQUIRE(lib.markConnected(*id, "Ana", when));
+
+  MudLibrary again(dir.path());
+  again.load();
+  REQUIRE(again.muds().size() == 1);
+  CHECK(again.muds()[0].lastConnected == when);
+  CHECK(again.muds()[0].lastCharacter == "Ana");
+  CHECK(again.muds()[0].notes == "Spanish");  // the rest is kept
+}
+
+TEST_CASE("marking an unknown MUD is refused") {
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  CHECK(
+      lib.markConnected("nope", "", std::chrono::system_clock::now()).error() ==
+      MudError::NotFound);
+}
+
+TEST_CASE("editing a MUD keeps its last connection") {
+  using namespace std::chrono;
+  test_support::TempDir dir;
+  MudLibrary            lib(dir.path());
+  lib.load();
+  const auto id = lib.add(maldorne());
+  REQUIRE(id);
+  const auto when = sys_days{2026y / December / 30} + 21h;
+  REQUIRE(lib.markConnected(*id, "", when));
+  Mud changed  = *lib.find(*id);
+  changed.port = 5000;
+  REQUIRE(lib.update(changed));
+  CHECK(lib.find(*id)->lastConnected == when);
 }

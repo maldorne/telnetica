@@ -573,6 +573,8 @@ namespace telnetica::app {
     mud->notes          = current->notes;
     mud->subprotocol    = current->subprotocol;
     mud->characters     = current->characters;
+    mud->lastConnected  = current->lastConnected;
+    mud->lastCharacter  = current->lastCharacter;
     const wxString name = fromUtf8(mud->name);
     if (const auto done = muds_.update(*mud); !done) {
       showMudError(done.error(), name);
