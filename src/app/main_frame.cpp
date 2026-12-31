@@ -1301,6 +1301,14 @@ namespace telnetica::app {
       break;
     case SessionState::Connected:
       output_->appendSystem(tr("Connected."));
+      if (const auto *r = running_.current(); r && !r->mudId.empty()) {
+        if (!ctx_.muds.markConnected(r->mudId, r->character,
+                                     std::chrono::system_clock::now()))
+          log::write("muds", "could not record the connection to " + r->mudId);
+        // Not over a form opened while connecting: the player may be typing.
+        else if (!form_->IsShown())
+          form_->reload(r->mudId);
+      }
       break;
     case SessionState::Disconnected:
       storeHistory();
