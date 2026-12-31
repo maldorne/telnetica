@@ -66,12 +66,6 @@ namespace telnetica {
 
   FormFields fieldsFrom(const config::Mud &mud);
 
-  // The character the form offers for `mud`: the one last connected with
-  // when the last connection was to this MUD (none if it was none, or is
-  // gone); for another MUD, its only character when it has just one.
-  std::string characterFor(const config::Mud                           &mud,
-                           const std::optional<config::LastConnection> &last);
-
   // True when saving the fields over `mud` would change it (an invalid field
   // counts as a change).
   bool differs(const FormFields &fields, const config::Mud &mud);

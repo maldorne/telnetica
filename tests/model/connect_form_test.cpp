@@ -188,19 +188,3 @@ TEST_CASE("a WebSocket URL in the host field is spread over the fields") {
   f.host = "wss:///path";
   CHECK_FALSE(spreadUrl(f));
 }
-
-TEST_CASE("the form offers the character last used, or a MUD's only one") {
-  config::Mud mud{.id = "m", .characters = {{.name = "Zoe"}}};
-  CHECK(characterFor(mud, std::nullopt) == "Zoe");
-  config::LastConnection other{.mudId = "other", .character = "Ana"};
-  CHECK(characterFor(mud, other) == "Zoe");
-  // Last time on this MUD with none: none again.
-  config::LastConnection here{.mudId = "m"};
-  CHECK(characterFor(mud, here) == "");
-  mud.characters.push_back({.name = "Ana"});
-  CHECK(characterFor(mud, std::nullopt) == "");
-  here.character = "ana";
-  CHECK(characterFor(mud, here) == "Ana");
-  here.character = "Gone";
-  CHECK(characterFor(mud, here) == "");
-}

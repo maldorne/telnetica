@@ -37,6 +37,7 @@
 #include "core/log/debug_log.hpp"
 #include "core/model/connect_form.hpp"
 #include "core/model/font_size.hpp"
+#include "core/model/welcome.hpp"
 #include "core/net/websocket_transport.hpp"
 #include "core/session/history_file.hpp"
 #include "core/update/state.hpp"
@@ -1487,7 +1488,7 @@ namespace telnetica::app {
     request.options.subprotocol = mud.subprotocol;
     request.mudId               = mud.id;
     request.name                = mud.name;
-    request.character           = characterFor(mud, ctx_.settings.get().last);
+    request.character           = defaultCharacter(mud);
     request.preset              = mud.preset;
     return request;
   }

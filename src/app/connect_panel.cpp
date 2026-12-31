@@ -16,6 +16,7 @@
 #include "app/text.hpp"
 #include "app/theme.hpp"
 #include "core/encoding/encoding.hpp"
+#include "core/model/welcome.hpp"
 #include "core/text/fold.hpp"
 
 namespace telnetica::app {
@@ -444,7 +445,7 @@ namespace telnetica::app {
     setTransport(f.transport);
     path_->ChangeValue(fromUtf8(f.path));
     encoding_->SetSelection(encodingIndex(f.encoding));
-    fillCharacters(&mud, characterFor(mud, settings_.get().last));
+    fillCharacters(&mud, defaultCharacter(mud));
     fillThemes(&mud, f.preset);
     clearErrors();
     updateButtons();

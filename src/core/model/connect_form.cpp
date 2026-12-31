@@ -180,14 +180,4 @@ namespace telnetica {
     return out;
   }
 
-  std::string characterFor(const config::Mud                           &mud,
-                           const std::optional<config::LastConnection> &last) {
-    if (last && last->mudId == mud.id) {
-      const auto *c = config::findCharacter(mud, last->character);
-      return c && !last->character.empty() ? c->name : std::string();
-    }
-    return mud.characters.size() == 1 ? mud.characters.front().name
-                                      : std::string();
-  }
-
 }  // namespace telnetica
