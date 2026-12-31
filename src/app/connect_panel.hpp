@@ -52,9 +52,8 @@ namespace telnetica::app {
   class ConnectPanel : public wxPanel {
   public:
     ConnectPanel(wxWindow *parent, config::MudLibrary &muds,
-                 const config::ThemeLibrary  &themes,
-                 secrets::SecretStore        &secrets,
-                 const config::SettingsStore &settings);
+                 const config::ThemeLibrary &themes,
+                 secrets::SecretStore       &secrets);
     // A deleted MUD's passwords are kept for undo until another is deleted
     // or the window closes.
     ~ConnectPanel() override;
@@ -120,7 +119,6 @@ namespace telnetica::app {
     config::MudLibrary          &muds_;
     const config::ThemeLibrary  &themes_;
     secrets::SecretStore        &secrets_;
-    const config::SettingsStore &settings_;
     bool                         dark_ = false;
     std::vector<std::string> rowIds_;
     wxStaticText            *heading_;

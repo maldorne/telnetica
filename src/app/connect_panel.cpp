@@ -47,11 +47,9 @@ namespace telnetica::app {
   }  // namespace
 
   ConnectPanel::ConnectPanel(wxWindow *parent, config::MudLibrary &muds,
-                             const config::ThemeLibrary  &themes,
-                             secrets::SecretStore        &secrets,
-                             const config::SettingsStore &settings)
-      : wxPanel(parent), muds_(muds), themes_(themes), secrets_(secrets),
-        settings_(settings) {
+                             const config::ThemeLibrary &themes,
+                             secrets::SecretStore       &secrets)
+      : wxPanel(parent), muds_(muds), themes_(themes), secrets_(secrets) {
     heading_ = new wxStaticText(this, wxID_ANY, tr("Connect to a MUD"));
     heading_->SetFont(heading_->GetFont().Scaled(1.4f).Bold());
 

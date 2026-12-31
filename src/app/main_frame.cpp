@@ -373,8 +373,7 @@ namespace telnetica::app {
 
     useUnifiedTitleBar(this);
     band_      = new TitleBand(this, theme_);
-    form_      = new ConnectPanel(this, ctx_.muds, ctx_.themes, ctx_.secrets,
-                                  ctx_.settings);
+    form_      = new ConnectPanel(this, ctx_.muds, ctx_.themes, ctx_.secrets);
     output_    = new OutputView(this, theme_, font_, tr("Game output"));
     separator_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
     separator_->SetBackgroundColour(theme_.separator);
