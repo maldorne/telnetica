@@ -101,25 +101,27 @@ namespace telnetica::app {
     setAccessibleLabel(browse_, tr("Browse Directory…"));
     newConnection_ = new wxButton(this, wxID_ANY, tr("New Connection…"));
     setAccessibleLabel(newConnection_, tr("New Connection…"));
-    // The two halves of a split button: the arrow lists the characters,
-    // Connect connects as the one chosen.
-    chooseCharacter_ =
-        new wxButton(this, wxID_ANY, wxString::FromUTF8("▾"), wxDefaultPosition,
-                     wxDefaultSize, wxBU_EXACTFIT);
-    // TRANSLATORS: the accessible name of the arrow beside Connect, which
-    // lists the MUD's characters.
-    setAccessibleLabel(chooseCharacter_, tr("Choose Character"));
+    // The two halves of a split button: Connect connects as the character
+    // chosen, the arrow after it lists the characters.
     connect_ = new wxButton(this, wxID_OK, tr("Connect"));
     connect_->SetDefault();
     setAccessibleLabel(connect_, tr("Connect"));
+    chooseCharacter_ =
+        new wxButton(this, wxID_ANY, wxString::FromUTF8("▼"), wxDefaultPosition,
+                     wxDefaultSize, wxBU_EXACTFIT);
+    chooseCharacter_->SetMinSize(
+        wxSize(std::max(chooseCharacter_->GetBestSize().x, FromDIP(28)),
+               connect_->GetBestSize().y));
+    // TRANSLATORS: the accessible name of the arrow beside Connect, which
+    // lists the MUD's characters.
+    setAccessibleLabel(chooseCharacter_, tr("Choose Character"));
     notice_ = new wxStaticText(this, wxID_ANY, "");
     notice_->Hide();
 
     auto *listButtons = new wxBoxSizer(wxHORIZONTAL);
     listButtons->Add(add_);
     listButtons->Add(remove_, wxSizerFlags().Border(wxLEFT, 4));
-    listButtons->AddStretchSpacer();
-    listButtons->Add(edit_);
+    listButtons->Add(edit_, wxSizerFlags().Border(wxLEFT, 12));
     listButtons_ = listButtons;
 
     auto *emptyBox = new wxBoxSizer(wxVERTICAL);
@@ -135,8 +137,8 @@ namespace telnetica::app {
     footer->AddStretchSpacer();
     footer->Add(newConnection_,
                 wxSizerFlags().CenterVertical().Border(wxRIGHT, 8));
-    footer->Add(chooseCharacter_, wxSizerFlags().CenterVertical());
     footer->Add(connect_, wxSizerFlags().CenterVertical());
+    footer->Add(chooseCharacter_, wxSizerFlags().CenterVertical());
 
     column_ = new wxBoxSizer(wxVERTICAL);
     column_->Add(icon_, wxSizerFlags().CenterHorizontal());
@@ -230,6 +232,15 @@ namespace telnetica::app {
     if (!mud || character_.empty() || !config::findCharacter(*mud, character_))
       return {};
     return character_;
+  }
+
+  void WelcomePanel::setCharacter(std::string_view name) {
+    const config::Mud *mud = selected();
+    if (!mud)
+      return;
+    const auto *c = name.empty() ? nullptr : config::findCharacter(*mud, name);
+    character_    = c ? c->name : std::string();
+    updateConnect();
   }
 
   // As wide as the window allows, between about 50 characters and

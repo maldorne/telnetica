@@ -121,6 +121,9 @@ namespace telnetica::app {
     // The New Connection sheet: Connect connects, Save and Connect also adds
     // the MUD to the list.
     void openNewConnection();
+    // The menu's New Connection…: shows the start screen if needed, then the
+    // sheet.
+    void newConnection();
     // The Edit MUD sheet for the saved MUD `id`.
     void openEditMud(const std::string &id);
     // The login for a request with a character that logs in automatically,

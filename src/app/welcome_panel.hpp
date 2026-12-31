@@ -41,7 +41,7 @@ namespace telnetica::app {
   // long ago), most recently played first, filling the height and
   // scrolling; + − Edit… under it; Browse Directory… on the left and New
   // Connection… and Connect on the right. Connect says "Connect as <name>"
-  // for a MUD with characters, with an arrow beside it that lists them and
+  // for a MUD with characters, with an arrow after it that lists them and
   // "No character". Enter and double-click connect; Delete removes (⌘Z
   // undoes); the context menu has Edit and Delete. With no saved MUDs the
   // list gives way to "No saved MUDs yet". Notices show under the buttons
@@ -66,6 +66,9 @@ namespace telnetica::app {
     std::string selectedMudId() const;
     // The character Connect would use, or empty.
     std::string selectedCharacter() const;
+    // Connect uses `name` (one of the selected MUD's characters; empty or
+    // unknown for none).
+    void setCharacter(std::string_view name);
 
     std::function<void(const ConnectRequest &)> onConnect;
     std::function<void()>                       onMudsChanged;

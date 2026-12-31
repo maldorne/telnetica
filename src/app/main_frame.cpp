@@ -577,7 +577,9 @@ namespace telnetica::app {
 #endif
     rebuildConnectTo();
 
-    Bind(wxEVT_MENU, [this](wxCommandEvent &) { showForm(); }, IdNewConnection);
+    Bind(
+        wxEVT_MENU, [this](wxCommandEvent &) { newConnection(); },
+        IdNewConnection);
     Bind(
         wxEVT_MENU, [this](wxCommandEvent &) { openDirectory(); },
         IdBrowseDirectory);
@@ -865,8 +867,10 @@ namespace telnetica::app {
         return;
       editCharacters(this, ctx_.muds, ctx_.secrets, id,
                      welcome_->selectedCharacter(), systemIsDark(),
-                     [this, id](const std::string &) {
+                     [this, id](const std::string &chosen) {
                        welcome_->reload(id);
+                       if (welcome_->selectedMudId() == id)
+                         welcome_->setCharacter(chosen);
                        welcome_->focus();
                      });
       return;
@@ -882,6 +886,13 @@ namespace telnetica::app {
                      welcome_->reload(id);
                      input_->focus();
                    });
+  }
+
+  // The menu's New Connection…: the start screen, then the sheet on it.
+  void MainFrame::newConnection() {
+    if (!welcome_->IsShown())
+      showForm();
+    openNewConnection();
   }
 
   void MainFrame::openNewConnection() {
@@ -1623,7 +1634,9 @@ namespace telnetica::app {
     for (const auto &mud : ctx_.muds.muds())
       commands.push_back({wxString::Format(tr("Connect to %s"), fromUtf8(mud.name)), {}, {},
                           [this, id = mud.id] { connectToSaved(id); }});
-    commands.push_back({tr("New Connection"), shortcutLabel('N', false), spokenShortcut('N', false), [this] { showForm(); }});
+    commands.push_back({tr("New Connection"), shortcutLabel('N', false),
+                        spokenShortcut('N', false),
+                        [this] { newConnection(); }});
     commands.push_back(
         {tr("Browse Directory"), {}, {}, [this] { openDirectory(); }});
     if (const auto *mud = ctx_.muds.find(charactersMudId()))
