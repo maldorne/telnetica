@@ -28,7 +28,8 @@ capture() {
     printf '[accessibility]\ncontrast = "%s"\n' "$4" >>"$cfg/settings.toml"
   fi
   open -g -n -W "$bundle" --args --config-dir "$cfg" --demo-scene "$1" \
-    --demo-port "$port" --screenshot "$out/$2.png"
+    --demo-port "$port" --screenshot "$out/$2.png" \
+    -ApplePersistenceIgnoreState YES
   if ! grep -q "demo: saved" "$cfg/telnetica.log"; then
     echo "capture-screenshots: no screenshot for $2" >&2
     cat "$cfg/telnetica.log" >&2
@@ -36,7 +37,7 @@ capture() {
   fi
 }
 # The agents scenes turn the agents' server on at port + 5.
-for scene in connect-form characters theme-editor ansi palette settings password \
+for scene in connect-form new-connection edit-mud characters theme-editor ansi palette settings password \
   agents agent-settings directory software-update; do
   capture "$scene" "$scene"
 done

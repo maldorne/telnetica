@@ -1,3 +1,4 @@
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -193,18 +194,25 @@ namespace telnetica::app {
       done(ok);
     };
 
-    if (scene == "connect-form" || scene == "characters") {
+    if (scene == "connect-form" || scene == "new-connection" ||
+        scene == "edit-mud" || scene == "characters") {
       // The test MUD's default ports, whichever ports it listens on now: the
-      // form is only shown, not used to connect. The WebSocket one is
-      // selected, so the form shows the connection choice and the path, and
-      // its characters (their passwords in memory, never the keychain).
+      // start screen is only shown, not used to connect. The WebSocket one,
+      // played two hours ago as Mira, comes first and is selected, so the
+      // Connect button carries a character (their passwords in memory, never
+      // the keychain); the TLS one was played three days ago, the plain one
+      // never.
+      const auto now = std::chrono::system_clock::now();
       if (!ctx_.muds.findByName("Test MUD"))
         ctx_.muds.add({.name = "Test MUD", .host = "127.0.0.1", .port = 4000});
-      if (!ctx_.muds.findByName("Test MUD over TLS"))
-        ctx_.muds.add({.name      = "Test MUD over TLS",
-                       .host      = "127.0.0.1",
-                       .port      = 4443,
-                       .transport = TransportKind::Tls});
+      std::string tlsId;
+      if (const auto *mud = ctx_.muds.findByName("Test MUD over TLS"))
+        tlsId = mud->id;
+      else if (auto added = ctx_.muds.add({.name      = "Test MUD over TLS",
+                                           .host      = "127.0.0.1",
+                                           .port      = 4443,
+                                           .transport = TransportKind::Tls}))
+        tlsId = *added;
       std::string id;
       if (const auto *mud = ctx_.muds.findByName("Test MUD over WebSocket"))
         id = mud->id;
@@ -218,6 +226,8 @@ namespace telnetica::app {
                                    {.name = "Oren", .autoLogin = false}}}))
         id = *added;
       ctx_.secrets.set(id, "Mira", "lantern");
+      ctx_.muds.markConnected(id, "Mira", now - std::chrono::hours(2));
+      ctx_.muds.markConnected(tlsId, "", now - std::chrono::days(3));
       ctx_.settings.update([id](config::Settings &s) {
         s.last = config::LastConnection{.mudId     = id,
                                         .host      = "127.0.0.1",
@@ -227,13 +237,20 @@ namespace telnetica::app {
       welcome_->reload(id);
       rebuildConnectTo();
       showForm();
-      if (scene == "characters")
-        after(300, [this] { openCharacters(); });
-      // The sheet is a window of its own, captured alone.
-      if (scene == "characters")
-        after(1200, [this, finish] { finish(otherWindow(this)); });
-      else
+      if (scene == "connect-form") {
         after(600, [this, finish] { finish(this); });
+        return;
+      }
+      after(300, [this, scene, id] {
+        if (scene == "new-connection")
+          openNewConnection();
+        else if (scene == "edit-mud")
+          openEditMud(id);
+        else
+          openCharacters();
+      });
+      // The sheet is a window of its own, captured alone.
+      after(1200, [this, finish] { finish(otherWindow(this)); });
       return;
     }
     if (scene == "theme-editor") {
