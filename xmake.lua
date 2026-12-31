@@ -382,8 +382,17 @@ target("telnetica")
             end
         end)
         -- The window icons, built into the binary (src/app/app_icon.cpp).
-        add_rules("utils.bin2c", {extensions = {".png"}})
         add_files("resources/icon/window-*.png")
+    end
+    -- The icons built into the binary (src/app/app_icon.cpp): the window
+    -- icons on Linux, and the start screen's on every platform.
+    add_rules("utils.bin2c", {extensions = {".png", ".svg"}})
+    if is_plat("macosx") then
+        add_files("resources/icon/telnetica-macos-light.svg",
+                  "resources/icon/telnetica-macos-dark.svg")
+    else
+        add_files("resources/icon/telnetica-light.svg",
+                  "resources/icon/telnetica-dark.svg")
     end
     if is_plat("windows") then
         add_files("src/app/windows/telnetica.rc")

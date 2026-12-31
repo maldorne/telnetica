@@ -19,9 +19,9 @@
 #include "app/agent_service.hpp"
 #include "app/app_context.hpp"
 #include "app/command_palette.hpp"
-#include "app/connect_panel.hpp"
 #include "app/session_bridge.hpp"
 #include "app/theme.hpp"
+#include "app/welcome_panel.hpp"
 #include "core/log/session_log.hpp"
 #include "core/model/connection_order.hpp"
 #include "core/model/launch_options.hpp"
@@ -110,13 +110,19 @@ namespace telnetica::app {
     // The "Agent" mark in the title band and the title, while one is
     // present.
     void updateAgentMark();
-    // The saved MUD the Characters sheet is about: the one selected in the
-    // form while it shows, else the one last connected to; empty for none.
+    // The saved MUD the Characters sheet is about: the one selected on the
+    // start screen while it shows, else the one last connected to; empty for
+    // none.
     std::string charactersMudId() const;
     void        openCharacters();
-    // The shared MUD directory, as a sheet: Add saves a MUD in the form's
-    // list, Connect connects to it.
+    // The shared MUD directory, as a sheet: Add saves a MUD in the start
+    // screen's list, Connect connects to it.
     void openDirectory();
+    // The New Connection sheet: Connect connects, Save and Connect also adds
+    // the MUD to the list.
+    void openNewConnection();
+    // The Edit MUD sheet for the saved MUD `id`.
+    void openEditMud(const std::string &id);
     // The login for a request with a character that logs in automatically,
     // the password read from the store now.
     std::optional<LoginDetails> loginFor(const ConnectRequest &request);
@@ -172,7 +178,7 @@ namespace telnetica::app {
     std::optional<std::chrono::steady_clock::time_point> reconnectAsked_;
     TitleBand     *band_      = nullptr;
     wxMenu        *connectTo_ = nullptr;
-    ConnectPanel  *form_      = nullptr;
+    WelcomePanel  *welcome_   = nullptr;
     OutputView    *output_    = nullptr;
     wxWindow      *separator_ = nullptr;
     bool           inputFocused_ = false;

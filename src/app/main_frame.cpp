@@ -23,15 +23,16 @@
 
 #include "app/app_icon.hpp"
 #include "app/characters_dialog.hpp"
-#include "app/connect_panel.hpp"
 #include "app/directory_dialog.hpp"
 #include "app/input_line.hpp"
+#include "app/mud_sheet.hpp"
 #include "app/output_view.hpp"
 #include "app/platform.hpp"
 #include "app/settings_window.hpp"
 #include "app/text.hpp"
 #include "app/title_band.hpp"
 #include "app/update_dialog.hpp"
+#include "app/welcome_panel.hpp"
 #include "core/config/paths.hpp"
 #include "core/encoding/encoding.hpp"
 #include "core/log/debug_log.hpp"
@@ -51,6 +52,12 @@ namespace telnetica::app {
       const bool secure = o.transport == TransportKind::Wss;
       return std::string(secure ? "wss://" : "ws://") +
              net::webSocketHostHeader(o.host, o.port, secure) + o.path;
+    }
+
+    // The system's light or dark mode: what the start screen and the sheets
+    // opened from it follow.
+    bool systemIsDark() {
+      return wxSystemSettings::GetAppearance().IsDark();
     }
 
     // What the title band shows after the encoding: the way the connection
@@ -373,7 +380,7 @@ namespace telnetica::app {
 
     useUnifiedTitleBar(this);
     band_      = new TitleBand(this, theme_);
-    form_      = new ConnectPanel(this, ctx_.muds, ctx_.themes, ctx_.secrets);
+    welcome_   = new WelcomePanel(this, ctx_.muds, ctx_.secrets);
     output_    = new OutputView(this, theme_, font_, tr("Game output"));
     separator_ = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
     separator_->SetBackgroundColour(theme_.separator);
@@ -381,7 +388,7 @@ namespace telnetica::app {
 
     auto *sizer = new wxBoxSizer(wxVERTICAL);
     sizer->Add(band_, wxSizerFlags().Expand());
-    sizer->Add(form_, wxSizerFlags(1).Expand());
+    sizer->Add(welcome_, wxSizerFlags(1).Expand());
     sizer->Add(output_, wxSizerFlags(1).Expand());
     sizer->Add(separator_, wxSizerFlags().Expand());
     sizer->Add(input_, wxSizerFlags().Expand());
@@ -400,23 +407,31 @@ namespace telnetica::app {
       fitTitleBand();
       e.Skip();
     });
-    form_->onMudsChanged = [this] { rebuildConnectTo(); };
-    form_->onBrowseDirectory = [this] { openDirectory(); };
+    // The start screen follows the system's light or dark mode as it
+    // changes.
+    Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent &e) {
+      if (welcome_->IsShown())
+        band_->setTheme(systemTheme());
+      e.Skip();
+    });
+    welcome_->onMudsChanged     = [this] { rebuildConnectTo(); };
+    welcome_->onBrowseDirectory = [this] { openDirectory(); };
+    welcome_->onNewConnection   = [this] { openNewConnection(); };
+    welcome_->onEdit = [this](const std::string &id) { openEditMud(id); };
 
-    form_->onConnect = [this](const ConnectRequest &r) {
-      // Connecting from the form over a live session is deliberate: no
-      // confirmation.
+    welcome_->onConnect = [this](const ConnectRequest &r) {
+      // Connecting from the start screen over a live session is deliberate:
+      // no confirmation.
       reconnectAsked_.reset();
       connect(r);
     };
-    // Back to the session the form was opened over, live or ended.
-    form_->onCancel = [this] {
+    // Back to the session the start screen was opened over, live or ended.
+    welcome_->onCancel = [this] {
       if (!session_)
         return false;
       showOutput();
       return true;
     };
-    form_->prefill(ctx_.settings.get());
     if (!ctx_.problems.empty()) {
       wxString text;
       for (const auto &p : ctx_.problems) {
@@ -424,7 +439,7 @@ namespace telnetica::app {
         output_->appendSystem(line);  // shown when the output first appears
         text += (text.empty() ? "" : "\n") + line;
       }
-      form_->showNotice(text);
+      welcome_->showNotice(text);
     }
     input_->onSubmit = [this](const std::string &line, bool password) {
       submit(line, password);
@@ -484,7 +499,6 @@ namespace telnetica::app {
     // screen is drawn again.
     themesToken_ = ctx_.themes.subscribe([this] {
       rebuildThemeMenu();
-      form_->refreshThemes();
       applyTheme(ctx_.settings.get(), true);
     });
     Bind(wxEVT_CLOSE_WINDOW, &MainFrame::onClose, this);
@@ -721,11 +735,12 @@ namespace telnetica::app {
       font_  = makeGameFont(s.fontFamily, s.fontSize);
       output_->setAppearance(theme_, font_);
       input_->setAppearance(theme_, font_);
-      // The window's chrome and the form's native fields follow the preset's
-      // darkness; the form's own colours come from the preset itself.
-      setDarkAppearance(this, theme_.dark);
-      band_->setTheme(theme_);
-      form_->applyTheme(theme_);
+      // The window's chrome follows the preset's darkness while a session is
+      // shown; the start screen keeps the system's colours.
+      if (!welcome_->IsShown()) {
+        setDarkAppearance(this, theme_.dark);
+        band_->setTheme(theme_);
+      }
       paintSeparator();
       if (palette_)
         palette_->applyTheme(theme_);
@@ -761,17 +776,22 @@ namespace telnetica::app {
     separator_->Refresh();
   }
 
+  // The start screen is drawn in the system's colours, whatever the theme.
   void MainFrame::showForm() {
-    form_->Show();
+    followSystemAppearance(this);
+    band_->setTheme(systemTheme());
+    welcome_->Show();
     output_->Hide();
     separator_->Hide();
     input_->Hide();
     Layout();
-    form_->focus();
+    welcome_->focus();
   }
 
   void MainFrame::showOutput() {
-    form_->Hide();
+    setDarkAppearance(this, theme_.dark);
+    band_->setTheme(theme_);
+    welcome_->Hide();
     output_->Show();
     separator_->Show();
     input_->Show();
@@ -831,16 +851,24 @@ namespace telnetica::app {
   }
 
   std::string MainFrame::charactersMudId() const {
-    if (form_->IsShown())
-      return form_->selectedMudId();
+    if (welcome_->IsShown())
+      return welcome_->selectedMudId();
     if (last_ && ctx_.muds.find(last_->mudId))
       return last_->mudId;
     return {};
   }
 
   void MainFrame::openCharacters() {
-    if (form_->IsShown()) {
-      form_->editCharacters();
+    if (welcome_->IsShown()) {
+      const std::string id = welcome_->selectedMudId();
+      if (id.empty())
+        return;
+      editCharacters(this, ctx_.muds, ctx_.secrets, id,
+                     welcome_->selectedCharacter(), systemIsDark(),
+                     [this, id](const std::string &) {
+                       welcome_->reload(id);
+                       welcome_->focus();
+                     });
       return;
     }
     const std::string id = charactersMudId();
@@ -851,17 +879,53 @@ namespace telnetica::app {
                      // Reconnecting logs in as the character chosen.
                      if (last_ && last_->mudId == id)
                        last_->character = chosen;
-                     form_->reload(id);
+                     welcome_->reload(id);
                      input_->focus();
                    });
+  }
+
+  void MainFrame::openNewConnection() {
+    openMudSheet(this, MudSheet::Mode::New, ctx_.muds, ctx_.themes,
+                 ctx_.secrets, {}, ctx_.settings.get().defaultEncoding,
+                 systemIsDark(), [this](const MudSheet &sheet) {
+                   if (sheet.outcome() != MudSheet::Outcome::Connect) {
+                     welcome_->focus();
+                     return;
+                   }
+                   const ConnectRequest request{sheet.connectOptions(),
+                                                sheet.savedId(),
+                                                sheet.name(),
+                                                {},
+                                                sheet.preset()};
+                   if (!request.mudId.empty()) {
+                     rebuildConnectTo();
+                     welcome_->reload(request.mudId);
+                   }
+                   reconnectAsked_.reset();
+                   connect(request);
+                 });
+  }
+
+  // Back to the list with the MUD selected; also after Cancel, since its
+  // characters may have been edited from the sheet.
+  void MainFrame::openEditMud(const std::string &id) {
+    openMudSheet(this, MudSheet::Mode::Edit, ctx_.muds, ctx_.themes,
+                 ctx_.secrets, id, {}, systemIsDark(),
+                 [this, id](const MudSheet &sheet) {
+                   if (sheet.outcome() == MudSheet::Outcome::Saved)
+                     rebuildConnectTo();
+                   welcome_->reload(id);
+                   welcome_->focus();
+                 });
   }
 
   void MainFrame::openDirectory() {
     browseDirectory(
         this, ctx_.directoryFetcher, ctx_.paths.directoryCacheFile(), ctx_.muds,
-        ctx_.settings.get().defaultEncoding, theme_.dark,
+        ctx_.settings.get().defaultEncoding,
+        welcome_->IsShown() ? systemIsDark() : theme_.dark,
         [this](const std::string &id) {
-          form_->reload(id);
+          welcome_->reload(id);
           rebuildConnectTo();
         },
         [this](const config::Mud &mud) {
@@ -952,11 +1016,11 @@ namespace telnetica::app {
     if (focusInText() && focusedTextCanUndo())
       focusedTextUndo();
     else if (canUndoDelete())
-      form_->undoDelete();
+      welcome_->undoDelete();
   }
 
   bool MainFrame::canUndoDelete() const {
-    return inThisWindow() && form_->IsShown() && ctx_.muds.canUndo();
+    return inThisWindow() && welcome_->IsShown() && ctx_.muds.canUndo();
   }
 
   // Whether menu commands are meant for this window and not another one in
@@ -1305,9 +1369,10 @@ namespace telnetica::app {
         if (!ctx_.muds.markConnected(r->mudId, r->character,
                                      std::chrono::system_clock::now()))
           log::write("muds", "could not record the connection to " + r->mudId);
-        // Not over a form opened while connecting: the player may be typing.
-        else if (!form_->IsShown())
-          form_->reload(r->mudId);
+        // Not over a start screen opened while connecting: the player may be
+        // choosing.
+        else if (!welcome_->IsShown())
+          welcome_->reload(r->mudId);
       }
       break;
     case SessionState::Disconnected:
@@ -1616,7 +1681,7 @@ namespace telnetica::app {
                previous->IsShownOnScreen())
         previous->SetFocus();
       else
-        form_->focus();
+        welcome_->focus();
     };
     palette_->applyTheme(theme_);
     palette_->popup();

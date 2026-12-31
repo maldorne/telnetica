@@ -224,11 +224,11 @@ namespace telnetica::app {
                                         .port      = 4080,
                                         .character = "Mira"};
       });
-      form_->reload(id);
+      welcome_->reload(id);
       rebuildConnectTo();
       showForm();
       if (scene == "characters")
-        after(300, [this] { form_->editCharacters(); });
+        after(300, [this] { openCharacters(); });
       // The sheet is a window of its own, captured alone.
       if (scene == "characters")
         after(1200, [this, finish] { finish(otherWindow(this)); });

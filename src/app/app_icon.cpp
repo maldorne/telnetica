@@ -2,6 +2,7 @@
 
 #include <cstddef>
 
+#include <wx/gdicmn.h>
 #include <wx/iconbndl.h>
 #include <wx/toplevel.h>
 
@@ -11,6 +12,25 @@
 #endif
 
 namespace telnetica::app {
+
+  namespace {
+    // resources/icon/*.svg, made by tools/make-icons.py.
+#if defined(__WXOSX__)
+    const unsigned char kLightSvg[] = {
+#include "telnetica-macos-light.svg.h"
+    };
+    const unsigned char kDarkSvg[] = {
+#include "telnetica-macos-dark.svg.h"
+    };
+#else
+    const unsigned char kLightSvg[] = {
+#include "telnetica-light.svg.h"
+    };
+    const unsigned char kDarkSvg[] = {
+#include "telnetica-dark.svg.h"
+    };
+#endif
+  }  // namespace
 
 #if defined(__WXGTK__)
   namespace {
@@ -48,6 +68,12 @@ namespace telnetica::app {
 #else
     (void)window;
 #endif
+  }
+
+  wxBitmapBundle appIconBundle(bool dark, int dips) {
+    const unsigned char *data = dark ? kDarkSvg : kLightSvg;
+    const std::size_t    size = dark ? sizeof kDarkSvg : sizeof kLightSvg;
+    return wxBitmapBundle::FromSVG(data, size, wxSize(dips, dips));
   }
 
 }  // namespace telnetica::app
