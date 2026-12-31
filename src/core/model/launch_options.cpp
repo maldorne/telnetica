@@ -25,6 +25,13 @@ namespace telnetica {
       const std::string_view arg = args[i];
       if (arg.starts_with("-psn_"))
         continue;  // added by older macOS launchers
+      // A macOS user default for this launch ("-Name value"), read by the
+      // system.
+      if (arg.size() > 1 && arg[0] == '-' && arg[1] != '-' &&
+          i + 1 < args.size()) {
+        ++i;
+        continue;
+      }
       const auto value = [&]() -> std::expected<std::string_view, std::string> {
         if (i + 1 >= args.size())
           return std::unexpected(std::string(arg) + " needs a value");

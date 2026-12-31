@@ -39,6 +39,14 @@ TEST_CASE("the process serial number macOS may pass is ignored") {
   CHECK(parse({"-psn_0_12345"}));
 }
 
+TEST_CASE("macOS user defaults given at launch are left to the system") {
+  const auto o =
+      parse({"--demo-scene", "ansi", "-ApplePersistenceIgnoreState", "YES"});
+  REQUIRE(o);
+  CHECK(o->demoScene == "ansi");
+  CHECK(parse({"-AppleLanguages", "(es)"}).has_value());
+}
+
 TEST_CASE("mistakes are reported") {
   CHECK(parse({"--demo-scene"}).error() == "--demo-scene needs a value");
   CHECK(parse({"--demo-scene", "nope"}).error().starts_with("unknown demo scene: nope"));
