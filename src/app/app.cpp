@@ -123,7 +123,8 @@ public:
     if (launch_.exitAfterPaint || !launch_.demoScene.empty())
       telnetica::app::moveToSideDisplay(frame);
     frame->Show();
-    if (!launch_.screenshot.empty())
+    if (!launch_.screenshot.empty() &&
+        !wxImage::FindHandler(wxBITMAP_TYPE_PNG))
       wxImage::AddHandler(new wxPNGHandler);
     if (launch_.exitAfterPaint) {
       // The first idle after showing: the window has drawn.

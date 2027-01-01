@@ -9,6 +9,7 @@
 #if defined(__WXGTK__)
 #include <wx/bitmap.h>
 #include <wx/icon.h>
+#include <wx/image.h>
 #endif
 
 namespace telnetica::app {
@@ -60,6 +61,11 @@ namespace telnetica::app {
     // "aaaa" in telnetica.rc: the first icon, the one Explorer shows.
     window->SetIcons(wxIconBundle("aaaa", nullptr));
 #elif defined(__WXGTK__)
+    // Decoding the PNGs goes through wxImage, which knows no format until
+    // its handler is added: without it wx shows "No image handler for
+    // type 15 defined." at every start.
+    if (!wxImage::FindHandler(wxBITMAP_TYPE_PNG))
+      wxImage::AddHandler(new wxPNGHandler);
     wxIconBundle bundle;
     add(bundle, kIcon32, sizeof kIcon32);
     add(bundle, kIcon64, sizeof kIcon64);
