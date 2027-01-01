@@ -215,9 +215,13 @@ jobs:
             import -window root smoke.png
             kill \$pid
           "
-          # A blank screen compresses to almost nothing.
-          test "$(stat -c %s smoke.png)" -gt 20000
+          # A blank or unpainted screen has a handful of colours; drawn text
+          # and the antialiased icon give hundreds. (The file size is no
+          # guide: the flat start screen compresses small.)
+          test "$(identify -format %k smoke.png)" -gt 100
       - uses: actions/upload-artifact@v7
+        # Also when the check fails: the capture shows why.
+        if: ${{ !cancelled() }}
         with:
           name: linux-smoke
           path: smoke.png
